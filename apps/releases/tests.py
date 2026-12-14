@@ -1,0 +1,382 @@
+"""
+==============================================================================
+Módulo: Testes Automatizados da Central de Releases (Releases Tests)
+Caminho: apps/releases/tests.py
+==============================================================================
+
+Cobre cálculo de SHA-256 e file_size, comparação SemVer, validações, endpoints
+M2M (`/api/v1/releases/check/` e `/download/`) e views web `/releases/`.
+"""
+
+import hashlib
+import shutil
+import tempfile
+from datetime import timedelta
+
+from clients.models import Client
+from common.models import AuxModuleType, AuxPlatform
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+from licenses.models import License, LicenseModulePermission
+from modules.models import Module
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from releases.models import Release, ReleaseDownloadLog, parse_semver
+
+User = get_user_model()
+
+
+class TempMediaMixin:
+    """Isola MEDIA_ROOT em diretório temporário para não poluir o repositório."""
+
+    def setUp(self):
+        self._temp_media_dir = tempfile.mkdtemp(prefix="vettryx_releases_test_")
+        self._media_override = override_settings(MEDIA_ROOT=self._temp_media_dir)
+        self._media_override.enable()
+        self.addCleanup(self._cleanup_temp_media)
+        super().setUp()
+
+    def _cleanup_temp_media(self):
+        self._media_override.disable()
+        shutil.rmtree(self._temp_media_dir, ignore_errors=True)
+
+
+class ReleaseModelAndSemVerTests(TempMediaMixin, TestCase):
+    """Cobre regras de domínio de Release, SHA-256, validações e SemVer."""
+
+    def setUp(self):
+        super().setUp()
+        self.platform = AuxPlatform.objects.create(name="WordPress")
+        self.module_type = AuxModuleType.objects.create(name="Core")
+        self.module = Module.objects.create(
+            name="VETTRYX WP Core",
+            platform=self.platform,
+            module_type=self.module_type,
+            slug="vettryx-wp-core",
+        )
+
+    def test_semver_comparison_precedence(self):
+        self.assertGreater(parse_semver("1.10.0"), parse_semver("1.2.0"))
+        self.assertGreater(parse_semver("1.0.0"), parse_semver("1.0.0-rc.1"))
+        self.assertGreater(parse_semver("1.0.0-rc.1"), parse_semver("1.0.0-beta.2"))
+        self.assertGreater(parse_semver("1.0.0-beta.10"), parse_semver("1.0.0-beta.2"))
+
+        with self.assertRaises(ValueError):
+            parse_semver("v1.0.0")
+
+    def test_auto_computes_sha256_file_size_and_published_at(self):
+        content_v1 = b"PK\x03\x04conteudo-pacote-v1"
+        expected_hash_v1 = hashlib.sha256(content_v1).hexdigest()
+
+        release = Release.objects.create(
+            module=self.module,
+            version="1.0.0",
+            package_file=SimpleUploadedFile("plugin-1.0.0.zip", content_v1),
+            is_published=True,
+        )
+
+        self.assertEqual(release.sha256, expected_hash_v1)
+        self.assertEqual(release.file_size, len(content_v1))
+        self.assertIsNotNone(release.published_at)
+        self.assertEqual(release.download_filename, "vettryx-wp-core-1.0.0.zip")
+
+        # Substituir o arquivo recalcula SHA-256 e file_size automaticamente
+        content_v2 = b"PK\x03\x04conteudo-substituido-maior-v1"
+        expected_hash_v2 = hashlib.sha256(content_v2).hexdigest()
+        release.package_file = SimpleUploadedFile("plugin-1.0.0.tar.gz", content_v2)
+        release.save()
+
+        self.assertEqual(release.sha256, expected_hash_v2)
+        self.assertEqual(release.file_size, len(content_v2))
+        self.assertEqual(release.download_filename, "vettryx-wp-core-1.0.0.tar.gz")
+
+    def test_unique_module_version_constraint(self):
+        Release.objects.create(
+            module=self.module,
+            version="1.0.0",
+            package_file=SimpleUploadedFile("pkg.zip", b"zip-bytes"),
+        )
+        with self.assertRaises(IntegrityError):
+            Release.objects.create(
+                module=self.module,
+                version="1.0.0",
+                package_file=SimpleUploadedFile("pkg2.zip", b"zip-bytes-2"),
+            )
+
+    def test_validates_semver_and_allowed_extensions(self):
+        invalid_version_rel = Release(
+            module=self.module,
+            version="versao-invalida",
+            package_file=SimpleUploadedFile("pkg.zip", b"zip"),
+        )
+        with self.assertRaises(ValidationError):
+            invalid_version_rel.full_clean()
+
+        invalid_ext_rel = Release(
+            module=self.module,
+            version="1.2.3-rc.1",
+            package_file=SimpleUploadedFile("malware.php", b"<?php echo 1;"),
+        )
+        with self.assertRaises(ValidationError):
+            invalid_ext_rel.full_clean()
+
+
+class ReleaseAutoUpdateAPITests(TempMediaMixin, APITestCase):
+    """Cobre /api/v1/releases/check/ e /api/v1/releases/<pk>/download/."""
+
+    def setUp(self):
+        super().setUp()
+        self.check_url = reverse("releases:api_check")
+        self.client_obj = Client.objects.create(name="Cliente AutoUpdate")
+        self.license_allowed = License.objects.create(
+            client=self.client_obj,
+            site_url="https://autorizado.com.br",
+        )
+        self.license_denied = License.objects.create(
+            client=self.client_obj,
+            site_url="https://sem-permissao.com.br",
+        )
+        self.license_expired = License.objects.create(
+            client=self.client_obj,
+            site_url="https://expirado.com.br",
+            expiration_date=timezone.now() - timedelta(hours=1),
+        )
+
+        platform = AuxPlatform.objects.create(name="WordPress")
+        mod_type = AuxModuleType.objects.create(name="Core")
+        self.module = Module.objects.create(
+            name="VETTRYX WP Core",
+            platform=platform,
+            module_type=mod_type,
+            slug="vettryx-wp-core",
+        )
+        LicenseModulePermission.objects.create(
+            license=self.license_allowed,
+            module=self.module,
+            is_enabled=True,
+        )
+
+        self.pkg_120_bytes = b"PK\x03\x04release-1.2.0-bytes"
+        self.pkg_1100_bytes = b"PK\x03\x04release-1.10.0-latest-bytes"
+
+        self.rel_120 = Release.objects.create(
+            module=self.module,
+            version="1.2.0",
+            channel=Release.Channel.STABLE,
+            changelog="Release 1.2.0",
+            package_file=SimpleUploadedFile("wp-1.2.0.zip", self.pkg_120_bytes),
+            is_published=True,
+        )
+        self.rel_1100 = Release.objects.create(
+            module=self.module,
+            version="1.10.0",
+            channel=Release.Channel.STABLE,
+            changelog="Correções críticas na 1.10.0",
+            min_platform_version="6.5",
+            package_file=SimpleUploadedFile("wp-1.10.0.zip", self.pkg_1100_bytes),
+            is_published=True,
+            is_mandatory=True,
+        )
+        self.rel_draft = Release.objects.create(
+            module=self.module,
+            version="9.9.9",
+            channel=Release.Channel.STABLE,
+            changelog="Rascunho interno",
+            package_file=SimpleUploadedFile("wp-9.9.9.zip", b"draft-bytes"),
+            is_published=False,
+        )
+
+    def test_check_returns_highest_published_semver_and_ignores_drafts(self):
+        response = self.client.get(
+            self.check_url,
+            {"module": "vettryx-wp-core", "current_version": "1.2.0"},
+            HTTP_AUTHORIZATION=f"Bearer {self.license_allowed.api_key}",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["module"], "vettryx-wp-core")
+        self.assertEqual(response.data["channel"], "stable")
+        self.assertEqual(response.data["current_version"], "1.2.0")
+        self.assertEqual(response.data["latest_version"], "1.10.0")
+        self.assertTrue(response.data["update_available"])
+        self.assertTrue(response.data["is_mandatory"])
+        self.assertEqual(response.data["min_platform_version"], "6.5")
+        self.assertEqual(response.data["sha256"], self.rel_1100.sha256)
+        self.assertEqual(response.data["file_size"], len(self.pkg_1100_bytes))
+        self.assertIn(f"/api/v1/releases/{self.rel_1100.pk}/download/", response.data["download_url"])
+
+    def test_check_returns_update_available_false_when_already_up_to_date(self):
+        response = self.client.get(
+            self.check_url,
+            {"module": "vettryx-wp-core", "current_version": "1.10.0"},
+            HTTP_AUTHORIZATION=f"Bearer {self.license_allowed.api_key}",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertFalse(response.data["update_available"])
+        self.assertEqual(response.data["latest_version"], "1.10.0")
+
+    def test_check_returns_null_when_no_published_release_in_channel(self):
+        response = self.client.get(
+            self.check_url,
+            {"module": "vettryx-wp-core", "current_version": "1.0.0", "channel": "beta"},
+            HTTP_AUTHORIZATION=f"Bearer {self.license_allowed.api_key}",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertFalse(response.data["update_available"])
+        self.assertIsNone(response.data["latest_version"])
+        self.assertIsNone(response.data["download_url"])
+
+    def test_check_security_and_validation_errors(self):
+        # 403 para licença sem permissão no módulo
+        resp_403 = self.client.get(
+            self.check_url,
+            {"module": "vettryx-wp-core", "current_version": "1.0.0"},
+            HTTP_AUTHORIZATION=f"Bearer {self.license_denied.api_key}",
+        )
+        self.assertEqual(resp_403.status_code, status.HTTP_403_FORBIDDEN)
+
+        # 401 para licença expirada
+        resp_401 = self.client.get(
+            self.check_url,
+            {"module": "vettryx-wp-core", "current_version": "1.0.0"},
+            HTTP_AUTHORIZATION=f"Bearer {self.license_expired.api_key}",
+        )
+        self.assertEqual(resp_401.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        # 400 para parâmetros ausentes ou SemVer inválida
+        resp_missing = self.client.get(
+            self.check_url,
+            {"module": "vettryx-wp-core"},
+            HTTP_AUTHORIZATION=f"Bearer {self.license_allowed.api_key}",
+        )
+        self.assertEqual(resp_missing.status_code, status.HTTP_400_BAD_REQUEST)
+
+        resp_bad_semver = self.client.get(
+            self.check_url,
+            {"module": "vettryx-wp-core", "current_version": "invalida"},
+            HTTP_AUTHORIZATION=f"Bearer {self.license_allowed.api_key}",
+        )
+        self.assertEqual(resp_bad_semver.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_download_streams_file_with_sha256_header_and_logs_audit(self):
+        download_url = reverse("releases:api_download", args=[self.rel_1100.pk])
+        response = self.client.get(
+            download_url,
+            HTTP_AUTHORIZATION=f"Bearer {self.license_allowed.api_key}",
+            HTTP_X_FORWARDED_FOR="203.0.113.42, 10.0.0.1",
+            HTTP_USER_AGENT="VETTRYX-WP-Updater/1.2",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        body = b"".join(response.streaming_content)
+        self.assertEqual(body, self.pkg_1100_bytes)
+        self.assertEqual(response["X-Package-SHA256"], hashlib.sha256(body).hexdigest())
+        self.assertIn("vettryx-wp-core-1.10.0.zip", response["Content-Disposition"])
+
+        self.assertEqual(ReleaseDownloadLog.objects.count(), 1)
+        log = ReleaseDownloadLog.objects.get()
+        self.assertEqual(log.release_id, self.rel_1100.pk)
+        self.assertEqual(log.license_id, self.license_allowed.pk)
+        self.assertEqual(log.ip_address, "203.0.113.42")
+        self.assertEqual(log.user_agent, "VETTRYX-WP-Updater/1.2")
+
+    def test_download_blocks_unpermitted_license_and_unpublished_release(self):
+        # 403 sem permissão no módulo
+        resp_403 = self.client.get(
+            reverse("releases:api_download", args=[self.rel_1100.pk]),
+            HTTP_AUTHORIZATION=f"Bearer {self.license_denied.api_key}",
+        )
+        self.assertEqual(resp_403.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(ReleaseDownloadLog.objects.count(), 0)
+
+        # 404 para release não publicada (rascunho)
+        resp_404 = self.client.get(
+            reverse("releases:api_download", args=[self.rel_draft.pk]),
+            HTTP_AUTHORIZATION=f"Bearer {self.license_allowed.api_key}",
+        )
+        self.assertEqual(resp_404.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(ReleaseDownloadLog.objects.count(), 0)
+
+
+class ReleaseWebViewsTests(TempMediaMixin, TestCase):
+    """Cobre proteção de login, listagem HTMX, upload, detalhe e publicação web."""
+
+    def setUp(self):
+        super().setUp()
+        self.user = User.objects.create_user(username="rel_user")
+        platform = AuxPlatform.objects.create(name="WordPress")
+        mod_type = AuxModuleType.objects.create(name="Core")
+        self.module = Module.objects.create(
+            name="VETTRYX WP Core",
+            platform=platform,
+            module_type=mod_type,
+            slug="vettryx-wp-core",
+        )
+
+    def test_releases_web_routes_require_login(self):
+        login_url = reverse("login")
+        for url in (reverse("releases_web:list"), reverse("releases_web:create")):
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, status.HTTP_302_FOUND)
+            self.assertTrue(resp["Location"].startswith(login_url))
+
+    def test_create_list_detail_and_toggle_publish_via_web(self):
+        self.client.force_login(self.user)
+
+        pkg_bytes = b"PK\x03\x04upload-web-release-1.0.0"
+        create_resp = self.client.post(
+            reverse("releases_web:create"),
+            data={
+                "module": self.module.pk,
+                "version": "1.0.0",
+                "channel": Release.Channel.STABLE,
+                "package_file": SimpleUploadedFile("web-pkg.zip", pkg_bytes),
+                "min_platform_version": "6.5",
+                "changelog": "Lançamento inicial",
+                "idle": "False",
+            },
+            follow=True,
+        )
+        self.assertEqual(create_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(Release.objects.count(), 1)
+
+        release = Release.objects.get()
+        self.assertEqual(release.sha256, hashlib.sha256(pkg_bytes).hexdigest())
+        self.assertFalse(release.is_published)
+        self.assertContains(create_resp, release.sha256)
+
+        # Toggle publicação -> publica e define published_at
+        toggle_resp = self.client.post(
+            reverse("releases_web:toggle_publish", args=[release.pk]),
+            follow=True,
+        )
+        self.assertEqual(toggle_resp.status_code, status.HTTP_200_OK)
+        release.refresh_from_db()
+        self.assertTrue(release.is_published)
+        self.assertIsNotNone(release.published_at)
+
+        # Listagem web + HTMX partial + Dashboard KPI
+        list_resp = self.client.get(reverse("releases_web:list"))
+        self.assertEqual(list_resp.status_code, status.HTTP_200_OK)
+        self.assertContains(list_resp, "v1.0.0")
+
+        htmx_resp = self.client.get(
+            reverse("releases_web:list"),
+            {"order_by": "-campo_invalido"},
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(htmx_resp.status_code, status.HTTP_200_OK)
+        self.assertTemplateUsed(htmx_resp, "releases/partials/table.html")
+        self.assertEqual(htmx_resp.context["current_ordering"], "-created_at")
+
+        dash_resp = self.client.get(reverse("common:dashboard"))
+        self.assertEqual(dash_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(dash_resp.context["kpis"]["published_releases"], 1)
