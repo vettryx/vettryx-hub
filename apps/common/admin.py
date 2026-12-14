@@ -15,8 +15,8 @@ from .models import AuxContactType, AuxModuleType, AuxPlatform
 
 @admin.register(AuxContactType)
 class AuxContactTypeAdmin(admin.ModelAdmin):
-    list_display = ("name", "idle", "notes")
-    list_filter = ("idle",)
+    list_display = ("name", "category", "idle", "notes")
+    list_filter = ("category", "idle")
     search_fields = ("name",)
     ordering = ("name",)
 

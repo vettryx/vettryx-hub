@@ -13,8 +13,8 @@ import unicodedata
 
 from common.models import ContactBase, IdleBase, NoteBase
 from django.contrib import admin
-from django.db import models
-from django.db.models import Max, Q
+from django.db import models, transaction
+from django.db.models import Q
 
 
 class Client(IdleBase):
@@ -76,34 +76,43 @@ class Client(IdleBase):
             )
         ]
 
-    def save(self, *args, **kwargs):
-        # 1. Geração automática do UID caso esteja vazio
-        if not self.uid:
-            # Busca o maior uid atualmente cadastrado na tabela
-            max_uid = Client.objects.aggregate(Max('uid'))['uid__max']
-            # Se não existir nenhum cliente ainda, começa do 1, senão soma 1 ao maior
-            self.uid = (max_uid or 0) + 1
-
-        # 2. Garante que o nome seja salvo em caixa alta e sem acentos
+    def _normalize_fields(self):
+        # Garante que os nomes sejam salvos em caixa alta e sem acentos
         if self.name:
-            normalized = unicodedata.normalize('NFKD', self.name)
-            clean_name = normalized.encode('ASCII', 'ignore').decode('utf-8')
+            normalized = unicodedata.normalize("NFKD", self.name)
+            clean_name = normalized.encode("ASCII", "ignore").decode("utf-8")
             self.name = clean_name.strip().upper()
 
         if self.fantasy_name:
-            normalized_fantasy = unicodedata.normalize('NFKD', self.fantasy_name)
-            clean_fantasy = normalized_fantasy.encode('ASCII', 'ignore').decode('utf-8')
+            normalized_fantasy = unicodedata.normalize("NFKD", self.fantasy_name)
+            clean_fantasy = normalized_fantasy.encode("ASCII", "ignore").decode("utf-8")
             self.fantasy_name = clean_fantasy.strip().upper()
 
-        # 3. Limpeza de CPF/CNPJ (Mantém apenas números)
+        # Limpeza de CPF/CNPJ (Mantém apenas números)
         if self.cpf_cnpj:
-            self.cpf_cnpj = re.sub(r'[^0-9]', '', self.cpf_cnpj)
+            self.cpf_cnpj = re.sub(r"[^0-9]", "", self.cpf_cnpj)
 
-        # 4. Limpeza de RG/IE (Remove pontos, traços e barras)
+        # Limpeza de RG/IE (Remove pontos, traços e barras)
         if self.rg_ie:
-            self.rg_ie = re.sub(r'[\.\-\/]', '', self.rg_ie).strip().upper()
+            self.rg_ie = re.sub(r"[\.\-\/]", "", self.rg_ie).strip().upper()
 
-        super().save(*args, **kwargs)
+    def save(self, *args, **kwargs):
+        self._normalize_fields()
+
+        if self.uid:
+            super().save(*args, **kwargs)
+            return
+
+        # Geração sequencial protegida contra condição de corrida (PostgreSQL/MySQL/SQLite)
+        with transaction.atomic():
+            last_client = (
+                Client.objects.select_for_update()
+                .order_by("-uid")
+                .only("uid")
+                .first()
+            )
+            self.uid = (last_client.uid if last_client else 0) + 1
+            super().save(*args, **kwargs)
 
     def __str__(self):
         return f"[{self.uid_formatted}] {self.name}"

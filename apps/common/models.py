@@ -44,14 +44,39 @@ class IdleBase(NoteBase):
         abstract = True
 
 
+MAX_BR_LOCAL_PHONE_LENGTH = 11
+
+EMAIL_KEYWORDS = ("email", "e-mail")
+PHONE_INTL_KEYWORDS = ("exterior", "internacional", "intl", "ddi")
+PHONE_BR_KEYWORDS = ("tel", "fone", "cel", "whatsapp", "wpp", "movel", "fixo", "phone")
+
+
+def _normalize_text(value: str) -> str:
+    """Remove acentos e retorna texto em minúsculas para comparação semântica."""
+    normalized = unicodedata.normalize("NFKD", value)
+    return normalized.encode("ASCII", "ignore").decode("utf-8").strip().lower()
+
+
 class AuxContactType(IdleBase):
     """
     Tabela Dominio: Define os meios de contato permitidos no sistema.
-    Ex: E-mail, WhatsApp, Telefone Residencial, etc.
+    Ex: E-mail, WhatsApp, Telefone Residencial, Telefone Exterior, etc.
     Tabela: aux_contact_type
     """
 
+    class ContactCategory(models.TextChoices):
+        EMAIL = "email", "E-mail"
+        PHONE_BR = "phone_br", "Telefone (Brasil)"
+        PHONE_INTL = "phone_intl", "Telefone Internacional"
+        OTHER = "other", "Outro"
+
     name = models.CharField(max_length=255, unique=True, verbose_name="Nome")
+    category = models.CharField(
+        max_length=20,
+        choices=ContactCategory.choices,
+        default=ContactCategory.OTHER,
+        verbose_name="Categoria",
+    )
 
     class Meta:
         verbose_name = "Tipo de Contato"
@@ -60,6 +85,29 @@ class AuxContactType(IdleBase):
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        if self.category == self.ContactCategory.OTHER and self.name:
+            self.category = self.infer_category_from_name(self.name)
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def infer_category_from_name(cls, name: str) -> str:
+        """Infere a categoria semântica a partir do nome sem depender de IDs fixos."""
+        normalized_name = _normalize_text(name or "")
+        if any(keyword in normalized_name for keyword in EMAIL_KEYWORDS):
+            return cls.ContactCategory.EMAIL
+        if any(keyword in normalized_name for keyword in PHONE_INTL_KEYWORDS):
+            return cls.ContactCategory.PHONE_INTL
+        if any(keyword in normalized_name for keyword in PHONE_BR_KEYWORDS):
+            return cls.ContactCategory.PHONE_BR
+        return cls.ContactCategory.OTHER
+
+    def resolve_category(self) -> str:
+        """Retorna a categoria explícita ou infere pelo nome quando definida como OTHER."""
+        if self.category and self.category != self.ContactCategory.OTHER:
+            return self.category
+        return self.infer_category_from_name(self.name)
 
 
 class AuxModuleType(IdleBase):
@@ -86,6 +134,7 @@ class AuxPlatform(IdleBase):
     Ex: WordPress, Windows, Android, Web SaaS.
     Tabela: aux_platforms
     """
+
     name = models.CharField(max_length=255, unique=True, verbose_name="Nome")
 
     class Meta:
@@ -112,42 +161,35 @@ class ContactBase(models.Model):
         abstract = True
 
     def __str__(self):
-    # Utiliza getattr para evitar erro caso a classe filha não implemente um campo 'client'
+        # Utiliza getattr para evitar erro caso a classe filha não implemente um campo 'client'
         return f"{getattr(self, 'client', 'Contato')}: {self.value}"
 
     def save(self, *args, **kwargs):
         if self.value:
             self.value = self.value.strip()
 
-            # =================================================================
-            # ATENÇÃO: HARDCODED IDs (Magic Numbers)
-            # Estes IDs assumem que a tabela aux_contact_type será populada
-            # EXATAMENTE nesta ordem no banco de dados de produção.
-            # 1: Tel Resid, 2: Tel Com, 3: Cel Pessoal, 4: Cel Corp
-            PHONES_BR = [1, 2, 3, 4]
-            # 5: Email Pessoal, 6: Email Corporativo
-            EMAILS = [5, 6]
-            # 7: Telefone Exterior
-            PHONE_EXT = [7]
-            # =================================================================
+            category = (
+                self.contact_type.resolve_category()
+                if self.contact_type_id
+                else AuxContactType.ContactCategory.OTHER
+            )
 
             # Normalização de E-mails (sempre minúsculo)
-            if self.contact_type_id in EMAILS:
+            if category == AuxContactType.ContactCategory.EMAIL:
                 self.value = self.value.lower()
 
             # Formatação de Telefones Brasileiros (Garante DDI +55)
-            elif self.contact_type_id in PHONES_BR:
+            elif category == AuxContactType.ContactCategory.PHONE_BR:
                 numbers = re.sub(r"[^0-9]", "", self.value)
-                MAX_LENGTH_WITHOUT_COUNTRY_CODE = 11
-
-                if len(numbers) <= MAX_LENGTH_WITHOUT_COUNTRY_CODE:
-                    numbers = "55" + numbers
-
-                self.value = f"+{numbers}"
+                if numbers:
+                    if len(numbers) <= MAX_BR_LOCAL_PHONE_LENGTH:
+                        numbers = "55" + numbers
+                    self.value = f"+{numbers}"
 
             # Formatação de Telefones Internacionais (Apenas adiciona o '+')
-            elif self.contact_type_id in PHONE_EXT:
+            elif category == AuxContactType.ContactCategory.PHONE_INTL:
                 numbers = re.sub(r"[^0-9]", "", self.value)
-                self.value = f"+{numbers}"
+                if numbers:
+                    self.value = f"+{numbers}"
 
         super().save(*args, **kwargs)
