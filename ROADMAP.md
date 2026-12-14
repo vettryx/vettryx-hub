@@ -35,11 +35,11 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 - [x] Criar app `releases` para versionamento de módulos/produtos, changelog, pacotes e checksum SHA-256
 - [x] Criar API autenticada por licença para verificação de updates e download seguro (suporte a plugins WordPress e instâncias Django)
 
-### `v0.4.0` — Instalador Gráfico (Setup Wizard Zero-Terminal)
+### `v0.4.0` — Instalador Gráfico (Setup Wizard Zero-Terminal) (Concluída)
 
-- [ ] Criar fluxo `/setup/` com `SetupRequiredMiddleware` para instalação guiada via navegador
-- [ ] Permitir escolha e teste de conexão de banco (SQLite, PostgreSQL, MySQL) pela interface
-- [ ] Gravar configuração de instância, rodar `migrate`/`collectstatic` internamente, criar superusuário e aplicar branding inicial
+- [x] Criar fluxo `/setup/` com `SetupRequiredMiddleware` para instalação guiada via navegador
+- [x] Permitir escolha e teste de conexão de banco (SQLite, PostgreSQL, MySQL) pela interface
+- [x] Gravar configuração de instância, rodar `migrate`/`collectstatic` internamente, criar superusuário e aplicar branding inicial
 
 ### `v0.5.0` — Integração do Ecossistema
 
