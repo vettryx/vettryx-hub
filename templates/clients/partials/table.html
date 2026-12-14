@@ -1,0 +1,55 @@
+<div class="rounded-2xl shadow-sm ui-card overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="min-w-full text-left text-sm">
+      <thead class="text-xs uppercase tracking-wider" style="color: var(--ui-text-muted); border-bottom: 1px solid var(--ui-border);">
+        <tr>
+          <th class="px-5 py-3">
+            <a href="?order_by={% if current_order_field == 'uid' and not current_order_desc %}-uid{% else %}uid{% endif %}" hx-get="?order_by={% if current_order_field == 'uid' and not current_order_desc %}-uid{% else %}uid{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">UID</a>
+          </th>
+          <th class="px-5 py-3">
+            <a href="?order_by={% if current_order_field == 'name' and not current_order_desc %}-name{% else %}name{% endif %}" hx-get="?order_by={% if current_order_field == 'name' and not current_order_desc %}-name{% else %}name{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Cliente</a>
+          </th>
+          <th class="px-5 py-3">Tipo</th>
+          <th class="px-5 py-3">CPF/CNPJ</th>
+          <th class="px-5 py-3">Licenças</th>
+          <th class="px-5 py-3">Status</th>
+          <th class="px-5 py-3 text-right">Ações</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y" style="border-color: var(--ui-border);">
+        {% for client in object_list %}
+          <tr style="border-color: var(--ui-border);">
+            <td class="px-5 py-3 font-mono text-xs font-semibold">{{ client.uid_formatted }}</td>
+            <td class="px-5 py-3">
+              <a href="{% url 'clients:detail' client.pk %}" class="font-semibold hover:underline" style="color: var(--brand-secondary);">{{ client.name }}</a>
+              {% if client.fantasy_name %}
+                <div class="text-xs" style="color: var(--ui-text-muted);">{{ client.fantasy_name }}</div>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3 text-xs">{{ client.get_person_type_display }}</td>
+            <td class="px-5 py-3 font-mono text-xs">{{ client.cpf_cnpj|default:"—" }}</td>
+            <td class="px-5 py-3 text-xs font-semibold">{{ client.licenses.all|length }}</td>
+            <td class="px-5 py-3">
+              {% if client.idle %}
+                <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Inativo</span>
+              {% else %}
+                <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Ativo</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">
+              <a href="{% url 'clients:detail' client.pk %}" class="text-xs font-semibold hover:underline" style="color: var(--brand-secondary);">Detalhes</a>
+              <a href="{% url 'clients:update' client.pk %}" class="text-xs font-semibold hover:underline" style="color: var(--ui-text-muted);">Editar</a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="7" class="px-5 py-8 text-center text-sm" style="color: var(--ui-text-muted);">
+              Nenhum cliente encontrado.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "includes/pagination.html" %}

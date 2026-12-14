@@ -1,0 +1,56 @@
+<div class="rounded-2xl shadow-sm ui-card overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="min-w-full text-left text-sm">
+      <thead class="text-xs uppercase tracking-wider" style="color: var(--ui-text-muted); border-bottom: 1px solid var(--ui-border);">
+        <tr>
+          <th class="px-5 py-3">
+            <a href="?order_by={% if current_order_field == 'site_url' and not current_order_desc %}-site_url{% else %}site_url{% endif %}" hx-get="?order_by={% if current_order_field == 'site_url' and not current_order_desc %}-site_url{% else %}site_url{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Site Autorizado</a>
+          </th>
+          <th class="px-5 py-3">
+            <a href="?order_by={% if current_order_field == 'client__name' and not current_order_desc %}-client__name{% else %}client__name{% endif %}" hx-get="?order_by={% if current_order_field == 'client__name' and not current_order_desc %}-client__name{% else %}client__name{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Cliente</a>
+          </th>
+          <th class="px-5 py-3">Status</th>
+          <th class="px-5 py-3">
+            <a href="?order_by={% if current_order_field == 'expiration_date' and not current_order_desc %}-expiration_date{% else %}expiration_date{% endif %}" hx-get="?order_by={% if current_order_field == 'expiration_date' and not current_order_desc %}-expiration_date{% else %}expiration_date{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Expiração</a>
+          </th>
+          <th class="px-5 py-3 text-right">Ações</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y" style="border-color: var(--ui-border);">
+        {% for lic in object_list %}
+          <tr style="border-color: var(--ui-border);">
+            <td class="px-5 py-3 font-semibold">
+              <a href="{% url 'licenses_web:detail' lic.pk %}" class="hover:underline" style="color: var(--brand-secondary);">{{ lic.site_url }}</a>
+            </td>
+            <td class="px-5 py-3">
+              <a href="{% url 'clients:detail' lic.client_id %}" class="hover:underline">{{ lic.client.name }}</a>
+            </td>
+            <td class="px-5 py-3">
+              {% if lic.status == 'active' %}
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Ativa</span>
+              {% elif lic.status == 'expired' %}
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">Expirada</span>
+              {% else %}
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Inativa</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3 text-xs" style="color: var(--ui-text-muted);">
+              {{ lic.expiration_date|date:"d/m/Y H:i"|default:"Sem expiração" }}
+            </td>
+            <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">
+              <a href="{% url 'licenses_web:detail' lic.pk %}" class="text-xs font-semibold hover:underline" style="color: var(--brand-secondary);">Gerenciar</a>
+              <a href="{% url 'licenses_web:update' lic.pk %}" class="text-xs font-semibold hover:underline" style="color: var(--ui-text-muted);">Editar</a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="5" class="px-5 py-8 text-center text-sm" style="color: var(--ui-text-muted);">
+              Nenhuma licença encontrada.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "includes/pagination.html" %}

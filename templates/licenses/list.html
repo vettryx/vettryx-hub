@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-bold">Gestão de Licenças</h2>
+      <p class="text-xs" style="color: var(--ui-text-muted);">Controle sites autorizados, chaves de API rotacionáveis e módulos habilitados.</p>
+    </div>
+    <a href="{% url 'licenses_web:create' %}" class="rounded-xl px-4 py-2 text-sm ui-btn-primary">+ Nova Licença</a>
+  </div>
+
+  <!-- Filtros HTMX -->
+  <form
+    hx-get="{% url 'licenses_web:list' %}"
+    hx-target="#list-results"
+    hx-trigger="submit, change from:select, keyup changed delay:350ms from:input[name='q']"
+    hx-push-url="true"
+    class="grid grid-cols-1 gap-3 rounded-2xl p-4 ui-card sm:grid-cols-4"
+  >
+    <input
+      type="text"
+      name="q"
+      value="{{ request.GET.q|default:'' }}"
+      placeholder="Buscar URL, cliente ou API Key..."
+      class="rounded-xl px-3.5 py-2 text-sm sm:col-span-2 ui-input"
+    />
+    <select name="client" class="rounded-xl px-3 py-2 text-sm ui-input">
+      <option value="">Todos os clientes</option>
+      {% for cli in clients %}
+        <option value="{{ cli.pk }}" {% if request.GET.client == cli.pk|stringformat:'s' %}selected{% endif %}>{{ cli.name }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" class="rounded-xl px-3 py-2 text-sm ui-input">
+      <option value="">Todos os status</option>
+      <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Ativas</option>
+      <option value="expired" {% if selected_status == 'expired' %}selected{% endif %}>Expiradas</option>
+      <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inativas</option>
+    </select>
+  </form>
+
+  <div id="list-results">
+    {% include "licenses/partials/table.html" %}
+  </div>
+</div>
+{% endblock %}

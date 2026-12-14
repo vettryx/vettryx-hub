@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-bold">Gestão de Clientes</h2>
+      <p class="text-xs" style="color: var(--ui-text-muted);">Cadastre clientes, documentos fiscais, contatos e acompanhe licenças vinculadas.</p>
+    </div>
+    <a href="{% url 'clients:create' %}" class="rounded-xl px-4 py-2 text-sm ui-btn-primary">+ Novo Cliente</a>
+  </div>
+
+  <!-- Filtros HTMX -->
+  <form
+    hx-get="{% url 'clients:list' %}"
+    hx-target="#list-results"
+    hx-trigger="submit, change from:select, keyup changed delay:350ms from:input[name='q']"
+    hx-push-url="true"
+    class="grid grid-cols-1 gap-3 rounded-2xl p-4 ui-card sm:grid-cols-4"
+  >
+    <input
+      type="text"
+      name="q"
+      value="{{ request.GET.q|default:'' }}"
+      placeholder="Buscar nome, fantasia, CPF/CNPJ ou UID..."
+      class="rounded-xl px-3.5 py-2 text-sm sm:col-span-2 ui-input"
+    />
+    <select name="person_type" class="rounded-xl px-3 py-2 text-sm ui-input">
+      <option value="">Todos os tipos</option>
+      <option value="J" {% if request.GET.person_type == 'J' %}selected{% endif %}>Pessoa Jurídica</option>
+      <option value="F" {% if request.GET.person_type == 'F' %}selected{% endif %}>Pessoa Física</option>
+    </select>
+    <select name="idle" class="rounded-xl px-3 py-2 text-sm ui-input">
+      <option value="">Todos os status</option>
+      <option value="False" {% if request.GET.idle == 'False' %}selected{% endif %}>Ativos</option>
+      <option value="True" {% if request.GET.idle == 'True' %}selected{% endif %}>Inativos</option>
+    </select>
+  </form>
+
+  <div id="list-results">
+    {% include "clients/partials/table.html" %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <div class="flex items-center gap-3">
+        <h2 class="text-xl font-bold">{{ object.name }}</h2>
+        {% if object.idle %}
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Inativo</span>
+        {% else %}
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Ativo</span>
+        {% endif %}
+      </div>
+      <p class="mt-0.5 font-mono text-xs" style="color: var(--ui-text-muted);">UID {{ object.uid_formatted }}</p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="{% url 'clients:list' %}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-ghost">&larr; Voltar</a>
+      <a href="{% url 'clients:update' object.pk %}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-secondary">Editar</a>
+      <form method="post" action="{% url 'clients:toggle_idle' object.pk %}" class="inline">
+        {% csrf_token %}
+        <button type="submit" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-ghost">
+          {% if object.idle %}Reativar{% else %}Inativar{% endif %}
+        </button>
+      </form>
+      <a href="{% url 'clients:delete' object.pk %}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-danger">Excluir</a>
+    </div>
+  </div>
+
+  <!-- Dados Cadastrais -->
+  <div class="grid grid-cols-1 gap-4 rounded-2xl p-6 ui-card sm:grid-cols-2 lg:grid-cols-4">
+    <div>
+      <p class="text-xs uppercase" style="color: var(--ui-text-muted);">Nome Fantasia</p>
+      <p class="mt-1 text-sm font-medium">{{ object.fantasy_name|default:"—" }}</p>
+    </div>
+    <div>
+      <p class="text-xs uppercase" style="color: var(--ui-text-muted);">Tipo de Pessoa</p>
+      <p class="mt-1 text-sm font-medium">{{ object.get_person_type_display }}</p>
+    </div>
+    <div>
+      <p class="text-xs uppercase" style="color: var(--ui-text-muted);">CPF / CNPJ</p>
+      <p class="mt-1 font-mono text-sm font-medium">{{ object.cpf_cnpj|default:"—" }}</p>
+    </div>
+    <div>
+      <p class="text-xs uppercase" style="color: var(--ui-text-muted);">RG / IE</p>
+      <p class="mt-1 font-mono text-sm font-medium">{{ object.rg_ie|default:"—" }}</p>
+    </div>
+    {% if object.notes %}
+      <div class="sm:col-span-2 lg:col-span-4">
+        <p class="text-xs uppercase" style="color: var(--ui-text-muted);">Observações</p>
+        <p class="mt-1 text-sm">{{ object.notes }}</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <!-- Contatos -->
+    <div class="rounded-2xl p-6 ui-card">
+      <h3 class="mb-4 text-base font-bold">Contatos</h3>
+      <ul class="space-y-2.5 text-sm">
+        {% for contact in object.contacts.all %}
+          <li class="flex items-center justify-between rounded-xl px-4 py-2.5 ui-card-subtle">
+            <div>
+              <span class="text-xs font-semibold uppercase" style="color: var(--ui-text-muted);">{{ contact.contact_type.name }}</span>
+              <div class="font-mono text-sm">{{ contact.value }}</div>
+            </div>
+            {% if contact.notes %}
+              <span class="text-xs" style="color: var(--ui-text-muted);">{{ contact.notes }}</span>
+            {% endif %}
+          </li>
+        {% empty %}
+          <li class="text-sm" style="color: var(--ui-text-muted);">Nenhum contato cadastrado.</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <!-- Licenças Vinculadas -->
+    <div class="rounded-2xl p-6 ui-card">
+      <div class="mb-4 flex items-center justify-between">
+        <h3 class="text-base font-bold">Licenças Vinculadas</h3>
+        <a href="{% url 'licenses_web:create' %}" class="text-xs font-semibold hover:underline" style="color: var(--brand-secondary);">+ Nova Licença</a>
+      </div>
+      <ul class="space-y-2.5 text-sm">
+        {% for lic in object.licenses.all %}
+          <li class="flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 ui-card-subtle">
+            <div class="min-w-0">
+              <a href="{% url 'licenses_web:detail' lic.pk %}" class="block truncate font-semibold hover:underline" style="color: var(--brand-secondary);">
+                {{ lic.site_url }}
+              </a>
+              <span class="text-xs" style="color: var(--ui-text-muted);">
+                Expira em: {{ lic.expiration_date|date:"d/m/Y H:i"|default:"Sem expiração" }}
+              </span>
+            </div>
+            <span class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold {% if lic.status == 'active' %}ui-badge-active{% elif lic.status == 'expired' %}ui-badge-warning{% else %}ui-badge-muted{% endif %}">
+              {% if lic.status == 'active' %}Ativa{% elif lic.status == 'expired' %}Expirada{% else %}Inativa{% endif %}
+            </span>
+          </li>
+        {% empty %}
+          <li class="text-sm" style="color: var(--ui-text-muted);">Nenhuma licença vinculada.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

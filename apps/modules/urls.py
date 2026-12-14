@@ -1,17 +1,20 @@
 """
 ==============================================================================
-Módulo: Roteamento (URLs)
+Módulo: Roteamento de Módulos (Modules URLs)
 Caminho: apps/modules/urls.py
 ==============================================================================
-
-Define as rotas (endpoints) específicas do catálogo de soluções.
-Mapeia as URLs para as respectivas views (Listagem, Criação, Edição, etc.).
 """
 
 from django.urls import path
 
+from . import views
+
 app_name = "modules"
 
 urlpatterns = [
-    # Rotas serão adicionadas aqui conforme as views forem construídas
+    path("", views.ModuleListView.as_view(), name="list"),
+    path("new/", views.ModuleCreateView.as_view(), name="create"),
+    path("<int:pk>/edit/", views.ModuleUpdateView.as_view(), name="update"),
+    path("<int:pk>/toggle-idle/", views.ModuleToggleIdleView.as_view(), name="toggle_idle"),
+    path("<int:pk>/delete/", views.ModuleDeleteView.as_view(), name="delete"),
 ]

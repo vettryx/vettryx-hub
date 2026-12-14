@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block content %}
+<div
+  class="space-y-5"
+  x-data="{
+    drawerOpen: false,
+    selectedLog: { level: '', site: '', module: '', date: '', message: '', payload: '{}' },
+    openPayload(el) {
+      this.selectedLog = {
+        level: el.dataset.level,
+        site: el.dataset.site,
+        module: el.dataset.module,
+        date: el.dataset.date,
+        message: el.dataset.message,
+        payload: el.dataset.payload
+      };
+      this.drawerOpen = true;
+    }
+  }"
+>
+  <div>
+    <h2 class="text-xl font-bold">Telemetria &amp; Auditoria</h2>
+    <p class="text-xs" style="color: var(--ui-text-muted);">Visualização somente leitura dos eventos e erros recebidos via API RESTful.</p>
+  </div>
+
+  <!-- Filtros HTMX -->
+  <form
+    hx-get="{% url 'telemetry_web:list' %}"
+    hx-target="#list-results"
+    hx-trigger="submit, change from:select, keyup changed delay:350ms from:input"
+    hx-push-url="true"
+    class="grid grid-cols-1 gap-3 rounded-2xl p-4 ui-card sm:grid-cols-4"
+  >
+    <input
+      type="text"
+      name="q"
+      value="{{ request.GET.q|default:'' }}"
+      placeholder="Buscar mensagem ou URL..."
+      class="rounded-xl px-3.5 py-2 text-sm ui-input"
+    />
+    <select name="level" class="rounded-xl px-3 py-2 text-sm ui-input">
+      <option value="">Todos os níveis</option>
+      {% for code, label in log_levels %}
+        <option value="{{ code }}" {% if request.GET.level == code %}selected{% endif %}>{{ code }} — {{ label }}</option>
+      {% endfor %}
+    </select>
+    <select name="license" class="rounded-xl px-3 py-2 text-sm ui-input">
+      <option value="">Todas as licenças</option>
+      {% for lic in licenses %}
+        <option value="{{ lic.pk }}" {% if request.GET.license == lic.pk|stringformat:'s' %}selected{% endif %}>{{ lic.site_url }}</option>
+      {% endfor %}
+    </select>
+    <input
+      type="text"
+      name="module_slug"
+      value="{{ request.GET.module_slug|default:'' }}"
+      placeholder="Filtrar por module_slug..."
+      class="rounded-xl px-3.5 py-2 text-sm ui-input"
+    />
+  </form>
+
+  <div id="list-results">
+    {% include "telemetry/partials/table.html" %}
+  </div>
+
+  <!-- Drawer / Modal Alpine.js para Payload JSON -->
+  <div
+    x-cloak
+    x-show="drawerOpen"
+    x-transition.opacity
+    class="fixed inset-0 z-50 flex justify-end bg-black/65"
+  >
+    <div
+      @click.away="drawerOpen = false"
+      class="flex h-full w-full max-w-xl flex-col shadow-2xl ui-card"
+    >
+      <div class="flex items-center justify-between px-6 py-4" style="border-bottom: 1px solid var(--ui-border);">
+        <div>
+          <h3 class="text-base font-bold">Detalhes do Evento de Telemetria</h3>
+          <p class="text-xs" style="color: var(--ui-text-muted);" x-text="selectedLog.site + ' • ' + selectedLog.date"></p>
+        </div>
+        <button type="button" @click="drawerOpen = false" class="rounded-lg px-2.5 py-1 text-lg ui-btn-ghost">&times;</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-6 space-y-4">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="rounded-full px-2.5 py-0.5 font-semibold ui-badge-info" x-text="selectedLog.level"></span>
+          <span class="font-mono" style="color: var(--ui-text-muted);" x-text="selectedLog.module || 'sem módulo'"></span>
+        </div>
+
+        <div>
+          <p class="mb-1 text-xs font-semibold uppercase" style="color: var(--ui-text-muted);">Mensagem</p>
+          <p class="rounded-xl p-3 text-sm ui-card-subtle" x-text="selectedLog.message"></p>
+        </div>
+
+        <div>
+          <p class="mb-1 text-xs font-semibold uppercase" style="color: var(--ui-text-muted);">Payload JSON</p>
+          <pre class="overflow-x-auto rounded-xl p-4 font-mono text-xs leading-relaxed ui-card-subtle" x-text="selectedLog.payload"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

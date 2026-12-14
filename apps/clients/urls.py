@@ -1,18 +1,21 @@
 """
 ==============================================================================
-Módulo: Roteamento (URLs)
+Módulo: Roteamento de Clientes (Clients URLs)
 Caminho: apps/clients/urls.py
 ==============================================================================
-
-Define as rotas (endpoints) específicas do módulo de clientes.
-Mapeia as URLs para as respectivas views (Listagem, Criação, Edição, etc.).
 """
 
 from django.urls import path
 
+from . import views
+
 app_name = "clients"
 
 urlpatterns = [
-    # Rotas serão adicionadas aqui conforme as views forem construídas
-    # path('', views.ClientListView.as_view(), name='list'),
+    path("", views.ClientListView.as_view(), name="list"),
+    path("new/", views.ClientCreateView.as_view(), name="create"),
+    path("<int:pk>/", views.ClientDetailView.as_view(), name="detail"),
+    path("<int:pk>/edit/", views.ClientUpdateView.as_view(), name="update"),
+    path("<int:pk>/toggle-idle/", views.ClientToggleIdleView.as_view(), name="toggle_idle"),
+    path("<int:pk>/delete/", views.ClientDeleteView.as_view(), name="delete"),
 ]

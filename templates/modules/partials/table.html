@@ -1,0 +1,56 @@
+<div class="rounded-2xl shadow-sm ui-card overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="min-w-full text-left text-sm">
+      <thead class="text-xs uppercase tracking-wider" style="color: var(--ui-text-muted); border-bottom: 1px solid var(--ui-border);">
+        <tr>
+          <th class="px-5 py-3">
+            <a href="?order_by={% if current_order_field == 'name' and not current_order_desc %}-name{% else %}name{% endif %}" hx-get="?order_by={% if current_order_field == 'name' and not current_order_desc %}-name{% else %}name{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Módulo</a>
+          </th>
+          <th class="px-5 py-3">
+            <a href="?order_by={% if current_order_field == 'slug' and not current_order_desc %}-slug{% else %}slug{% endif %}" hx-get="?order_by={% if current_order_field == 'slug' and not current_order_desc %}-slug{% else %}slug{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Slug</a>
+          </th>
+          <th class="px-5 py-3">Plataforma</th>
+          <th class="px-5 py-3">Tipo</th>
+          <th class="px-5 py-3">Status</th>
+          <th class="px-5 py-3 text-right">Ações</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y" style="border-color: var(--ui-border);">
+        {% for mod in object_list %}
+          <tr style="border-color: var(--ui-border);">
+            <td class="px-5 py-3 font-semibold">{{ mod.name }}</td>
+            <td class="px-5 py-3 font-mono text-xs">{{ mod.slug }}</td>
+            <td class="px-5 py-3">
+              <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-info">{{ mod.platform.name }}</span>
+            </td>
+            <td class="px-5 py-3 text-xs">{{ mod.module_type.name }}</td>
+            <td class="px-5 py-3">
+              {% if mod.idle %}
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Inativo</span>
+              {% else %}
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Ativo</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">
+              <a href="{% url 'modules:update' mod.pk %}" class="text-xs font-semibold hover:underline" style="color: var(--brand-secondary);">Editar</a>
+              <form method="post" action="{% url 'modules:toggle_idle' mod.pk %}" class="inline">
+                {% csrf_token %}
+                <button type="submit" class="text-xs font-semibold hover:underline" style="color: var(--ui-text-muted);">
+                  {% if mod.idle %}Reativar{% else %}Inativar{% endif %}
+                </button>
+              </form>
+              <a href="{% url 'modules:delete' mod.pk %}" class="text-xs font-semibold hover:underline" style="color: var(--status-danger);">Excluir</a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6" class="px-5 py-8 text-center text-sm" style="color: var(--ui-text-muted);">
+              Nenhum módulo encontrado.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "includes/pagination.html" %}
