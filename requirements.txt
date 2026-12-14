@@ -23,6 +23,7 @@ mysqlclient==2.3.2
 packaging==26.4
 paramiko==4.0.0
 phonenumbers==8.13.55
+pillow==13.0.0
 psycopg-binary==3.3.10
 psycopg==3.3.10
 pycparser==3.12
