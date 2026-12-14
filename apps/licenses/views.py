@@ -26,11 +26,12 @@ class LicenseSyncAPIView(APIView):
         # A licença que passou pela barreira de segurança (Bearer Token)
         license_obj = request.auth
 
-        # 1. Busca os módulos HABILITADOS para esta licença específica
+        # 1. Busca os módulos HABILITADOS para esta licença específica (sem N+1)
         enabled_permissions = license_obj.permissions.filter(
             is_enabled=True,
-            module__idle=False
-        ).select_related("module")
+            idle=False,
+            module__idle=False,
+        ).select_related("module", "module__platform", "module__module_type")
 
         modules_enabled = [
             {
@@ -40,9 +41,12 @@ class LicenseSyncAPIView(APIView):
             for perm in enabled_permissions
         ]
 
-        # 2. Busca TODOS os módulos DISPONÍVEIS no catálogo (ativos)
+        # 2. Busca TODOS os módulos DISPONÍVEIS no catálogo (ativos, sem N+1)
         # O WordPress pode usar isso para exibir um "Catálogo de Upsell" no painel do cliente
-        active_modules = Module.objects.filter(idle=False)
+        active_modules = Module.objects.filter(idle=False).select_related(
+            "platform",
+            "module_type",
+        )
         modules_available = [
             {
                 "slug": mod.slug,
@@ -53,10 +57,10 @@ class LicenseSyncAPIView(APIView):
             for mod in active_modules
         ]
 
-        # 3. Monta o Payload JSON exato exigido pela Issue #8
+        # 3. Monta o Payload JSON refletindo o status real da licença
         payload = {
             "license": {
-                "status": "active",
+                "status": license_obj.status,
                 "site_url": license_obj.site_url,
                 "expiration_date": license_obj.expiration_date,
             },

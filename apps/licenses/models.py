@@ -9,11 +9,12 @@ Gera e gerencia os UUIDs únicos que autorizam o funcionamento dos
 plugins nos sites dos clientes, bem como suas permissões de módulos.
 """
 
-import uuid
+from uuid import uuid4
 
 from clients.models import Client
 from common.models import IdleBase
 from django.db import models
+from django.utils import timezone
 from modules.models import Module
 
 
@@ -25,9 +26,16 @@ class License(IdleBase):
     """
     uuid = models.UUIDField(
         primary_key=True,
-        default=uuid.uuid4,
+        default=uuid4,
         editable=False,
         verbose_name="UUID da Licença"
+    )
+    api_key = models.UUIDField(
+        default=uuid4,
+        unique=True,
+        editable=False,
+        db_index=True,
+        verbose_name="Chave de API"
     )
     client = models.ForeignKey(
         Client,
@@ -51,6 +59,18 @@ class License(IdleBase):
         db_table = "licenses"
         ordering = ['client', 'site_url']
 
+    @property
+    def is_expired(self) -> bool:
+        return bool(self.expiration_date and self.expiration_date < timezone.now())
+
+    @property
+    def status(self) -> str:
+        if self.idle or self.client.idle:
+            return "inactive"
+        if self.is_expired:
+            return "expired"
+        return "active"
+
     def __str__(self):
         return f"{self.site_url} - {self.client.name}"
 
@@ -63,7 +83,7 @@ class LicenseModulePermission(IdleBase):
     """
     id = models.UUIDField(
         primary_key=True,
-        default=uuid.uuid4,
+        default=uuid4,
         editable=False,
         verbose_name="ID da Permissão"
     )

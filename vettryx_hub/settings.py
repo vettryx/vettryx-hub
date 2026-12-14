@@ -92,9 +92,11 @@ WSGI_APPLICATION = "vettryx_hub.wsgi.application"
 
 
 # --- CONFIGURAÇÃO DE BANCO DE DADOS ---
+TESTING = "test" in sys.argv
 USE_MYSQL = os.getenv("USE_MYSQL", "False").lower() in ("true", "1", "yes")
+TEST_USE_MYSQL = os.getenv("TEST_USE_MYSQL", "False").lower() in ("true", "1", "yes")
 
-if USE_MYSQL:
+if USE_MYSQL and (not TESTING or TEST_USE_MYSQL):
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.mysql",
@@ -116,6 +118,9 @@ else:
             "NAME": BASE_DIR / "db.sqlite3",
         }
     }
+
+# --- CONFIGURAÇÃO DE TESTES ---
+TEST_RUNNER = "common.test_runner.AppsDiscoverRunner"
 
 
 # --- CONFIGURAÇÃO DE VALIDAÇÃO DE SENHA ---
@@ -159,7 +164,38 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # --- CONFIGURAÇÃO DE ARQUIVOS DE MÍDIA ---
-MEDIA_URL = os.getenv("SFTP_PUBLIC_URL", "/djangoApi_media/")
+MEDIA_ROOT = BASE_DIR / "media"
+
+SFTP_HOST = os.getenv("SFTP_HOST")
+SFTP_ROOT_PATH = os.getenv("SFTP_ROOT_PATH")
+SFTP_USER = os.getenv("SFTP_USER")
+SFTP_PASSWORD = os.getenv("SFTP_PASSWORD")
+USE_SFTP_STORAGE = not DEBUG and all(
+    [SFTP_HOST, SFTP_ROOT_PATH, SFTP_USER, SFTP_PASSWORD]
+)
+
+if USE_SFTP_STORAGE:
+    MEDIA_URL = os.getenv("SFTP_PUBLIC_URL", "/media/")
+    DEFAULT_FILE_STORAGE_CONFIG = {
+        "BACKEND": "storages.backends.sftpstorage.SFTPStorage",
+        "OPTIONS": {
+            "host": SFTP_HOST,
+            "root_path": SFTP_ROOT_PATH,
+            "params": {
+                "port": int(os.getenv("SFTP_PORT") or 22),
+                "username": SFTP_USER,
+                "password": SFTP_PASSWORD,
+                "allow_agent": False,
+                "look_for_keys": False,
+            },
+            "file_mode": 0o644,
+        },
+    }
+else:
+    MEDIA_URL = "/media/"
+    DEFAULT_FILE_STORAGE_CONFIG = {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    }
 
 # --- CONFIGURAÇÃO DE ARMAZENAMENTO ---
 STORAGES = {
@@ -169,22 +205,8 @@ STORAGES = {
         if not DEBUG
         else "django.contrib.staticfiles.storage.StaticFilesStorage",
     },
-    # 2. Arquivos de Mídia (Uploads) - SFTPStorage
-    "default": {
-        "BACKEND": "storages.backends.sftpstorage.SFTPStorage",
-        "OPTIONS": {
-            "host": os.getenv("SFTP_HOST"),
-            "root_path": os.getenv("SFTP_ROOT_PATH"),
-            "params": {
-                "port": int(os.getenv("SFTP_PORT") or 22),
-                "username": os.getenv("SFTP_USER"),
-                "password": os.getenv("SFTP_PASSWORD"),
-                "allow_agent": False,
-                "look_for_keys": False,
-            },
-            "file_mode": 0o644,
-        },
-    },
+    # 2. Arquivos de Mídia (Uploads) - SFTP em produção ou FileSystem local em desenvolvimento
+    "default": DEFAULT_FILE_STORAGE_CONFIG,
 }
 
 # --- CONFIGURAÇÃO DE SESSÕES ---
