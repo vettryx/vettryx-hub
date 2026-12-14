@@ -9,10 +9,15 @@ contatos do módulo de clientes.
 """
 
 from common.models import AuxContactType
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.test import TestCase
+from django.urls import reverse
+from rest_framework import status
 
 from clients.models import Client, ClientContact
+
+User = get_user_model()
 
 
 class ClientModelTests(TestCase):
@@ -65,3 +70,30 @@ class ClientModelTests(TestCase):
             value="(21) 99999-1111",
         )
         self.assertEqual(contact.value, "+5521999991111")
+
+
+class ClientWebViewsTests(TestCase):
+    """Cobre listagem, detalhe e inativação lógica de clientes pela UI web."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="cli_user")
+        self.client.force_login(self.user)
+        self.client_obj = Client.objects.create(name="Empresa Web")
+
+    def test_list_and_detail_render_200(self):
+        list_resp = self.client.get(reverse("clients:list"))
+        self.assertEqual(list_resp.status_code, status.HTTP_200_OK)
+        self.assertContains(list_resp, "EMPRESA WEB")
+
+        detail_resp = self.client.get(reverse("clients:detail", args=[self.client_obj.pk]))
+        self.assertEqual(detail_resp.status_code, status.HTTP_200_OK)
+        self.assertContains(detail_resp, self.client_obj.uid_formatted)
+
+    def test_toggle_idle_inactivates_client(self):
+        resp = self.client.post(
+            reverse("clients:toggle_idle", args=[self.client_obj.pk]),
+            follow=True,
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.client_obj.refresh_from_db()
+        self.assertTrue(self.client_obj.idle)

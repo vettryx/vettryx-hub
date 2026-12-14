@@ -8,9 +8,14 @@ Suíte de testes para regras do catálogo de módulos.
 """
 
 from common.models import AuxModuleType, AuxPlatform
+from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
+from rest_framework import status
 
 from modules.models import Module
+
+User = get_user_model()
 
 
 class ModuleModelTests(TestCase):
@@ -36,3 +41,17 @@ class ModuleModelTests(TestCase):
             slug="  VETTRYX-BACKUP-PRO  ",
         )
         self.assertEqual(module_custom.slug, "vettryx-backup-pro")
+
+    def test_modules_list_web_view_renders_200_and_filters(self):
+        user = User.objects.create_user(username="mod_user")
+        self.client.force_login(user)
+
+        Module.objects.create(
+            name="VETTRYX Core",
+            platform=self.platform,
+            module_type=self.module_type,
+            slug="vettryx-core",
+        )
+        resp = self.client.get(reverse("modules:list"), {"platform": self.platform.pk})
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertContains(resp, "VETTRYX Core")

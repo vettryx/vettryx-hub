@@ -11,6 +11,7 @@ segura de chaves de API (generate_new_api_key).
 from clients.models import Client
 from common.models import AuxModuleType, AuxPlatform
 from django.contrib.admin.sites import AdminSite
+from django.contrib.auth import get_user_model
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.test import RequestFactory
 from django.urls import reverse
@@ -21,6 +22,8 @@ from telemetry.models import TelemetryLog
 
 from licenses.admin import LicenseAdmin, generate_new_api_key
 from licenses.models import License, LicenseModulePermission
+
+User = get_user_model()
 
 
 class LicenseSyncAPITests(APITestCase):
@@ -198,3 +201,52 @@ class LicenseKeyRotationAdminTests(APITestCase):
         self.assertEqual(self.permission.license_id, old_uuid)
         self.assertEqual(self.telemetry_log.license_id, old_uuid)
         self.assertEqual(len(new_response.data["modules_enabled"]), 1)
+
+    def test_web_views_list_rotate_key_and_toggle_module(self):
+        user = User.objects.create_user(username="lic_user")
+        self.client.force_login(user)
+
+        list_resp = self.client.get(reverse("licenses_web:list"))
+        self.assertEqual(list_resp.status_code, status.HTTP_200_OK)
+        self.assertContains(list_resp, self.license.site_url)
+
+        detail_resp = self.client.get(reverse("licenses_web:detail", args=[self.license.pk]))
+        self.assertEqual(detail_resp.status_code, status.HTTP_200_OK)
+        self.assertContains(detail_resp, str(self.license.api_key))
+
+        # Rotaciona a api_key pela view web
+        old_api_key = self.license.api_key
+        rotate_resp = self.client.post(
+            reverse("licenses_web:rotate_key", args=[self.license.pk]),
+            follow=True,
+        )
+        self.assertEqual(rotate_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(License.objects.count(), 1)
+        self.license.refresh_from_db()
+        self.assertNotEqual(self.license.api_key, old_api_key)
+
+        # Chave antiga falha e nova funciona na API
+        self.assertEqual(
+            self.client.get(
+                self.sync_url, HTTP_AUTHORIZATION=f"Bearer {old_api_key}"
+            ).status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+        self.assertEqual(
+            self.client.get(
+                self.sync_url, HTTP_AUTHORIZATION=f"Bearer {self.license.api_key}"
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+
+        # Alterna permissão de módulo pela view web
+        toggle_resp = self.client.post(
+            reverse(
+                "licenses_web:toggle_module",
+                args=[self.license.pk, self.permission.module_id],
+            ),
+            follow=True,
+        )
+        self.assertEqual(toggle_resp.status_code, status.HTTP_200_OK)
+        self.permission.refresh_from_db()
+        self.assertFalse(self.permission.is_enabled)

@@ -12,6 +12,8 @@ import uuid
 from datetime import timedelta
 
 from clients.models import Client, ClientContact
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -19,7 +21,9 @@ from licenses.models import License
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from common.models import AuxContactType
+from common.models import DEFAULT_BRAND_THEME, AuxContactType, BrandTheme
+
+User = get_user_model()
 
 
 class BearerLicenseAuthenticationTests(APITestCase):
@@ -175,3 +179,125 @@ class ContactBaseNormalizationTests(TestCase):
             value="Financeiro@Empresa.COM",
         )
         self.assertEqual(contact.value, "financeiro@empresa.com")
+
+
+class BrandThemeModelTests(TestCase):
+    """Cobre fallback padrão VETTRYX, validação HEX e reset de BrandTheme."""
+
+    def test_default_fallback_returns_vettryx_palette_when_db_empty(self):
+        self.assertEqual(BrandTheme.objects.count(), 0)
+        theme = BrandTheme.get_active()
+        self.assertEqual(theme.brand_name, DEFAULT_BRAND_THEME["brand_name"])
+        self.assertEqual(theme.primary_color, "#023047")
+        self.assertEqual(theme.accent_color, "#39E74F")
+        self.assertEqual(theme.secondary_color, "#00C2FF")
+        self.assertEqual(theme.surface_color, "#F0F8FF")
+        self.assertEqual(theme.muted_color, "#64748B")
+        self.assertEqual(theme.default_mode, "dark")
+
+    def test_invalid_hex_color_raises_validation_error(self):
+        for invalid_color in ("red", "#123", "023047", "#GGGGGG"):
+            theme = BrandTheme(primary_color=invalid_color)
+            with self.assertRaises(ValidationError):
+                theme.full_clean()
+
+    def test_activating_new_theme_deactivates_previous_and_normalizes_hex(self):
+        first = BrandTheme.objects.create(brand_name="Marca A", primary_color="#112233")
+        second = BrandTheme.objects.create(brand_name="Marca B", primary_color="#aabbcc")
+
+        first.refresh_from_db()
+        self.assertFalse(first.is_active)
+        self.assertTrue(second.is_active)
+        self.assertEqual(second.primary_color, "#AABBCC")
+        self.assertEqual(BrandTheme.get_active().pk, second.pk)
+
+
+class WebUIAuthThemeAndOrderingTests(TestCase):
+    """Cobre proteção de login, Dashboard, White-Label e whitelist de order_by."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="operador",
+            is_staff=True,
+        )
+        self.client_a = Client.objects.create(name="Alpha Sistemas")
+        self.client_b = Client.objects.create(name="Zeta Solucoes")
+
+    def test_web_routes_redirect_anonymous_users_to_login(self):
+        protected_urls = [
+            reverse("common:dashboard"),
+            reverse("common:theme_settings"),
+            reverse("clients:list"),
+            reverse("modules:list"),
+            reverse("licenses_web:list"),
+            reverse("telemetry_web:list"),
+        ]
+        login_url = reverse("login")
+
+        for url in protected_urls:
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, status.HTTP_302_FOUND)
+            self.assertTrue(response["Location"].startswith(login_url))
+
+    def test_dashboard_renders_with_kpis_and_brand_tokens(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("common:dashboard"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertContains(response, "--brand-primary: #023047")
+        self.assertContains(response, "--brand-accent: #39E74F")
+        self.assertEqual(response.context["kpis"]["active_clients"], 2)
+
+    def test_theme_settings_updates_and_resets_brand_theme(self):
+        self.client.force_login(self.user)
+        theme_url = reverse("common:theme_settings")
+
+        get_resp = self.client.get(theme_url)
+        self.assertEqual(get_resp.status_code, status.HTTP_200_OK)
+
+        post_resp = self.client.post(
+            theme_url,
+            data={
+                "brand_name": "RN Pinturas Hub",
+                "primary_color": "#102030",
+                "accent_color": "#00FFAA",
+                "secondary_color": "#2288FF",
+                "surface_color": "#F8FAFC",
+                "muted_color": "#475569",
+                "default_mode": "light",
+                "notes": "Tema customizado",
+            },
+            follow=True,
+        )
+        self.assertEqual(post_resp.status_code, status.HTTP_200_OK)
+        self.assertContains(post_resp, "--brand-primary: #102030")
+        self.assertContains(post_resp, "RN Pinturas Hub")
+
+        reset_resp = self.client.post(reverse("common:theme_reset"), follow=True)
+        self.assertEqual(reset_resp.status_code, status.HTTP_200_OK)
+        self.assertContains(reset_resp, "--brand-primary: #023047")
+        self.assertEqual(BrandTheme.get_active().brand_name, "VETTRYX Hub")
+
+    def test_common_list_view_blocks_disallowed_order_by_and_supports_htmx(self):
+        self.client.force_login(self.user)
+        clients_url = reverse("clients:list")
+
+        # Campo não permitido na whitelist (notes / relação sensível) cai no default_ordering ("name")
+        blocked_resp = self.client.get(clients_url, {"order_by": "-licenses__api_key"})
+        self.assertEqual(blocked_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(blocked_resp.context["current_ordering"], "name")
+        names_default = [c.name for c in blocked_resp.context["object_list"]]
+        self.assertEqual(names_default, ["ALPHA SISTEMAS", "ZETA SOLUCOES"])
+
+        # Campo permitido na whitelist funciona com prefixo '-'
+        allowed_resp = self.client.get(clients_url, {"order_by": "-name"})
+        self.assertEqual(allowed_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(allowed_resp.context["current_ordering"], "-name")
+        names_desc = [c.name for c in allowed_resp.context["object_list"]]
+        self.assertEqual(names_desc, ["ZETA SOLUCOES", "ALPHA SISTEMAS"])
+
+        # Requisição HTMX retorna apenas o template parcial (sem <html>)
+        htmx_resp = self.client.get(clients_url, HTTP_HX_REQUEST="true")
+        self.assertEqual(htmx_resp.status_code, status.HTTP_200_OK)
+        self.assertTemplateUsed(htmx_resp, "clients/partials/table.html")
+        self.assertNotContains(htmx_resp, "<html")
