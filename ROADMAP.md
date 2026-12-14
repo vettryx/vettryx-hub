@@ -11,17 +11,17 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 
 ## Milestones
 
-### `v0.1.0` — Blindagem do Core (Em andamento)
+### `v0.1.0` — Blindagem do Core (Concluída)
 
 - [x] Criar `ROADMAP.md` e `AGENTS.md` na branch `feat/v0.1.0-core-hardening`
-- [ ] Corrigir bug crítico de rotação de chave de API em `apps/licenses/admin.py` (evitar `INSERT` duplicado ao alterar PK `uuid`)
-- [ ] Completar validação em `apps/common/api_security.py` (bloquear licenças expiradas e clientes com `idle=True`) e refletir status real no `/api/v1/licenses/sync/`
-- [ ] Otimizar query N+1 em `LicenseSyncAPIView` com `select_related("platform", "module_type")`
-- [ ] Restringir `SFTPStorage` apenas para ambiente de produção (`DEBUG=False`), usando storage local em desenvolvimento
-- [ ] Remover dependência de IDs hardcoded em `ContactBase.save()` (`apps/common/models.py`)
-- [ ] Proteger geração incremental de `Client.uid` contra condição de corrida (`transaction.atomic` + lock)
-- [ ] Sincronizar `requirements.txt` com `pyproject.toml` (via Poetry) e revisar `update_packages.py`
-- [ ] Criar suíte inicial de testes automatizados (`apps/*/tests.py`) cobrindo autenticação M2M, sync de licenças, rotação de chave e telemetria
+- [x] Corrigir bug crítico de rotação de chave de API em `apps/licenses/admin.py` (evitar `INSERT` duplicado ao alterar PK `uuid`)
+- [x] Completar validação em `apps/common/api_security.py` (bloquear licenças expiradas e clientes com `idle=True`) e refletir status real no `/api/v1/licenses/sync/`
+- [x] Otimizar query N+1 em `LicenseSyncAPIView` com `select_related("platform", "module_type")`
+- [x] Restringir `SFTPStorage` apenas para ambiente de produção (`DEBUG=False`), usando storage local em desenvolvimento
+- [x] Remover dependência de IDs hardcoded em `ContactBase.save()` (`apps/common/models.py`)
+- [x] Proteger geração incremental de `Client.uid` contra condição de corrida (`transaction.atomic` + lock)
+- [x] Sincronizar `requirements.txt` com `pyproject.toml` (via Poetry) e revisar `update_packages.py`
+- [x] Criar suíte inicial de testes automatizados (`apps/*/tests.py`) cobrindo autenticação M2M, sync de licenças, rotação de chave e telemetria
 
 ### `v0.2.0` — UI Moderna & White-Label
 
