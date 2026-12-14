@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     "licenses",
     "modules",
     "telemetry",
+    "releases",
 ]
 
 # --- CONFIGURAÇÃO DE MIDDLEWARE ---
