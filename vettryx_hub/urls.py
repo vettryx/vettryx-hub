@@ -4,8 +4,8 @@ Módulo: Roteamento Principal (Root URLs)
 Caminho: vettryx_hub/urls.py
 ==============================================================================
 
-Define as rotas web próprias, autenticação, painel administrativo e API RESTful
-do VETTRYX Hub.
+Define as rotas web próprias, autenticação 2FA, instalador gráfico, painel
+administrativo e API RESTful do VETTRYX Hub.
 """
 
 from django.conf import settings
@@ -13,6 +13,8 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
+from django.views.generic import RedirectView
+from two_factor.urls import urlpatterns as tf_urls
 
 # --- CUSTOMIZAÇÃO GLOBAL DO PAINEL ADMIN ---
 admin.site.site_header = "VETTRYX Hub"
@@ -22,10 +24,11 @@ admin.site.index_title = "Painel de Gestão Integrada"
 urlpatterns = [
     # Instalador Gráfico (Zero-Terminal Setup Wizard)
     path("setup/", include("installer.urls")),
-    # Autenticação Web
+    # Autenticação Web com 2FA (django-two-factor-auth)
+    path("", include(tf_urls)),
     path(
         "login/",
-        auth_views.LoginView.as_view(redirect_authenticated_user=True),
+        RedirectView.as_view(pattern_name="two_factor:login", query_string=True),
         name="login",
     ),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),

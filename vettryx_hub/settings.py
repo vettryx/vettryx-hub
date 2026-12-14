@@ -55,14 +55,15 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    # Autenticação de dois fatores
-    # "django_otp",
-    # "django_otp.plugins.otp_static",
-    # "django_otp.plugins.otp_totp",
-    # "two_factor",
+    # Autenticação de dois fatores (2FA)
+    "django_otp",
+    "django_otp.plugins.otp_static",
+    "django_otp.plugins.otp_totp",
+    "two_factor",
     # Aplicativos de terceiros
+    "corsheaders",
     "axes",
-    'rest_framework',
+    "rest_framework",
     "storages",
     # Aplicativos locais
     "common",
@@ -79,11 +80,12 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",
     "installer.middleware.SetupRequiredMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
-    # "django_otp.middleware.OTPMiddleware",
+    "django_otp.middleware.OTPMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "axes.middleware.AxesMiddleware",
@@ -193,10 +195,10 @@ AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
 ]
 
-# --- CONFIGURAÇÃO DE LOGIN E REDIRECT ---
-LOGIN_URL = "login"
+# --- CONFIGURAÇÃO DE LOGIN E REDIRECT (2FA) ---
+LOGIN_URL = "two_factor:login"
 LOGIN_REDIRECT_URL = "common:dashboard"
-LOGOUT_REDIRECT_URL = "login"
+LOGOUT_REDIRECT_URL = "two_factor:login"
 
 # --- CONFIGURAÇÃO DE INTERNACIONALIZAÇÃO ---
 LANGUAGE_CODE = "pt-br"
@@ -263,13 +265,41 @@ if not _HAS_INSTALLED_CONFIG and not TESTING:
     # Permite o fluxo /setup/ funcionar antes mesmo da tabela django_session existir
     SESSION_ENGINE = "django.contrib.sessions.backends.signed_cookies"
 
-# --- CONFIGURAÇÃO DE SEGURANÇA ---
+# --- CONFIGURAÇÃO DE CACHE ---
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "vettryx-hub-default-cache",
+    }
+}
+
+# --- CONFIGURAÇÃO DE CORS (API) ---
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+CORS_URLS_REGEX = r"^/api/.*$"
+
+# --- CONFIGURAÇÃO DE SEGURANÇA & HEADERS ---
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+SECURE_REFERRER_POLICY = "same-origin"
+
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    SECURE_BROWSER_XSS_FILTER = True
-    SECURE_CONTENT_TYPE_NOSNIFF = True
-    # SECURE_SSL_REDIRECT = True
+    SECURE_SSL_REDIRECT = os.getenv("SECURE_SSL_REDIRECT", "False").lower() in (
+        "true",
+        "1",
+        "yes",
+    )
+    SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS") or 0)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = os.getenv(
+        "SECURE_HSTS_INCLUDE_SUBDOMAINS", "False"
+    ).lower() in ("true", "1", "yes")
+    if os.getenv("USE_PROXY_SSL_HEADER", "False").lower() in ("true", "1", "yes"):
+        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # --- CONFIGURAÇÃO DE SEGURANÇA CONTRA FORÇA BRUTA (AXES) ---
 AXES_FAILURE_LIMIT = 5  # Quantas chances o usuário tem antes de ser bloqueado?
@@ -290,14 +320,22 @@ AXES_LOCKOUT_PARAMETERS = ["username", "ip_address"]
 
 # --- CONFIGURAÇÕES DO DJANGO REST FRAMEWORK (API) ---
 REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': [
-        'common.api_security.BearerLicenseAuthentication',
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "common.api_security.BearerLicenseAuthentication",
     ],
-    'DEFAULT_PERMISSION_CLASSES': [
-        'common.api_security.HasValidLicensePermission',
+    "DEFAULT_PERMISSION_CLASSES": [
+        "common.api_security.HasValidLicensePermission",
     ],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "common.throttling.LicenseRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "license_api": os.getenv("THROTTLE_RATE_LICENSE_API", "120/min"),
+        "telemetry_api": os.getenv("THROTTLE_RATE_TELEMETRY_API", "300/min"),
+        "releases_api": os.getenv("THROTTLE_RATE_RELEASES_API", "60/min"),
+    },
     # Retorna JSON por padrão (remove a interface web do DRF em produção)
-    'DEFAULT_RENDERER_CLASSES': [
-        'rest_framework.renderers.JSONRenderer',
-    ]
+    "DEFAULT_RENDERER_CLASSES": [
+        "rest_framework.renderers.JSONRenderer",
+    ],
 }

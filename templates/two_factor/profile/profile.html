@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load two_factor_tags %}
+{% block header_title %}Segurança da Conta (2FA){% endblock %}
+{% block content %}
+<div class="mx-auto max-w-3xl space-y-6">
+  <div class="rounded-2xl p-6 sm:p-8 shadow-sm ui-card space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-xl font-bold">Autenticação em Dois Fatores (2FA)</h2>
+        <p class="mt-1 text-xs ui-text-muted">Proteja o acesso administrativo ao {{ brand_theme.brand_name }}.</p>
+      </div>
+      {% if default_device %}
+        <span class="rounded-full px-3 py-1 text-xs font-semibold ui-badge-active">2FA Ativo</span>
+      {% else %}
+        <span class="rounded-full px-3 py-1 text-xs font-semibold ui-badge-warning">2FA Não Configurado</span>
+      {% endif %}
+    </div>
+
+    {% if default_device %}
+      <div class="rounded-xl p-4 ui-card-subtle text-sm">
+        <p class="text-xs uppercase ui-text-muted">Método Principal</p>
+        <p class="mt-1 font-semibold">{{ default_device|as_action }}</p>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl p-4 ui-card-subtle">
+        <div>
+          <h3 class="text-sm font-bold">Códigos de Backup</h3>
+          <p class="mt-0.5 text-xs ui-text-muted">
+            Você possui <strong class="ui-text">{{ backup_tokens }}</strong> código(s) de backup restante(s).
+          </p>
+        </div>
+        <a href="{% url 'two_factor:backup_tokens' %}" class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-secondary">
+          Gerenciar Códigos
+        </a>
+      </div>
+
+      <div class="pt-4 ui-border-t flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h3 class="text-sm font-bold ui-text-danger">Desativar 2FA</h3>
+          <p class="text-xs ui-text-muted">Desabilitar a verificação em dois fatores reduz a segurança da conta.</p>
+        </div>
+        <a href="{% url 'two_factor:disable' %}" class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-danger">
+          Desativar 2FA
+        </a>
+      </div>
+    {% else %}
+      <div class="rounded-xl p-4 text-sm ui-card-subtle ui-text-muted">
+        A autenticação em dois fatores ainda não está habilitada para a sua conta. Ative agora usando um aplicativo autenticador TOTP (Google Authenticator, Authy, 1Password, Bitwarden).
+      </div>
+      <div>
+        <a href="{% url 'two_factor:setup' %}" class="inline-flex rounded-xl px-5 py-2.5 text-sm shadow-sm ui-btn-primary">
+          Ativar Autenticação 2FA
+        </a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

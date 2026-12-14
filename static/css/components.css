@@ -172,3 +172,53 @@
 .ui-preview-muted {
   color: var(--brand-muted);
 }
+
+/* Formulários renderizados pelo django-two-factor-auth */
+.ui-two-factor-form p {
+  margin-bottom: 1rem;
+}
+
+.ui-two-factor-form label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ui-text-muted);
+}
+
+.ui-two-factor-form input[type="text"],
+.ui-two-factor-form input[type="password"],
+.ui-two-factor-form input[type="number"],
+.ui-two-factor-form input[type="tel"],
+.ui-two-factor-form select {
+  width: 100%;
+  border-radius: 0.75rem;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  background-color: var(--ui-input-bg);
+  border: 1px solid var(--ui-border);
+  color: var(--ui-text);
+}
+
+.ui-two-factor-form input:focus,
+.ui-two-factor-form select:focus {
+  outline: none;
+  border-color: var(--brand-secondary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-secondary) 28%, transparent);
+}
+
+.ui-two-factor-form ul.errorlist {
+  margin-top: 0.25rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--status-danger);
+}
+
+.ui-qr-frame {
+  background-color: white;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  display: inline-block;
+}

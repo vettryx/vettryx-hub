@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block header_title %}2FA Ativado{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-xl">
+  <div class="rounded-2xl p-6 sm:p-8 shadow-sm ui-card space-y-5">
+    <div class="inline-flex rounded-full px-3 py-1 text-xs font-semibold ui-badge-active">
+      Proteção Ativa
+    </div>
+    <h2 class="text-xl font-bold">Autenticação em Dois Fatores ativada!</h2>
+    <p class="text-sm ui-text-muted">
+      Sua conta agora exige um código TOTP além da senha. Recomendamos gerar seus códigos de backup para recuperação de emergência.
+    </p>
+    <div class="flex flex-wrap items-center gap-3 pt-2">
+      <a href="{% url 'two_factor:backup_tokens' %}" class="rounded-xl px-5 py-2.5 text-sm ui-btn-primary">
+        Gerar Códigos de Backup
+      </a>
+      <a href="{% url 'two_factor:profile' %}" class="rounded-xl px-4 py-2.5 text-sm font-medium ui-btn-ghost">
+        Voltar para Segurança da Conta
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -10,6 +10,7 @@ Expõe os endpoints M2M autenticados por licença (`/api/v1/releases/check/` e
 
 import ipaddress
 
+from common.throttling import ReleasesAPIRateThrottle
 from common.views import (
     CommonCreateView,
     CommonDeleteView,
@@ -70,6 +71,8 @@ class ReleaseCheckAPIView(APIView):
     Endpoint: GET /api/v1/releases/check/
     Query params: module (obrigatório), current_version (obrigatório), channel (default: stable).
     """
+
+    throttle_classes = [ReleasesAPIRateThrottle]
 
     @staticmethod
     def _validate_query_params(request):
@@ -162,6 +165,8 @@ class ReleaseDownloadAPIView(APIView):
     Endpoint: GET /api/v1/releases/<int:pk>/download/
     Faz streaming seguro do pacote com header X-Package-SHA256 e audita o download.
     """
+
+    throttle_classes = [ReleasesAPIRateThrottle]
 
     def get(self, request, pk, *args, **kwargs):
         release = (

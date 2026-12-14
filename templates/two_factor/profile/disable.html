@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block header_title %}Desativar 2FA{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-xl">
+  <div class="rounded-2xl p-6 sm:p-8 shadow-sm ui-card space-y-5">
+    <div>
+      <h2 class="text-lg font-bold ui-text-danger">Desativar Autenticação em Dois Fatores</h2>
+      <p class="mt-1 text-sm ui-text-muted">
+        Tem certeza que deseja remover a proteção 2FA da sua conta? Você poderá reativá-la a qualquer momento.
+      </p>
+    </div>
+
+    <form method="post" class="space-y-4 ui-two-factor-form">
+      {% csrf_token %}
+      {{ form.as_p }}
+
+      <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+        <a href="{% url 'two_factor:profile' %}" class="rounded-xl px-4 py-2.5 text-sm font-medium ui-btn-ghost">
+          Cancelar
+        </a>
+        <button type="submit" class="rounded-xl px-5 py-2.5 text-sm font-semibold ui-btn-danger">
+          Confirmar Desativação
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

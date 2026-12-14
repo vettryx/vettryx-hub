@@ -14,6 +14,7 @@ Fluxo guiado em 4 passos (`/setup/`) armazenando progresso em sessão:
 import json
 
 from common.models import DEFAULT_BRAND_THEME
+from django.conf import settings
 from django.contrib import messages
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
@@ -319,4 +320,4 @@ class SetupAdminView(View):
             request,
             "Instalação concluída! Faça login com a conta administradora criada.",
         )
-        return redirect("login")
+        return redirect(settings.LOGIN_URL)

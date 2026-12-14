@@ -140,12 +140,21 @@
           <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>
           <span x-show="sidebarOpen || mobileOpen" class="truncate">Personalização</span>
         </a>
+
+        <a
+          href="{% url 'two_factor:profile' %}"
+          class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if '/account/two_factor' in request.path %}ui-nav-link-active{% endif %}"
+          title="Segurança (2FA)"
+        >
+          <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+          <span x-show="sidebarOpen || mobileOpen" class="truncate">Segurança (2FA)</span>
+        </a>
       </nav>
 
       <!-- Rodapé Sidebar -->
       <div class="px-4 py-3 text-xs opacity-70 ui-sidebar-footer">
-        <span x-show="sidebarOpen || mobileOpen">VETTRYX Hub • v0.3.0</span>
-        <span x-show="!sidebarOpen && !mobileOpen" class="block text-center">v0.3</span>
+        <span x-show="sidebarOpen || mobileOpen">VETTRYX Hub • v0.6.0</span>
+        <span x-show="!sidebarOpen && !mobileOpen" class="block text-center">v0.6</span>
       </div>
     </aside>
 

@@ -10,6 +10,7 @@ leitura de eventos de telemetria com filtros e inspeção de payload JSON.
 
 import json
 
+from common.throttling import TelemetryAPIRateThrottle
 from common.views import CommonListView
 from licenses.models import License
 from rest_framework import status
@@ -27,6 +28,8 @@ class TelemetryLogCreateAPIView(APIView):
     Recebe logs e erros dos sites clientes e salva no banco de dados.
     A autenticação Bearer (Licença) é garantida globalmente.
     """
+
+    throttle_classes = [TelemetryAPIRateThrottle]
 
     def post(self, request, *args, **kwargs):
         serializer = TelemetryLogSerializer(data=request.data)

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block header_title %}Configurar Autenticação 2FA{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-xl">
+  <div class="rounded-2xl p-6 sm:p-8 shadow-sm ui-card space-y-5">
+    <div>
+      <h2 class="text-lg font-bold">Ativar Autenticação em Dois Fatores (2FA)</h2>
+      <p class="mt-1 text-sm ui-text-muted">
+        {% if wizard.steps.current == 'welcome' %}
+          Siga os passos deste assistente para proteger sua conta com um aplicativo autenticador (TOTP).
+        {% elif wizard.steps.current == 'method' %}
+          Selecione o método de autenticação em dois fatores desejado.
+        {% elif wizard.steps.current == 'generator' %}
+          Escaneie o QR Code abaixo no Google Authenticator, Authy ou gerenciador de senhas e informe o código de 6 dígitos gerado.
+        {% else %}
+          Complete a verificação para finalizar a ativação do 2FA.
+        {% endif %}
+      </p>
+    </div>
+
+    {% if wizard.steps.current == 'generator' %}
+      <div class="flex flex-col items-center gap-3 rounded-xl p-5 ui-card-subtle">
+        <div class="ui-qr-frame">
+          <img src="{{ QR_URL }}" alt="QR Code 2FA" class="h-44 w-44 object-contain" />
+        </div>
+        {% if secret_key %}
+          <div class="w-full text-center">
+            <p class="text-xs ui-text-muted">Chave manual (TOTP Secret):</p>
+            <code class="mt-1 inline-block rounded-lg px-3 py-1 font-mono text-xs font-semibold ui-card">{{ secret_key }}</code>
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <form method="post" class="space-y-4 ui-two-factor-form">
+      {% csrf_token %}
+      {{ wizard.management_form }}
+      {{ wizard.form.as_p }}
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+        {% if wizard.steps.prev %}
+          <button
+            name="wizard_goto_step"
+            type="submit"
+            value="{{ wizard.steps.prev }}"
+            class="rounded-xl px-4 py-2.5 text-sm font-medium ui-btn-ghost"
+          >
+            &larr; Voltar
+          </button>
+        {% else %}
+          <a href="{% url 'two_factor:profile' %}" class="rounded-xl px-4 py-2.5 text-sm font-medium ui-btn-ghost">
+            Cancelar
+          </a>
+        {% endif %}
+
+        <button type="submit" class="rounded-xl px-6 py-2.5 text-sm shadow-sm ui-btn-primary">
+          Continuar &rarr;
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
