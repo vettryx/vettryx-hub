@@ -46,11 +46,11 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 - [x] Validar contratos de API e auto-update com `vettryx-wp-core`
 - [x] Preparar integração da RN Pinturas como primeiro produto completo acoplado à arquitetura VETTRYX
 
-### `v0.9.0` / `v1.0.0-rc.1` — Release Candidate (Homologação)
+### `v0.6.0` — Segurança, 2FA, Testes E2E e Documentação (Concluída)
 
-- [ ] Ativar 2FA (`django-two-factor-auth`), revisar headers de segurança, CORS e rate limiting
-- [ ] Executar testes ponta a ponta de instalação limpa e atualização automática
-- [ ] Finalizar documentação técnica e `README.md`
+- [x] Ativar 2FA (`django-two-factor-auth`), revisar headers de segurança, CORS e rate limiting
+- [x] Executar testes ponta a ponta de instalação limpa e atualização automática
+- [x] Finalizar documentação técnica e `README.md`
 
 ### `v1.0.0` — Lançamento Oficial (Produção)
 
