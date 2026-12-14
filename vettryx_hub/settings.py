@@ -12,16 +12,38 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from vettryx_hub.instance_config import (
+    build_database_config,
+    get_default_config_path,
+    load_instance_config,
+)
+
 # --- CONFIGURAÇÃO DE PATHS ---
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.append(str(BASE_DIR / "apps"))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
-# --- CONFIGURAÇÃO DE SEGURANÇA ---
-SECRET_KEY = os.getenv("SECRET_KEY")
-DEBUG = os.getenv("DEBUG", "False") == "True"
+# --- CONFIGURAÇÃO GRAVÁVEL DA INSTÂNCIA (SETUP WIZARD) ---
+TESTING = "test" in sys.argv
+INSTANCE_CONFIG_PATH = get_default_config_path(BASE_DIR)
+_INSTANCE_CONFIG = load_instance_config(INSTANCE_CONFIG_PATH)
+_HAS_INSTALLED_CONFIG = bool(_INSTANCE_CONFIG and _INSTANCE_CONFIG.get("installed") is True)
+SETUP_WIZARD_BYPASS = TESTING
 
-ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+# --- CONFIGURAÇÃO DE SEGURANÇA ---
+if _HAS_INSTALLED_CONFIG and _INSTANCE_CONFIG:
+    SECRET_KEY = _INSTANCE_CONFIG.get("secret_key") or os.getenv("SECRET_KEY")
+    DEBUG = bool(_INSTANCE_CONFIG.get("debug", False))
+    ALLOWED_HOSTS = list(_INSTANCE_CONFIG.get("allowed_hosts") or ["127.0.0.1", "localhost"])
+else:
+    SECRET_KEY = os.getenv("SECRET_KEY") or "vettryx-hub-setup-mode-temporary-key"
+    DEBUG = os.getenv("DEBUG", "False") == "True"
+    ALLOWED_HOSTS = [
+        host.strip()
+        for host in os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+        if host.strip()
+    ]
+
 if os.getenv("RENDER_EXTERNAL_HOSTNAME"):
     ALLOWED_HOSTS.append(os.getenv("RENDER_EXTERNAL_HOSTNAME"))
 
@@ -49,6 +71,7 @@ INSTALLED_APPS = [
     "modules",
     "telemetry",
     "releases",
+    "installer",
 ]
 
 # --- CONFIGURAÇÃO DE MIDDLEWARE ---
@@ -57,6 +80,7 @@ MIDDLEWARE = [
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "installer.middleware.SetupRequiredMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     # "django_otp.middleware.OTPMiddleware",
@@ -94,11 +118,22 @@ WSGI_APPLICATION = "vettryx_hub.wsgi.application"
 
 
 # --- CONFIGURAÇÃO DE BANCO DE DADOS ---
-TESTING = "test" in sys.argv
 USE_MYSQL = os.getenv("USE_MYSQL", "False").lower() in ("true", "1", "yes")
 TEST_USE_MYSQL = os.getenv("TEST_USE_MYSQL", "False").lower() in ("true", "1", "yes")
+DB_ENGINE_ENV = os.getenv("DB_ENGINE", "").strip().lower()
 
-if USE_MYSQL and (not TESTING or TEST_USE_MYSQL):
+if TESTING and not TEST_USE_MYSQL:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
+elif _HAS_INSTALLED_CONFIG and _INSTANCE_CONFIG and _INSTANCE_CONFIG.get("database"):
+    DATABASES = {
+        "default": build_database_config(_INSTANCE_CONFIG["database"], BASE_DIR)
+    }
+elif USE_MYSQL or "mysql" in DB_ENGINE_ENV:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.mysql",
@@ -111,6 +146,17 @@ if USE_MYSQL and (not TESTING or TEST_USE_MYSQL):
                 "charset": "utf8mb4",
                 "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
             },
+        }
+    }
+elif "postgres" in DB_ENGINE_ENV:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.getenv("DB_NAME"),
+            "USER": os.getenv("DB_USER"),
+            "PASSWORD": os.getenv("DB_PASSWORD"),
+            "HOST": os.getenv("DB_HOST"),
+            "PORT": os.getenv("DB_PORT", "5432"),
         }
     }
 else:
@@ -213,6 +259,9 @@ STORAGES = {
 
 # --- CONFIGURAÇÃO DE SESSÕES ---
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+if not _HAS_INSTALLED_CONFIG and not TESTING:
+    # Permite o fluxo /setup/ funcionar antes mesmo da tabela django_session existir
+    SESSION_ENGINE = "django.contrib.sessions.backends.signed_cookies"
 
 # --- CONFIGURAÇÃO DE SEGURANÇA ---
 if not DEBUG:
