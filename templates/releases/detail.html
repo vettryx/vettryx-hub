@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="space-y-6">
+  <!-- Cabeçalho -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <h2 class="text-xl font-bold">{{ object.module.name }} <span class="font-mono">v{{ object.version }}</span></h2>
+        <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {% if object.channel == 'stable' %}ui-badge-info{% elif object.channel == 'rc' %}ui-badge-warning{% else %}ui-badge-muted{% endif %}">
+          {{ object.get_channel_display }}
+        </span>
+        {% if object.idle %}
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Inativa</span>
+        {% elif object.is_published %}
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Publicada</span>
+        {% else %}
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">Rascunho</span>
+        {% endif %}
+        {% if object.is_mandatory %}
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-danger">Obrigatória</span>
+        {% endif %}
+      </div>
+      <p class="mt-0.5 font-mono text-xs ui-text-muted">
+        {{ object.module.slug }} • {{ object.module.platform.name }} • {{ object.formatted_file_size }}
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="{% url 'releases_web:list' %}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-ghost">&larr; Voltar</a>
+      <form method="post" action="{% url 'releases_web:toggle_publish' object.pk %}" class="inline">
+        {% csrf_token %}
+        <button type="submit" class="rounded-xl px-3.5 py-2 text-xs font-semibold {% if object.is_published %}ui-btn-ghost{% else %}ui-btn-primary{% endif %}">
+          {% if object.is_published %}Despublicar{% else %}Publicar Release{% endif %}
+        </button>
+      </form>
+      <a href="{% url 'releases_web:update' object.pk %}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-secondary">Editar</a>
+      <a href="{% url 'releases_web:delete' object.pk %}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-danger">Excluir</a>
+    </div>
+  </div>
+
+  <!-- Integridade & Metadados -->
+  <div class="rounded-2xl p-6 shadow-sm ui-card space-y-5">
+    <div x-data="vettryxCopyBox" data-copy-text="{{ object.sha256 }}">
+      <p class="mb-2 text-xs font-bold uppercase tracking-wider ui-text-muted">Checksum SHA-256</p>
+      <div class="flex flex-wrap items-center gap-3 rounded-xl p-3.5 ui-card-subtle">
+        <code class="flex-1 break-all font-mono text-xs font-semibold">{{ object.sha256|default:"—" }}</code>
+        <button
+          type="button"
+          @click="copy()"
+          class="rounded-lg px-3.5 py-1.5 text-xs font-semibold ui-btn-primary"
+          x-text="copied ? 'Copiado!' : 'Copiar'"
+        ></button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 text-sm">
+      <div>
+        <p class="text-xs uppercase ui-text-muted">Arquivo de Pacote</p>
+        <p class="mt-1 font-mono text-xs break-all">{{ object.download_filename }}</p>
+      </div>
+      <div>
+        <p class="text-xs uppercase ui-text-muted">Versão Mínima da Plataforma</p>
+        <p class="mt-1 text-sm font-medium">{{ object.min_platform_version|default:"Não especificada" }}</p>
+      </div>
+      <div>
+        <p class="text-xs uppercase ui-text-muted">Publicado em</p>
+        <p class="mt-1 text-sm font-medium">{{ object.published_at|date:"d/m/Y H:i"|default:"Ainda não publicada" }}</p>
+      </div>
+      <div>
+        <p class="text-xs uppercase ui-text-muted">Total de Downloads</p>
+        <p class="mt-1 text-sm font-bold ui-text-accent">{{ object.download_count }}</p>
+      </div>
+    </div>
+
+    <div class="pt-4 ui-border-t">
+      <p class="mb-2 text-xs font-bold uppercase tracking-wider ui-text-muted">Changelog</p>
+      <div class="rounded-xl p-4 text-sm whitespace-pre-line ui-card-subtle">{{ object.changelog|default:"Sem notas de versão cadastradas." }}</div>
+    </div>
+  </div>
+
+  <!-- Últimos Downloads por Licença -->
+  <div class="rounded-2xl shadow-sm ui-card overflow-hidden">
+    <div class="px-5 py-4 ui-border-b">
+      <h3 class="text-base font-bold">Últimos Downloads Registrados</h3>
+      <p class="text-xs ui-text-muted">Auditoria imutável de entregas via API M2M por licença</p>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-left text-sm">
+        <thead class="text-xs uppercase tracking-wider ui-table-head">
+          <tr>
+            <th class="px-5 py-3">Licença / Site</th>
+            <th class="px-5 py-3">Cliente</th>
+            <th class="px-5 py-3">IP</th>
+            <th class="px-5 py-3">User-Agent</th>
+            <th class="px-5 py-3">Data/Hora</th>
+          </tr>
+        </thead>
+        <tbody class="ui-divide">
+          {% for dl in recent_downloads %}
+            <tr>
+              <td class="px-5 py-3 font-medium">
+                <a href="{% url 'licenses_web:detail' dl.license_id %}" class="hover:underline ui-text-secondary">{{ dl.license.site_url }}</a>
+              </td>
+              <td class="px-5 py-3 text-xs">{{ dl.license.client.name }}</td>
+              <td class="px-5 py-3 font-mono text-xs">{{ dl.ip_address|default:"—" }}</td>
+              <td class="px-5 py-3 max-w-xs truncate text-xs ui-text-muted">{{ dl.user_agent|default:"—" }}</td>
+              <td class="px-5 py-3 whitespace-nowrap text-xs ui-text-muted">{{ dl.downloaded_at|date:"d/m/Y H:i:s" }}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="5" class="px-5 py-8 text-center text-sm ui-text-muted">
+                Nenhum download registrado para esta release até o momento.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

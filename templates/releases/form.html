@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="mx-auto max-w-3xl space-y-6">
+  <div class="flex items-center justify-between">
+    <h2 class="text-xl font-bold">{{ title }}</h2>
+    <a href="{{ return_url }}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-ghost">&larr; Voltar</a>
+  </div>
+
+  <form method="post" enctype="multipart/form-data" class="space-y-5 rounded-2xl p-6 shadow-sm ui-card">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+      <div class="rounded-xl p-4 text-sm ui-badge-danger">
+        {% for error in form.non_field_errors %}
+          <p>{{ error }}</p>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div>
+        <label for="{{ form.module.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.module.label }}
+        </label>
+        {{ form.module }}
+        {% for error in form.module.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div>
+        <label for="{{ form.version.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.version.label }}
+        </label>
+        {{ form.version }}
+        {% for error in form.version.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div>
+        <label for="{{ form.channel.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.channel.label }}
+        </label>
+        {{ form.channel }}
+        {% for error in form.channel.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div>
+        <label for="{{ form.min_platform_version.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.min_platform_version.label }}
+        </label>
+        {{ form.min_platform_version }}
+        {% for error in form.min_platform_version.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div class="sm:col-span-2">
+        <label for="{{ form.package_file.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.package_file.label }} (.zip, .tar.gz, .tgz)
+        </label>
+        {{ form.package_file }}
+        {% for error in form.package_file.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div class="sm:col-span-2">
+        <label for="{{ form.changelog.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.changelog.label }}
+        </label>
+        {{ form.changelog }}
+        {% for error in form.changelog.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div class="flex flex-wrap items-center gap-6 sm:col-span-2 rounded-xl p-4 ui-card-subtle">
+        <label class="inline-flex items-center gap-2 text-sm font-medium">
+          {{ form.is_published }}
+          <span>Publicar imediatamente</span>
+        </label>
+        <label class="inline-flex items-center gap-2 text-sm font-medium">
+          {{ form.is_mandatory }}
+          <span>Atualização obrigatória (segurança)</span>
+        </label>
+      </div>
+
+      <div>
+        <label for="{{ form.idle.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.idle.label }}
+        </label>
+        {{ form.idle }}
+      </div>
+
+      <div class="sm:col-span-2">
+        <label for="{{ form.notes.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.notes.label }}
+        </label>
+        {{ form.notes }}
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-3">
+      <a href="{{ return_url }}" class="rounded-xl px-4 py-2.5 text-sm font-medium ui-btn-ghost">Cancelar</a>
+      <button type="submit" class="rounded-xl px-6 py-2.5 text-sm ui-btn-primary">Salvar Release</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

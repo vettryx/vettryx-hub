@@ -2,7 +2,7 @@
 {% block content %}
 <div class="space-y-6">
   <!-- KPIs -->
-  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
     <a href="{% url 'clients:list' %}?idle=False" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
       <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Clientes Ativos</p>
       <p class="mt-2 text-3xl font-extrabold ui-text-secondary">{{ kpis.active_clients }}</p>
@@ -14,13 +14,18 @@
     </a>
 
     <a href="{% url 'licenses_web:list' %}?status=active" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
-      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Expirando em 30 dias</p>
+      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Expirando em 30d</p>
       <p class="mt-2 text-3xl font-extrabold ui-text-warning">{{ kpis.expiring_licenses }}</p>
     </a>
 
     <a href="{% url 'modules:list' %}?idle=False" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
       <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Módulos Ativos</p>
       <p class="mt-2 text-3xl font-extrabold ui-text-secondary">{{ kpis.active_modules }}</p>
+    </a>
+
+    <a href="{% url 'releases_web:list' %}?status=published" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
+      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Releases Publicadas</p>
+      <p class="mt-2 text-3xl font-extrabold ui-text-accent">{{ kpis.published_releases }}</p>
     </a>
 
     <a href="{% url 'telemetry_web:list' %}?level=ERR" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
@@ -33,6 +38,7 @@
   <div class="flex flex-wrap items-center gap-3">
     <a href="{% url 'clients:create' %}" class="rounded-xl px-4 py-2 text-sm ui-btn-primary">+ Novo Cliente</a>
     <a href="{% url 'licenses_web:create' %}" class="rounded-xl px-4 py-2 text-sm font-medium ui-btn-secondary">+ Nova Licença</a>
+    <a href="{% url 'releases_web:create' %}" class="rounded-xl px-4 py-2 text-sm font-medium ui-btn-secondary">+ Nova Release</a>
     <a href="{% url 'modules:create' %}" class="rounded-xl px-4 py-2 text-sm font-medium ui-btn-ghost">+ Novo Módulo</a>
     <a href="{% url 'common:theme_settings' %}" class="rounded-xl px-4 py-2 text-sm font-medium ui-btn-ghost">Personalizar Marca</a>
   </div>

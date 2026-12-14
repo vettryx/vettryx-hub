@@ -30,6 +30,7 @@ from django.views.generic import (
 )
 from licenses.models import License
 from modules.models import Module
+from releases.models import Release
 from telemetry.models import TelemetryLog
 
 from common.forms import BrandThemeForm
@@ -299,6 +300,7 @@ class DashboardView(CommonTemplateView):
             "active_licenses": active_licenses_qs.count(),
             "expiring_licenses": expiring_licenses_count,
             "active_modules": Module.objects.filter(idle=False).count(),
+            "published_releases": Release.objects.filter(is_published=True, idle=False).count(),
             "telemetry_errors_24h": TelemetryLog.objects.filter(
                 level="ERR",
                 created_at__gte=errors_since,

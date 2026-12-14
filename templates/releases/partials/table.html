@@ -1,0 +1,70 @@
+<div class="rounded-2xl shadow-sm ui-card overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="min-w-full text-left text-sm">
+      <thead class="text-xs uppercase tracking-wider ui-table-head">
+        <tr>
+          <th class="px-5 py-3">
+            <a href="?order_by={% if current_order_field == 'module__name' and not current_order_desc %}-module__name{% else %}module__name{% endif %}" hx-get="?order_by={% if current_order_field == 'module__name' and not current_order_desc %}-module__name{% else %}module__name{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Módulo</a>
+          </th>
+          <th class="px-5 py-3">
+            <a href="?order_by={% if current_order_field == 'version' and not current_order_desc %}-version{% else %}version{% endif %}" hx-get="?order_by={% if current_order_field == 'version' and not current_order_desc %}-version{% else %}version{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Versão</a>
+          </th>
+          <th class="px-5 py-3">
+            <a href="?order_by={% if current_order_field == 'channel' and not current_order_desc %}-channel{% else %}channel{% endif %}" hx-get="?order_by={% if current_order_field == 'channel' and not current_order_desc %}-channel{% else %}channel{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Canal</a>
+          </th>
+          <th class="px-5 py-3">Status</th>
+          <th class="px-5 py-3">
+            <a href="?order_by={% if current_order_field == 'file_size' and not current_order_desc %}-file_size{% else %}file_size{% endif %}" hx-get="?order_by={% if current_order_field == 'file_size' and not current_order_desc %}-file_size{% else %}file_size{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Tamanho</a>
+          </th>
+          <th class="px-5 py-3">
+            <a href="?order_by={% if current_order_field == 'download_count' and not current_order_desc %}-download_count{% else %}download_count{% endif %}" hx-get="?order_by={% if current_order_field == 'download_count' and not current_order_desc %}-download_count{% else %}download_count{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Downloads</a>
+          </th>
+          <th class="px-5 py-3 text-right">Ações</th>
+        </tr>
+      </thead>
+      <tbody class="ui-divide">
+        {% for rel in object_list %}
+          <tr>
+            <td class="px-5 py-3">
+              <a href="{% url 'releases_web:detail' rel.pk %}" class="font-semibold hover:underline ui-text-secondary">{{ rel.module.name }}</a>
+              <div class="font-mono text-xs ui-text-muted">{{ rel.module.slug }} • {{ rel.module.platform.name }}</div>
+            </td>
+            <td class="px-5 py-3 whitespace-nowrap">
+              <span class="font-mono text-sm font-bold">v{{ rel.version }}</span>
+              {% if rel.is_mandatory %}
+                <span class="ml-1.5 rounded-full px-2 py-0.5 text-xs font-semibold ui-badge-danger">Obrigatória</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3 whitespace-nowrap">
+              <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {% if rel.channel == 'stable' %}ui-badge-info{% elif rel.channel == 'rc' %}ui-badge-warning{% else %}ui-badge-muted{% endif %}">
+                {{ rel.get_channel_display }}
+              </span>
+            </td>
+            <td class="px-5 py-3 whitespace-nowrap">
+              {% if rel.idle %}
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Inativa</span>
+              {% elif rel.is_published %}
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Publicada</span>
+              {% else %}
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">Rascunho</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3 whitespace-nowrap font-mono text-xs ui-text-muted">{{ rel.formatted_file_size }}</td>
+            <td class="px-5 py-3 whitespace-nowrap text-xs font-semibold">{{ rel.download_count }}</td>
+            <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">
+              <a href="{% url 'releases_web:detail' rel.pk %}" class="text-xs font-semibold hover:underline ui-text-secondary">Detalhes</a>
+              <a href="{% url 'releases_web:update' rel.pk %}" class="text-xs font-semibold hover:underline ui-text-muted">Editar</a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="7" class="px-5 py-8 text-center text-sm ui-text-muted">
+              Nenhuma release cadastrada.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "includes/pagination.html" %}

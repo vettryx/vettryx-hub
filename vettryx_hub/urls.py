@@ -32,12 +32,14 @@ urlpatterns = [
     # --- Roteamento da API RESTful ---
     path("api/v1/licenses/", include("licenses.api_urls")),
     path("api/v1/telemetry/", include("telemetry.api_urls")),
+    path("api/v1/releases/", include("releases.api_urls")),
     # --- Roteamento Web Próprio (White-Label UI) ---
     path("", include("common.urls")),
     path("clients/", include("clients.urls")),
     path("modules/", include("modules.urls")),
     path("licenses/", include("licenses.urls")),
     path("telemetry/", include("telemetry.urls")),
+    path("releases/", include("releases.urls")),
 ]
 
 if settings.DEBUG:

@@ -73,6 +73,24 @@
       },
     }));
 
+    // Cópia genérica para área de transferência (ex.: SHA-256 em Releases)
+    Alpine.data("vettryxCopyBox", () => ({
+      copyText: "",
+      copied: false,
+      init() {
+        this.copyText = this.$el.dataset.copyText || "";
+      },
+      copy() {
+        if (!this.copyText || !navigator.clipboard) return;
+        navigator.clipboard.writeText(this.copyText).then(() => {
+          this.copied = true;
+          window.setTimeout(() => {
+            this.copied = false;
+          }, 2200);
+        });
+      },
+    }));
+
     // Drawer de Payload JSON de Telemetria (/telemetry/)
     Alpine.data("vettryxTelemetryViewer", () => ({
       drawerOpen: false,

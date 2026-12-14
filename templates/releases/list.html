@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-bold">Central de Releases &amp; Auto-Update</h2>
+      <p class="text-xs ui-text-muted">Gerencie versões SemVer, pacotes validados por SHA-256 e canais de distribuição.</p>
+    </div>
+    <a href="{% url 'releases_web:create' %}" class="rounded-xl px-4 py-2 text-sm ui-btn-primary">+ Nova Release</a>
+  </div>
+
+  <!-- Filtros HTMX -->
+  <form
+    hx-get="{% url 'releases_web:list' %}"
+    hx-target="#list-results"
+    hx-trigger="submit, change from:select, keyup changed delay:350ms from:input[name='q']"
+    hx-push-url="true"
+    class="grid grid-cols-1 gap-3 rounded-2xl p-4 ui-card sm:grid-cols-4"
+  >
+    <input
+      type="text"
+      name="q"
+      value="{{ request.GET.q|default:'' }}"
+      placeholder="Buscar versão, módulo ou changelog..."
+      class="rounded-xl px-3.5 py-2 text-sm ui-input"
+    />
+    <select name="module" class="rounded-xl px-3 py-2 text-sm ui-input">
+      <option value="">Todos os módulos</option>
+      {% for mod in modules %}
+        <option value="{{ mod.pk }}" {% if request.GET.module == mod.pk|stringformat:'s' %}selected{% endif %}>{{ mod.name }}</option>
+      {% endfor %}
+    </select>
+    <select name="channel" class="rounded-xl px-3 py-2 text-sm ui-input">
+      <option value="">Todos os canais</option>
+      {% for code, label in channels %}
+        <option value="{{ code }}" {% if request.GET.channel == code %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" class="rounded-xl px-3 py-2 text-sm ui-input">
+      <option value="">Todos os status</option>
+      <option value="published" {% if selected_status == 'published' %}selected{% endif %}>Publicadas</option>
+      <option value="draft" {% if selected_status == 'draft' %}selected{% endif %}>Rascunhos</option>
+      <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inativas</option>
+    </select>
+  </form>
+
+  <div id="list-results">
+    {% include "releases/partials/table.html" %}
+  </div>
+</div>
+{% endblock %}
