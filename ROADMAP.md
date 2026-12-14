@@ -30,10 +30,10 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 - [x] Expor CRUDs web completos para `clients`, `modules`, `licenses` e visualização de `telemetry` reutilizando `Common*View`
 - [x] Implementar whitelist obrigatória no `order_by` de `CommonListView`
 
-### `v0.3.0` — Central de Releases & Auto-Update (1 Clique)
+### `v0.3.0` — Central de Releases & Auto-Update (1 Clique) (Concluída)
 
-- [ ] Criar app `releases` para versionamento de módulos/produtos, changelog, pacotes e checksum SHA-256
-- [ ] Criar API autenticada por licença para verificação de updates e download seguro (suporte a plugins WordPress e instâncias Django)
+- [x] Criar app `releases` para versionamento de módulos/produtos, changelog, pacotes e checksum SHA-256
+- [x] Criar API autenticada por licença para verificação de updates e download seguro (suporte a plugins WordPress e instâncias Django)
 
 ### `v0.4.0` — Instalador Gráfico (Setup Wizard Zero-Terminal)
 
