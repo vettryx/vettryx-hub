@@ -1,0 +1,43 @@
+{% extends "installer/base_setup.html" %}
+{% block setup_content %}
+<div class="space-y-6">
+  <div>
+    <h2 class="text-lg font-bold">Verificação de Ambiente</h2>
+    <p class="mt-1 text-sm ui-text-muted">
+      Validamos automaticamente os requisitos do servidor, permissões de escrita e drivers de banco disponíveis.
+    </p>
+  </div>
+
+  <ul class="space-y-3">
+    {% for item in checks %}
+      <li class="flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 ui-card-subtle">
+        <div>
+          <p class="text-sm font-semibold">
+            {{ item.label }}
+            {% if item.required %}
+              <span class="ml-1 text-xs ui-text-muted">(obrigatório)</span>
+            {% endif %}
+          </p>
+          <p class="font-mono text-xs ui-text-muted">{{ item.detail }}</p>
+        </div>
+        <span class="rounded-full px-3 py-0.5 text-xs font-semibold {% if item.status == 'ok' %}ui-badge-active{% elif item.status == 'warning' %}ui-badge-warning{% else %}ui-badge-danger{% endif %}">
+          {% if item.status == 'ok' %}OK{% elif item.status == 'warning' %}Atenção{% else %}Erro{% endif %}
+        </span>
+      </li>
+    {% endfor %}
+  </ul>
+
+  <form method="post" class="flex items-center justify-end gap-3 pt-2">
+    {% csrf_token %}
+    {% if can_proceed %}
+      <button type="submit" class="rounded-xl px-6 py-2.5 text-sm shadow-sm ui-btn-primary">
+        Avançar para Banco de Dados &rarr;
+      </button>
+    {% else %}
+      <p class="text-xs font-semibold ui-text-danger">
+        Corrija os requisitos obrigatórios marcados com Erro e recarregue a página.
+      </p>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}

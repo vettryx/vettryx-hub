@@ -1,0 +1,81 @@
+{% extends "installer/base_setup.html" %}
+{% block setup_content %}
+<div class="space-y-6" x-data="vettryxSetupAdmin">
+  <div>
+    <h2 class="text-lg font-bold">Conta Administradora &amp; Provisionamento</h2>
+    <p class="mt-1 text-sm ui-text-muted">
+      Crie o superusuário inicial. Ao concluir, as migrations serão aplicadas e o arquivo <code>config/instance.json</code> será gravado automaticamente.
+    </p>
+  </div>
+
+  <!-- Resumo da Configuração -->
+  <div class="grid grid-cols-1 gap-3 rounded-xl p-4 text-xs sm:grid-cols-2 ui-card-subtle">
+    <div>
+      <p class="font-semibold uppercase ui-text-muted">Banco de Dados</p>
+      <p class="mt-1 font-mono text-sm">{{ summary_db.engine|upper }} — {{ summary_db.name }}</p>
+    </div>
+    <div>
+      <p class="font-semibold uppercase ui-text-muted">Marca &amp; Modo</p>
+      <p class="mt-1 text-sm font-semibold">{{ summary_branding.brand_name }} ({{ summary_branding.default_mode }})</p>
+    </div>
+  </div>
+
+  {% if form.non_field_errors %}
+    <div class="rounded-xl p-4 text-sm ui-badge-danger">
+      {% for error in form.non_field_errors %}
+        <p>{{ error }}</p>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <form method="post" @submit="startProvisioning()" class="space-y-4">
+    {% csrf_token %}
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div>
+        <label for="{{ form.username.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.username.label }}
+        </label>
+        {{ form.username }}
+        {% for error in form.username.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div>
+        <label for="{{ form.email.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.email.label }}
+        </label>
+        {{ form.email }}
+        {% for error in form.email.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div>
+        <label for="{{ form.password.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.password.label }}
+        </label>
+        {{ form.password }}
+        {% for error in form.password.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div>
+        <label for="{{ form.password_confirm.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.password_confirm.label }}
+        </label>
+        {{ form.password_confirm }}
+        {% for error in form.password_confirm.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between gap-3 pt-4">
+      <a href="{% url 'installer:step_branding' %}" class="rounded-xl px-4 py-2.5 text-sm font-medium ui-btn-ghost">
+        &larr; Voltar
+      </a>
+      <button
+        type="submit"
+        :disabled="submitting"
+        class="rounded-xl px-6 py-2.5 text-sm shadow-sm ui-btn-primary"
+        x-text="submitting ? 'Provisionando instância...' : 'Concluir Instalação'"
+      ></button>
+    </div>
+  </form>
+</div>
+{% endblock %}

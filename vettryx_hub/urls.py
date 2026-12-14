@@ -20,6 +20,8 @@ admin.site.site_title = "Admin VETTRYX"
 admin.site.index_title = "Painel de Gestão Integrada"
 
 urlpatterns = [
+    # Instalador Gráfico (Zero-Terminal Setup Wizard)
+    path("setup/", include("installer.urls")),
     # Autenticação Web
     path(
         "login/",

@@ -1,0 +1,122 @@
+{% extends "installer/base_setup.html" %}
+{% block setup_content %}
+<div
+  class="space-y-6"
+  x-data="vettryxThemeEditor"
+  data-brand-name="{{ form.brand_name.value|default:brand_theme.brand_name }}"
+  data-primary="{{ form.primary_color.value|default:brand_theme.primary_color }}"
+  data-accent="{{ form.accent_color.value|default:brand_theme.accent_color }}"
+  data-secondary="{{ form.secondary_color.value|default:brand_theme.secondary_color }}"
+  data-surface="{{ form.surface_color.value|default:brand_theme.surface_color }}"
+  data-muted="{{ form.muted_color.value|default:brand_theme.muted_color }}"
+>
+  <div>
+    <h2 class="text-lg font-bold">Identidade da Instância &amp; Branding</h2>
+    <p class="mt-1 text-sm ui-text-muted">
+      Defina o nome da marca, os domínios permitidos (`ALLOWED_HOSTS`) e a paleta White-Label inicial.
+    </p>
+  </div>
+
+  {% if form.errors %}
+    <div class="rounded-xl p-4 text-sm ui-badge-danger">
+      <p class="font-semibold">Verifique os campos destacados abaixo:</p>
+      <ul class="mt-1 list-disc pl-5 text-xs">
+        {% for field, errors in form.errors.items %}
+          {% for error in errors %}
+            <li>{{ field }}: {{ error }}</li>
+          {% endfor %}
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <form method="post" class="space-y-6">
+    {% csrf_token %}
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div>
+        <label for="{{ form.brand_name.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.brand_name.label }}
+        </label>
+        {{ form.brand_name }}
+      </div>
+
+      <div>
+        <label for="{{ form.default_mode.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.default_mode.label }}
+        </label>
+        {{ form.default_mode }}
+      </div>
+
+      <div class="sm:col-span-2">
+        <label for="{{ form.allowed_hosts.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.allowed_hosts.label }}
+        </label>
+        {{ form.allowed_hosts }}
+      </div>
+    </div>
+
+    <!-- Paleta de Cores Sincronizada -->
+    <div>
+      <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider ui-text-muted">Design Tokens (HEX)</h3>
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div>
+          <label for="id_primary_color" class="mb-1 block text-xs font-medium">Primária</label>
+          <div class="flex items-center gap-2">
+            <input type="color" x-model="primary" @input="applyLivePreview()" class="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
+            <input type="text" name="primary_color" id="id_primary_color" x-model="primary" @input="applyLivePreview()" maxlength="7" class="w-full rounded-xl px-3 py-2 font-mono text-sm uppercase ui-input" required />
+          </div>
+        </div>
+
+        <div>
+          <label for="id_accent_color" class="mb-1 block text-xs font-medium">Destaque (Accent)</label>
+          <div class="flex items-center gap-2">
+            <input type="color" x-model="accent" @input="applyLivePreview()" class="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
+            <input type="text" name="accent_color" id="id_accent_color" x-model="accent" @input="applyLivePreview()" maxlength="7" class="w-full rounded-xl px-3 py-2 font-mono text-sm uppercase ui-input" required />
+          </div>
+        </div>
+
+        <div>
+          <label for="id_secondary_color" class="mb-1 block text-xs font-medium">Secundária</label>
+          <div class="flex items-center gap-2">
+            <input type="color" x-model="secondary" @input="applyLivePreview()" class="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
+            <input type="text" name="secondary_color" id="id_secondary_color" x-model="secondary" @input="applyLivePreview()" maxlength="7" class="w-full rounded-xl px-3 py-2 font-mono text-sm uppercase ui-input" required />
+          </div>
+        </div>
+
+        <div>
+          <label for="id_surface_color" class="mb-1 block text-xs font-medium">Superfície</label>
+          <div class="flex items-center gap-2">
+            <input type="color" x-model="surface" @input="applyLivePreview()" class="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
+            <input type="text" name="surface_color" id="id_surface_color" x-model="surface" @input="applyLivePreview()" maxlength="7" class="w-full rounded-xl px-3 py-2 font-mono text-sm uppercase ui-input" required />
+          </div>
+        </div>
+
+        <div>
+          <label for="id_muted_color" class="mb-1 block text-xs font-medium">Neutra (Muted)</label>
+          <div class="flex items-center gap-2">
+            <input type="color" x-model="muted" @input="applyLivePreview()" class="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
+            <input type="text" name="muted_color" id="id_muted_color" x-model="muted" @input="applyLivePreview()" maxlength="7" class="w-full rounded-xl px-3 py-2 font-mono text-sm uppercase ui-input" required />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="rounded-xl p-4 ui-preview-dark">
+      <div class="flex items-center justify-between">
+        <span class="font-bold tracking-wide" x-text="brandName"></span>
+        <span class="rounded-full px-2.5 py-0.5 text-xs font-bold ui-preview-badge">Preview</span>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between gap-3 pt-2">
+      <a href="{% url 'installer:step_database' %}" class="rounded-xl px-4 py-2.5 text-sm font-medium ui-btn-ghost">
+        &larr; Voltar
+      </a>
+      <button type="submit" class="rounded-xl px-6 py-2.5 text-sm shadow-sm ui-btn-primary">
+        Avançar para Conta Admin &rarr;
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}

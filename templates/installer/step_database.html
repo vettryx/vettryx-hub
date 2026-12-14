@@ -1,0 +1,112 @@
+{% extends "installer/base_setup.html" %}
+{% block setup_content %}
+<div
+  class="space-y-6"
+  x-data="vettryxSetupDatabase"
+  data-engine="{{ form.engine.value|default:'sqlite' }}"
+  data-name="{{ form.name.value|default:'db.sqlite3' }}"
+  data-user="{{ form.user.value|default:'' }}"
+  data-password="{{ form.password.value|default:'' }}"
+  data-host="{{ form.host.value|default:'127.0.0.1' }}"
+  data-port="{{ form.port.value|default:'5432' }}"
+  data-test-url="{% url 'installer:database_test' %}"
+>
+  <div>
+    <h2 class="text-lg font-bold">Configuração do Banco de Dados</h2>
+    <p class="mt-1 text-sm ui-text-muted">
+      Escolha o motor de banco e valide a conectividade antes de prosseguir.
+    </p>
+  </div>
+
+  {% if form.non_field_errors %}
+    <div class="rounded-xl p-4 text-sm ui-badge-danger">
+      {% for error in form.non_field_errors %}
+        <p>{{ error }}</p>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <form method="post" class="space-y-5">
+    {% csrf_token %}
+
+    <div>
+      <label for="{{ form.engine.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+        {{ form.engine.label }}
+      </label>
+      {{ form.engine }}
+      {% for error in form.engine.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+    </div>
+
+    <div>
+      <label for="{{ form.name.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+        <span x-text="engine === 'sqlite' ? 'Caminho do Arquivo SQLite' : 'Nome do Banco de Dados'"></span>
+      </label>
+      {{ form.name }}
+      {% for error in form.name.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+    </div>
+
+    <!-- Campos exclusivos para PostgreSQL / MySQL -->
+    <div x-show="engine !== 'sqlite'" x-cloak class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div>
+        <label for="{{ form.host.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.host.label }}
+        </label>
+        {{ form.host }}
+        {% for error in form.host.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div>
+        <label for="{{ form.port.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.port.label }}
+        </label>
+        {{ form.port }}
+        {% for error in form.port.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div>
+        <label for="{{ form.user.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.user.label }}
+        </label>
+        {{ form.user }}
+        {% for error in form.user.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div>
+        <label for="{{ form.password.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ form.password.label }}
+        </label>
+        {{ form.password }}
+        {% for error in form.password.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+      </div>
+    </div>
+
+    <!-- Feedback do Teste de Conexão -->
+    <div
+      x-cloak
+      x-show="testMessage"
+      class="rounded-xl px-4 py-3 text-sm"
+      :class="testOk ? 'ui-badge-active' : 'ui-badge-danger'"
+      x-text="testMessage"
+    ></div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+      <a href="{% url 'installer:step_requirements' %}" class="rounded-xl px-4 py-2.5 text-sm font-medium ui-btn-ghost">
+        &larr; Voltar
+      </a>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          @click="testConnection()"
+          :disabled="testing"
+          class="rounded-xl px-4 py-2.5 text-sm font-medium ui-btn-secondary"
+          x-text="testing ? 'Testando conexão...' : 'Testar Conexão'"
+        ></button>
+        <button type="submit" class="rounded-xl px-6 py-2.5 text-sm shadow-sm ui-btn-primary">
+          Salvar e Avançar &rarr;
+        </button>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}

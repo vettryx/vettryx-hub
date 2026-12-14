@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html
+  lang="pt-br"
+  data-default-mode="{{ brand_theme.default_mode|default:'dark' }}"
+  data-theme="{{ brand_theme.default_mode|default:'dark' }}"
+  class="{% if brand_theme.default_mode == 'dark' %}dark{% endif %}"
+>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ title|default:"Assistente de Instalação" }} — {{ brand_theme.brand_name }}</title>
+  {% include "css_includes.html" %}
+  {% block extra_css %}{% endblock %}
+  {% include "js_includes.html" %}
+</head>
+<body class="min-h-screen px-4 py-8 sm:py-12 antialiased" x-data="vettryxLogin">
+  <div class="mx-auto w-full max-w-4xl space-y-6">
+    <!-- Cabeçalho do Instalador -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="flex h-11 w-11 items-center justify-center rounded-2xl text-lg font-black shadow-md ui-brand-mark">V</div>
+        <div>
+          <h1 class="text-xl font-extrabold tracking-tight">{{ brand_theme.brand_name }} — Instalador</h1>
+          <p class="text-xs ui-text-muted">Assistente Zero-Terminal de configuração inicial</p>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        @click="toggleTheme()"
+        class="rounded-xl px-3 py-2 text-xs font-medium ui-btn-ghost"
+        x-text="darkMode ? 'Modo Claro' : 'Modo Escuro'"
+      ></button>
+    </div>
+
+    <!-- Stepper 4 Passos -->
+    <ol class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <li class="rounded-xl px-4 py-3 text-xs ui-card {% if step == 1 %}ui-badge-active{% elif step > 1 %}ui-badge-info{% else %}ui-text-muted{% endif %}">
+        <span class="block font-bold">1. Ambiente</span>
+        <span class="opacity-80">Requisitos</span>
+      </li>
+      <li class="rounded-xl px-4 py-3 text-xs ui-card {% if step == 2 %}ui-badge-active{% elif step > 2 %}ui-badge-info{% else %}ui-text-muted{% endif %}">
+        <span class="block font-bold">2. Banco de Dados</span>
+        <span class="opacity-80">SQLite / PG / MySQL</span>
+      </li>
+      <li class="rounded-xl px-4 py-3 text-xs ui-card {% if step == 3 %}ui-badge-active{% elif step > 3 %}ui-badge-info{% else %}ui-text-muted{% endif %}">
+        <span class="block font-bold">3. Identidade</span>
+        <span class="opacity-80">White-Label &amp; Hosts</span>
+      </li>
+      <li class="rounded-xl px-4 py-3 text-xs ui-card {% if step == 4 %}ui-badge-active{% else %}ui-text-muted{% endif %}">
+        <span class="block font-bold">4. Administrador</span>
+        <span class="opacity-80">Provisionar</span>
+      </li>
+    </ol>
+
+    {% if messages %}
+      <div class="space-y-2">
+        {% for message in messages %}
+          <div class="rounded-xl px-4 py-3 text-sm ui-card {% if message.tags == 'error' %}ui-badge-danger{% else %}ui-badge-active{% endif %}">
+            {{ message }}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <!-- Conteúdo da Etapa -->
+    <div class="rounded-2xl p-6 sm:p-8 shadow-xl ui-card">
+      {% block setup_content %}{% endblock %}
+    </div>
+
+    <p class="text-center text-xs ui-text-muted">
+      VETTRYX Hub • Setup Wizard v0.4.0
+    </p>
+  </div>
+
+  {% block extra_js %}{% endblock %}
+</body>
+</html>
