@@ -41,10 +41,10 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 - [x] Permitir escolha e teste de conexão de banco (SQLite, PostgreSQL, MySQL) pela interface
 - [x] Gravar configuração de instância, rodar `migrate`/`collectstatic` internamente, criar superusuário e aplicar branding inicial
 
-### `v0.5.0` — Integração do Ecossistema
+### `v0.5.0` — Integração do Ecossistema (Concluída)
 
-- [ ] Validar contratos de API e auto-update com `vettryx-wp-core`
-- [ ] Preparar integração da RN Pinturas como primeiro produto completo acoplado à arquitetura VETTRYX
+- [x] Validar contratos de API e auto-update com `vettryx-wp-core`
+- [x] Preparar integração da RN Pinturas como primeiro produto completo acoplado à arquitetura VETTRYX
 
 ### `v0.9.0` / `v1.0.0-rc.1` — Release Candidate (Homologação)
 
