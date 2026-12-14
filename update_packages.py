@@ -2,18 +2,13 @@
 # update_packages.py
 
 """
-Atualiza as dependências do projeto VETTRYX Hub usando Poetry, com uma
-abordagem segura e informativa.
+Atualiza e sincroniza as dependências do projeto VETTRYX Hub usando Poetry.
 
 - Verifica se o Poetry está instalado e acessível.
-- Simula a atualização para mostrar o que seria atualizado sem aplicar mudanças.
-- Permite ao usuário decidir se deseja prosseguir com a atualização real.
-- Gera um requirements.txt usando o pip do ambiente virtual (inclui dev).
-- Fornece mensagens claras e tratamento de erros robusto.
-
-Nota: Execute no ambiente virtual do projeto para garantir que as
-dependências de desenvolvimento estejam instaladas e refletidas no
-requirements.txt gerado.
+- Simula a atualização (`poetry update --dry-run`) antes de aplicar mudanças.
+- Exporta `requirements.txt` estritamente a partir das dependências de produção
+  gerenciadas pelo Poetry (`pyproject.toml` / `poetry.lock`), nunca usando
+  `pip freeze` global.
 """
 
 from __future__ import annotations
@@ -25,17 +20,11 @@ import sys
 from pathlib import Path
 
 REQUIREMENTS_FILE = Path("requirements.txt")
+MIN_SHOW_COLUMNS = 2
 
 
 def get_poetry_executable() -> str:
-    """
-    Obtém o caminho absoluto do executável do Poetry.
-
-    Retorna:
-        str: Caminho do executável do Poetry.
-
-    Encerra o programa com código 1 se não for encontrado.
-    """
+    """Obtém o caminho absoluto do executável do Poetry."""
     path = shutil.which("poetry")
     if path is None:
         print("Erro crítico: 'poetry' não encontrado no PATH.")
@@ -43,78 +32,100 @@ def get_poetry_executable() -> str:
     return path
 
 
-def run_poetry_command(executable: str, args: list[str], check: bool = True) -> str:
-    """
-    Executa um comando do Poetry de forma encapsulada.
-
-    Args:
-        executable: Caminho para o executável do Poetry.
-        args: Lista de argumentos a serem passados ao Poetry.
-        check: Se True, levanta exceção em retorno diferente de zero.
-
-    Retorna:
-        str: Saída padrão (stdout) do comando.
-
-    Encerra o programa com código 1 em erro quando check=True.
-    """
+def run_poetry_command(
+    executable: str,
+    args: list[str],
+    check: bool = True,
+) -> subprocess.CompletedProcess[str]:
+    """Executa um comando do Poetry de forma encapsulada."""
     try:
-        result = subprocess.run(
+        return subprocess.run(
             [executable, *args],
             capture_output=True,
             text=True,
             check=check,
             shell=False,
         )
-        return result.stdout
     except subprocess.CalledProcessError as e:
         cmd_str = shlex.join([executable, *args])
         print(f"Erro ao executar comando: {cmd_str}")
-        # Mostra stderr quando disponível; fallback para stdout
         details = e.stderr or e.stdout or ""
         if details:
             print(f"Detalhes:\n{details}")
         sys.exit(1)
 
 
-def export_requirements(path: Path = REQUIREMENTS_FILE) -> None:
-    """
-    Gera o requirements.txt usando o pip do ambiente virtual atual.
+def _export_via_poetry_plugin(executable: str, path: Path) -> bool:
+    """Tenta exportar usando `poetry export` caso o plugin esteja instalado."""
+    result = run_poetry_command(
+        executable,
+        [
+            "export",
+            "--format",
+            "requirements.txt",
+            "--without-hashes",
+            "--only",
+            "main",
+            "--output",
+            str(path),
+        ],
+        check=False,
+    )
+    return result.returncode == 0
 
-    Args:
-        path: Caminho do arquivo de saída (padrão: REQUIREMENTS_FILE).
+
+def _export_via_poetry_show(executable: str, path: Path) -> None:
     """
-    try:
-        with path.open("w", encoding="utf-8") as f:
-            # sys.executable garante o Python do ambiente virtual atual.
-            subprocess.run(
-                [sys.executable, "-m", "pip", "freeze"],
-                stdout=f,
-                check=True,
-            )
-    except Exception as e:
-        print(f"Erro crítico ao gerar {path.name}: {e}")
-        sys.exit(1)
+    Exporta apenas o grupo `main` resolvido no `poetry.lock` usando
+    `poetry show --only main --no-ansi`, sem depender de `pip freeze`.
+    """
+    result = run_poetry_command(executable, ["show", "--only", "main", "--no-ansi"])
+    requirements: list[str] = []
+
+    for raw_line in result.stdout.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) >= MIN_SHOW_COLUMNS:
+            pkg_name, pkg_version = parts[0], parts[1]
+            requirements.append(f"{pkg_name}=={pkg_version}")
+
+    requirements.sort(key=str.lower)
+    header = [
+        "# Dependências de produção sincronizadas via Poetry (pyproject.toml / poetry.lock)",
+        "# Não editar manualmente nem gerar com `pip freeze` global.",
+    ]
+    path.write_text("\n".join([*header, *requirements]) + "\n", encoding="utf-8")
+
+
+def export_requirements(executable: str, path: Path = REQUIREMENTS_FILE) -> None:
+    """Gera o requirements.txt estritamente a partir do ambiente gerenciado pelo Poetry."""
+    if _export_via_poetry_plugin(executable, path):
+        print(f"{path.name} exportado via `poetry export --only main`.")
+        return
+
+    _export_via_poetry_show(executable, path)
+    print(f"{path.name} sincronizado via `poetry show --only main`.")
 
 
 def update_packages() -> None:
-    """
-    Executa o fluxo de simular e (opcionalmente) aplicar updates via Poetry,
-    e regenera o requirements.txt.
-    """
+    """Simula/aplica atualizações via Poetry e sincroniza o requirements.txt."""
     print("--- Verificando dependências do projeto VETTRYX Hub ---")
 
     poetry_exe = get_poetry_executable()
 
     print("Simulando atualização para verificar viabilidade...")
-    simulation_output = run_poetry_command(poetry_exe, ["update", "--dry-run"], check=False)
+    simulation = run_poetry_command(poetry_exe, ["update", "--dry-run"], check=False)
+    simulation_output = simulation.stdout
 
     if (
         "No dependencies to install or update" in simulation_output
         or "0 installs, 0 updates" in simulation_output
     ):
         print("\nTudo limpo! Nenhuma atualização pendente.")
-        print("Regenerando requirements.txt para garantir integridade...")
-        export_requirements()
+        print("Sincronizando requirements.txt a partir do Poetry...")
+        export_requirements(poetry_exe)
         print("Processo concluído.")
         return
 
@@ -130,8 +141,8 @@ def update_packages() -> None:
     print("\nIniciando atualização real...")
     run_poetry_command(poetry_exe, ["update"])
 
-    print("\nRegenerando requirements.txt (incluindo desenvolvimento)...")
-    export_requirements()
+    print("\nSincronizando requirements.txt (apenas produção)...")
+    export_requirements(poetry_exe)
 
     print("\nProcesso concluído com sucesso!")
 
