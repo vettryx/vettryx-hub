@@ -1,17 +1,24 @@
 """
 ==============================================================================
-Módulo: Visualizações Base (Common Views)
+Módulo: Visualizações Base, Dashboard e Tema (Common Views)
 Caminho: apps/common/views.py
 ==============================================================================
 
-Contém as Class-Based Views (CBVs) genéricas do sistema.
-Estas views padronizam a renderização de listas, formulários, detalhes e
-exclusões, integrando paginação, buscas dinâmicas e suporte nativo a requisições AJAX.
+Contém as Class-Based Views (CBVs) genéricas do sistema com whitelist
+obrigatória de ordenação e suporte nativo a HTMX/AJAX, além do Dashboard
+principal e da tela de personalização White-Label (BrandTheme).
 """
 
+from datetime import timedelta
+
+from clients.models import Client
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db.models import Q
+from django.shortcuts import redirect
 from django.urls import reverse_lazy
+from django.utils import timezone
+from django.views import View
 from django.views.generic import (
     CreateView,
     DeleteView,
@@ -20,31 +27,81 @@ from django.views.generic import (
     TemplateView,
     UpdateView,
 )
+from licenses.models import License
+from modules.models import Module
+from telemetry.models import TelemetryLog
+
+from common.forms import BrandThemeForm
+from common.models import BrandTheme
+
+MIN_RECORDS_PER_PAGE = 5
+MAX_RECORDS_PER_PAGE = 100
+EXPIRING_WINDOW_DAYS = 30
+RECENT_TELEMETRY_LIMIT = 10
+TELEMETRY_ERROR_WINDOW_HOURS = 24
 
 
-class CommonListView(LoginRequiredMixin, ListView):
+class PartialRequestMixin:
+    """Detecta requisições parciais originadas por HTMX ou AJAX (XMLHttpRequest)."""
+
+    def is_partial_request(self) -> bool:
+        return (
+            self.request.headers.get("HX-Request") == "true"
+            or self.request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        )
+
+
+class CommonListView(LoginRequiredMixin, PartialRequestMixin, ListView):
     """
-    Gera automaticamente: search_fields, headers, rows e page_obj
-    para alimentar templates baseados em tabelas e filtros dinâmicos.
+    CBV base de listagem com busca dinâmica, ordenação segura por whitelist,
+    paginação configurável e renderização parcial para HTMX / AJAX.
     """
+
     template_name = "includes/apps_list.html"
+    partial_template_name = "includes/partial_list_results.html"
     paginate_by = 20
     title = ""
+    active_menu = ""
     header_buttons = []
 
-    # Configurações que as views filhas devem definir
-    search_config = []  # Ex: [{'name': 'q', 'type': 'text', 'label': 'Buscar'}]
-    table_headers = []  # Ex: [{'field': 'name', 'label': 'Nome'}]
+    # Whitelist obrigatória para ordenação via query string (?order_by=...)
+    allowed_ordering: tuple[str, ...] = ()
+    default_ordering: str | None = None
+
+    # Configurações de filtros e colunas
+    search_config = []
+    table_headers = []
 
     def get_paginate_by(self, queryset):
-        return self.request.GET.get("records_per_page", self.paginate_by)
+        raw_value = self.request.GET.get("records_per_page")
+        if raw_value:
+            try:
+                parsed = int(raw_value)
+                if MIN_RECORDS_PER_PAGE <= parsed <= MAX_RECORDS_PER_PAGE:
+                    return parsed
+            except (TypeError, ValueError):
+                pass
+        return self.paginate_by
 
     def get_ordering(self):
-        order_by = self.request.GET.get("order_by")
-        descending = self.request.GET.get("descending", "False")
-        if order_by:
-            return f"-{order_by}" if descending == "True" else order_by
-        return None
+        """
+        Aplica whitelist estrita em `allowed_ordering`.
+        Qualquer campo não autorizado (com ou sem prefixo `-`) é ignorado,
+        retornando `default_ordering`.
+        """
+        raw_order_by = (self.request.GET.get("order_by") or "").strip()
+        if not raw_order_by:
+            return self.default_ordering
+
+        descending_param = self.request.GET.get("descending", "").strip().lower()
+        is_descending = raw_order_by.startswith("-") or descending_param == "true"
+        field_name = raw_order_by.lstrip("-")
+
+        allowed_fields = {field.lstrip("-") for field in self.allowed_ordering}
+        if field_name not in allowed_fields:
+            return self.default_ordering
+
+        return f"-{field_name}" if is_descending else field_name
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -52,17 +109,24 @@ class CommonListView(LoginRequiredMixin, ListView):
         for config in self.search_config:
             field = config.get("name")
             ftype = config.get("type")
-            value = self.request.GET.get(field)
+            value = (self.request.GET.get(field) or "").strip()
 
-            if value:
-                if ftype == "text":
-                    queryset = queryset.filter(**{f"{field}__icontains": value})
-                elif ftype in ("select", "boolean"):
-                    if value == "True":
-                        value = True
-                    elif value == "False":
-                        value = False
-                    queryset = queryset.filter(**{field: value})
+            if not value:
+                continue
+
+            if ftype == "text":
+                target_fields = config.get("fields") or [field]
+                query = Q()
+                for target in target_fields:
+                    query |= Q(**{f"{target}__icontains": value})
+                queryset = queryset.filter(query)
+            elif ftype == "boolean":
+                if value.lower() in ("true", "1"):
+                    queryset = queryset.filter(**{field: True})
+                elif value.lower() in ("false", "0"):
+                    queryset = queryset.filter(**{field: False})
+            elif ftype == "select":
+                queryset = queryset.filter(**{field: value})
 
         ordering = self.get_ordering()
         if ordering:
@@ -70,52 +134,47 @@ class CommonListView(LoginRequiredMixin, ListView):
         return queryset
 
     def get_row_data(self, item):
-        raise NotImplementedError("Implemente 'get_row_data' na view filha")
+        return item
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
-        # 1. PROCESSAMENTO DA BUSCA
         prepared_search = []
         for config in self.search_config:
             c = config.copy()
             c["value"] = self.request.GET.get(config["name"], "")
             c["id"] = f"search-{config['name']}"
             if "queryset" in config:
-                c["options"] = [(o.pk, str(o)) for o in config["queryset"]]
+                c["options"] = [(str(o.pk), str(o)) for o in config["queryset"]]
             prepared_search.append(c)
 
-        buttons = self.header_buttons.copy()
+        query_params = self.request.GET.copy()
+        query_params.pop("page", None)
 
-        # 2. BOTÕES DE AÇÃO DA BUSCA
-        context["search_actions"] = [
-            {"type": "submit", "label": "Buscar", "class": "btn-list"},
-            {
-                "type": "clear",
-                "label": "Limpar",
-                "class": "btn-clear",
-                "url": self.request.path,
-            },
-        ]
-
+        effective_ordering = self.get_ordering() or ""
         context.update(
             {
                 "title": self.title,
-                "header_buttons": buttons,
+                "active_menu": self.active_menu,
+                "header_buttons": list(self.header_buttons),
                 "search_fields": prepared_search,
                 "headers": self.table_headers,
                 "rows": [self.get_row_data(item) for item in context["page_obj"]],
-                "query_params": self.request.GET.urlencode(),
+                "query_params": query_params.urlencode(),
+                "current_ordering": effective_ordering,
+                "current_order_field": effective_ordering.lstrip("-"),
+                "current_order_desc": effective_ordering.startswith("-"),
+                "allowed_ordering": self.allowed_ordering,
             }
         )
         return context
 
     def render_to_response(self, context, **response_kwargs):
-        """Suporte a AJAX: retorna apenas a tabela parcial se for XMLHttpRequest."""
-        if self.request.headers.get("x-requested-with") == "XMLHttpRequest":
+        """Retorna apenas o fragmento parcial em requisições HTMX ou AJAX."""
+        if self.is_partial_request():
             return self.response_class(
                 request=self.request,
-                template="includes/partial_list_results.html",
+                template=self.partial_template_name,
                 context=context,
                 **response_kwargs,
             )
@@ -123,97 +182,54 @@ class CommonListView(LoginRequiredMixin, ListView):
 
 
 class CommonFormMixin:
-    """Gera automaticamente sections e buttons para templates de formulário."""
+    """Injeta título, menu ativo e URL de retorno nos formulários web."""
+
     title = ""
+    active_menu = ""
     return_url = ""
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        form = context.get("form")
-
-        if "sections" not in context and form:
-            context["sections"] = [
-                {
-                    "id": "general",
-                    "title": "Dados do Registro",
-                    "fields": list(form),
-                    "form": form,
-                    "active": True,
-                }
-            ]
-
-        sections = context.get("sections")
-        if sections:
-            has_active = any(s.get("active") for s in sections)
-            if not has_active:
-                sections[0]["active"] = True
-
-        if "buttons" not in context:
-            context["buttons"] = [
-                {
-                    "class": "btn-return",
-                    "url": self.return_url or "#",
-                    "title": "Retornar",
-                    "text": "Retornar",
-                },
-            ]
-
         context["title"] = self.title
+        context["active_menu"] = self.active_menu
+        context["return_url"] = self.return_url
         return context
 
 
 class CommonCreateView(LoginRequiredMixin, CommonFormMixin, CreateView):
-    template_name = "includes/apps_form.html"
-
     def form_valid(self, form):
         messages.success(self.request, "Registro criado com sucesso!")
         return super().form_valid(form)
 
 
 class CommonUpdateView(LoginRequiredMixin, CommonFormMixin, UpdateView):
-    template_name = "includes/apps_form.html"
-
     def form_valid(self, form):
         messages.success(self.request, "Registro atualizado com sucesso!")
         return super().form_valid(form)
 
 
-class CommonDeleteView(LoginRequiredMixin, DeleteView):
-    """Padroniza a confirmação de exclusão estática ou via AJAX."""
-    template_name = "includes/apps_confirm_delete.html"
+class CommonDeleteView(LoginRequiredMixin, PartialRequestMixin, DeleteView):
+    """Padroniza a confirmação de exclusão estática ou via HTMX/AJAX."""
+
+    template_name = "includes/confirm_delete.html"
+    partial_template_name = "includes/confirm_delete.html"
     title = "Confirmar Exclusão"
+    active_menu = ""
     return_url = None
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        obj = self.object
-
-        cancel_url = self.return_url or self.success_url
         context["title"] = self.title
-        context["cancel_url"] = cancel_url
-        context["object_name"] = str(obj)
-
-        context["buttons"] = [
-            {
-                "type": "submit",
-                "class": "btn-delete-confirm",
-                "text": "Sim, excluir permanentemente",
-                "icon": "fas fa-trash-alt",
-            },
-            {
-                "type": "link",
-                "url": cancel_url,
-                "class": "btn-return",
-                "text": "Cancelar operação",
-            },
-        ]
+        context["active_menu"] = self.active_menu
+        context["cancel_url"] = self.return_url or self.success_url
+        context["object_name"] = str(self.object)
         return context
 
     def render_to_response(self, context, **response_kwargs):
-        if self.request.headers.get("x-requested-with") == "XMLHttpRequest":
+        if self.is_partial_request():
             return self.response_class(
                 request=self.request,
-                template="includes/partial_delete_card.html",
+                template=self.partial_template_name,
                 context=context,
                 **response_kwargs,
             )
@@ -225,58 +241,105 @@ class CommonDeleteView(LoginRequiredMixin, DeleteView):
 
 
 class CommonTemplateView(LoginRequiredMixin, TemplateView):
-    """Páginas estáticas ou dashboards."""
+    """Páginas estáticas ou dashboards autenticados."""
+
     title = ""
+    active_menu = ""
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["title"] = self.title
+        context["active_menu"] = self.active_menu
         return context
 
 
 class CommonDetailView(LoginRequiredMixin, DetailView):
-    """Gera automaticamente tabs e seções de visualização de detalhes (Somente Leitura)."""
+    """Base de visualização de detalhes autenticada."""
+
     title = ""
+    active_menu = ""
     return_url = ""
-    template_name = "includes/apps_detail.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        obj = self.object
-
-        context["title"] = self.title or str(obj)
-
-        if "buttons" not in context:
-            app = obj._meta.app_label
-            try:
-                edit_url = reverse_lazy(f"{app}:edit", args=[obj.pk])
-                delete_url = reverse_lazy(f"{app}:delete", args=[obj.pk])
-            except Exception:
-                edit_url = "#"
-                delete_url = "#"
-
-            context["buttons"] = [
-                {"class": "btn-edit", "url": edit_url, "title": "Editar", "text": "Editar"},
-                {"class": "btn-delete", "url": delete_url, "title": "Excluir", "text": "Excluir"},
-                {"class": "btn-return", "url": self.return_url, "title": "Voltar", "text": "Voltar"},
-            ]
-
-        if "sections" not in context:
-            context["sections"] = [
-                {
-                    "title": "Dados Principais",
-                    "active": True,
-                    "id": "main-data",
-                    "fields": [
-                        {"label": field.verbose_name, "value": getattr(obj, field.name)}
-                        for field in obj._meta.fields
-                    ],
-                }
-            ]
-
-        if "tabs" not in context:
-            context["tabs"] = [
-                {"id": "main-data", "label": "Geral", "icon": "fas fa-info-circle", "active": True}
-            ]
-
+        context["title"] = self.title or str(self.object)
+        context["active_menu"] = self.active_menu
+        context["return_url"] = self.return_url
         return context
+
+
+class DashboardView(CommonTemplateView):
+    """Dashboard principal do VETTRYX Hub com KPIs reais e telemetria recente."""
+
+    template_name = "common/dashboard.html"
+    title = "Dashboard"
+    active_menu = "dashboard"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        now = timezone.now()
+        expiring_limit = now + timedelta(days=EXPIRING_WINDOW_DAYS)
+        errors_since = now - timedelta(hours=TELEMETRY_ERROR_WINDOW_HOURS)
+
+        active_licenses_qs = License.objects.filter(
+            idle=False,
+            client__idle=False,
+        ).filter(Q(expiration_date__isnull=True) | Q(expiration_date__gte=now))
+
+        expiring_licenses_count = License.objects.filter(
+            idle=False,
+            client__idle=False,
+            expiration_date__gte=now,
+            expiration_date__lte=expiring_limit,
+        ).count()
+
+        context["kpis"] = {
+            "active_clients": Client.objects.filter(idle=False).count(),
+            "active_licenses": active_licenses_qs.count(),
+            "expiring_licenses": expiring_licenses_count,
+            "active_modules": Module.objects.filter(idle=False).count(),
+            "telemetry_errors_24h": TelemetryLog.objects.filter(
+                level="ERR",
+                created_at__gte=errors_since,
+            ).count(),
+        }
+        context["recent_logs"] = (
+            TelemetryLog.objects.select_related("license", "license__client")[:RECENT_TELEMETRY_LIMIT]
+        )
+        return context
+
+
+class BrandThemeUpdateView(LoginRequiredMixin, UpdateView):
+    """Tela própria para personalização White-Label (Design Tokens + Logos)."""
+
+    model = BrandTheme
+    form_class = BrandThemeForm
+    template_name = "common/theme_settings.html"
+    success_url = reverse_lazy("common:theme_settings")
+
+    def get_object(self, queryset=None):
+        theme = BrandTheme.objects.filter(is_active=True).first()
+        if theme is None:
+            theme = BrandTheme.objects.create()
+        return theme
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["title"] = "Personalização & White-Label"
+        context["active_menu"] = "theme_settings"
+        return context
+
+    def form_valid(self, form):
+        form.instance.is_active = True
+        messages.success(self.request, "Identidade visual atualizada com sucesso!")
+        return super().form_valid(form)
+
+
+class BrandThemeResetView(LoginRequiredMixin, View):
+    """Restaura as configurações visuais para o padrão oficial VETTRYX Tech."""
+
+    def post(self, request, *args, **kwargs):
+        theme = BrandTheme.objects.filter(is_active=True).first() or BrandTheme()
+        theme.reset_to_defaults(clear_media=True)
+        messages.success(request, "Tema restaurado para o padrão oficial VETTRYX Tech.")
+        return redirect("common:theme_settings")

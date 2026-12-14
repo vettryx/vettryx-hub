@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block content %}
+<div
+  class="grid grid-cols-1 gap-6 xl:grid-cols-3"
+  x-data="{
+    brandName: '{{ form.brand_name.value|default:brand_theme.brand_name|escapejs }}',
+    primary: '{{ form.primary_color.value|default:brand_theme.primary_color|escapejs }}',
+    accent: '{{ form.accent_color.value|default:brand_theme.accent_color|escapejs }}',
+    secondary: '{{ form.secondary_color.value|default:brand_theme.secondary_color|escapejs }}',
+    surface: '{{ form.surface_color.value|default:brand_theme.surface_color|escapejs }}',
+    muted: '{{ form.muted_color.value|default:brand_theme.muted_color|escapejs }}',
+    applyLivePreview() {
+      const root = document.documentElement.style;
+      if (/^#[0-9A-Fa-f]{6}$/.test(this.primary)) root.setProperty('--brand-primary', this.primary);
+      if (/^#[0-9A-Fa-f]{6}$/.test(this.accent)) root.setProperty('--brand-accent', this.accent);
+      if (/^#[0-9A-Fa-f]{6}$/.test(this.secondary)) root.setProperty('--brand-secondary', this.secondary);
+      if (/^#[0-9A-Fa-f]{6}$/.test(this.surface)) root.setProperty('--brand-surface', this.surface);
+      if (/^#[0-9A-Fa-f]{6}$/.test(this.muted)) root.setProperty('--brand-muted', this.muted);
+    }
+  }"
+>
+  <!-- Formulário de Personalização -->
+  <div class="xl:col-span-2 rounded-2xl p-6 shadow-sm ui-card">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-bold">Identidade Visual &amp; Design Tokens</h2>
+        <p class="text-xs" style="color: var(--ui-text-muted);">
+          Personalize cores, modo padrão e logos da instância White-Label.
+        </p>
+      </div>
+      <form method="post" action="{% url 'common:theme_reset' %}" onsubmit="return confirm('Restaurar todas as cores e logos para o padrão VETTRYX Tech?');">
+        {% csrf_token %}
+        <button type="submit" class="rounded-xl px-3.5 py-2 text-xs font-semibold ui-btn-ghost">
+          Restaurar Padrão VETTRYX
+        </button>
+      </form>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="space-y-6">
+      {% csrf_token %}
+
+      {% if form.errors %}
+        <div class="rounded-xl p-4 text-sm ui-badge-danger">
+          <p class="font-semibold">Verifique os campos destacados abaixo:</p>
+          <ul class="mt-1 list-disc pl-5 text-xs">
+            {% for field, errors in form.errors.items %}
+              {% for error in errors %}
+                <li>{{ field }}: {{ error }}</li>
+              {% endfor %}
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label for="{{ form.brand_name.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style="color: var(--ui-text-muted);">
+            Nome da Marca
+          </label>
+          <input
+            type="text"
+            name="brand_name"
+            id="{{ form.brand_name.id_for_label }}"
+            x-model="brandName"
+            class="w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
+            required
+          />
+        </div>
+
+        <div>
+          <label for="{{ form.default_mode.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style="color: var(--ui-text-muted);">
+            Modo Padrão na Primeira Visita
+          </label>
+          {{ form.default_mode }}
+        </div>
+      </div>
+
+      <!-- Paleta de Cores Sincronizada -->
+      <div>
+        <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider" style="color: var(--ui-text-muted);">
+          Design Tokens (HEX)
+        </h3>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <label for="id_primary_color" class="mb-1 block text-xs font-medium">Primária (`--brand-primary`)</label>
+            <div class="flex items-center gap-2">
+              <input type="color" x-model="primary" @input="applyLivePreview()" class="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
+              <input type="text" name="primary_color" id="id_primary_color" x-model="primary" @input="applyLivePreview()" maxlength="7" class="w-full rounded-xl px-3 py-2 font-mono text-sm uppercase ui-input" required />
+            </div>
+          </div>
+
+          <div>
+            <label for="id_accent_color" class="mb-1 block text-xs font-medium">Destaque (`--brand-accent`)</label>
+            <div class="flex items-center gap-2">
+              <input type="color" x-model="accent" @input="applyLivePreview()" class="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
+              <input type="text" name="accent_color" id="id_accent_color" x-model="accent" @input="applyLivePreview()" maxlength="7" class="w-full rounded-xl px-3 py-2 font-mono text-sm uppercase ui-input" required />
+            </div>
+          </div>
+
+          <div>
+            <label for="id_secondary_color" class="mb-1 block text-xs font-medium">Secundária (`--brand-secondary`)</label>
+            <div class="flex items-center gap-2">
+              <input type="color" x-model="secondary" @input="applyLivePreview()" class="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
+              <input type="text" name="secondary_color" id="id_secondary_color" x-model="secondary" @input="applyLivePreview()" maxlength="7" class="w-full rounded-xl px-3 py-2 font-mono text-sm uppercase ui-input" required />
+            </div>
+          </div>
+
+          <div>
+            <label for="id_surface_color" class="mb-1 block text-xs font-medium">Superfície (`--brand-surface`)</label>
+            <div class="flex items-center gap-2">
+              <input type="color" x-model="surface" @input="applyLivePreview()" class="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
+              <input type="text" name="surface_color" id="id_surface_color" x-model="surface" @input="applyLivePreview()" maxlength="7" class="w-full rounded-xl px-3 py-2 font-mono text-sm uppercase ui-input" required />
+            </div>
+          </div>
+
+          <div>
+            <label for="id_muted_color" class="mb-1 block text-xs font-medium">Neutra (`--brand-muted`)</label>
+            <div class="flex items-center gap-2">
+              <input type="color" x-model="muted" @input="applyLivePreview()" class="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
+              <input type="text" name="muted_color" id="id_muted_color" x-model="muted" @input="applyLivePreview()" maxlength="7" class="w-full rounded-xl px-3 py-2 font-mono text-sm uppercase ui-input" required />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Logos & Favicon -->
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div class="rounded-xl p-3 ui-card-subtle">
+          <label for="{{ form.logo_dark.id_for_label }}" class="mb-1.5 block text-xs font-semibold">Logo (Fundos Escuros)</label>
+          {% if object.logo_dark %}
+            <img src="{{ object.logo_dark.url }}" alt="Logo escuro" class="mb-2 h-10 object-contain" />
+          {% endif %}
+          {{ form.logo_dark }}
+        </div>
+
+        <div class="rounded-xl p-3 ui-card-subtle">
+          <label for="{{ form.logo_light.id_for_label }}" class="mb-1.5 block text-xs font-semibold">Logo (Fundos Claros)</label>
+          {% if object.logo_light %}
+            <img src="{{ object.logo_light.url }}" alt="Logo claro" class="mb-2 h-10 object-contain" />
+          {% endif %}
+          {{ form.logo_light }}
+        </div>
+
+        <div class="rounded-xl p-3 ui-card-subtle">
+          <label for="{{ form.favicon.id_for_label }}" class="mb-1.5 block text-xs font-semibold">Favicon</label>
+          {% if object.favicon %}
+            <img src="{{ object.favicon.url }}" alt="Favicon" class="mb-2 h-8 w-8 object-contain" />
+          {% endif %}
+          {{ form.favicon }}
+        </div>
+      </div>
+
+      <div>
+        <label for="{{ form.notes.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style="color: var(--ui-text-muted);">
+          Observações
+        </label>
+        {{ form.notes }}
+      </div>
+
+      <div class="flex justify-end">
+        <button type="submit" class="rounded-xl px-6 py-2.5 text-sm shadow-sm ui-btn-primary">
+          Salvar Identidade Visual
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Preview em Tempo Real -->
+  <div class="space-y-4">
+    <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
+      <h3 class="text-sm font-bold uppercase tracking-wider" style="color: var(--ui-text-muted);">Preview ao Vivo</h3>
+
+      <div class="rounded-xl p-4" :style="'background-color:' + primary + '; color:' + surface">
+        <div class="flex items-center justify-between">
+          <span class="font-bold tracking-wide" x-text="brandName"></span>
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-bold" :style="'background-color:' + accent + '; color:' + primary">Ativo</span>
+        </div>
+        <p class="mt-2 text-xs opacity-80">Simulação de cabeçalho / sidebar com os tokens selecionados.</p>
+        <div class="mt-4 flex gap-2">
+          <span class="rounded-lg px-3 py-1.5 text-xs font-semibold" :style="'background-color:' + accent + '; color:' + primary">Ação Principal</span>
+          <span class="rounded-lg px-3 py-1.5 text-xs font-semibold" :style="'background-color:' + secondary + '; color:' + primary">Secundária</span>
+        </div>
+      </div>
+
+      <div class="rounded-xl p-4" :style="'background-color:' + surface + '; color:' + primary">
+        <p class="text-sm font-bold">Superfície Clara</p>
+        <p class="mt-1 text-xs" :style="'color:' + muted">Texto auxiliar utilizando o token neutro (`--brand-muted`).</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

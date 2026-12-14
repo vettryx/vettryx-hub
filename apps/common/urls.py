@@ -1,16 +1,20 @@
 """
 ==============================================================================
-Módulo: Roteamento (URLs)
+Módulo: Roteamento (Common URLs)
 Caminho: apps/common/urls.py
 ==============================================================================
 
-Define as rotas (endpoints) específicas deste aplicativo.
+Define as rotas web principais do Hub: Dashboard e Personalização White-Label.
 """
 
 from django.urls import path
 
+from . import views
+
 app_name = "common"
 
 urlpatterns = [
-    # path('', views.alguma_view, name='nome_da_rota'),
+    path("", views.DashboardView.as_view(), name="dashboard"),
+    path("settings/theme/", views.BrandThemeUpdateView.as_view(), name="theme_settings"),
+    path("settings/theme/reset/", views.BrandThemeResetView.as_view(), name="theme_reset"),
 ]

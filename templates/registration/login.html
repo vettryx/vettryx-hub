@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-br" class="{% if brand_theme.default_mode == 'dark' %}dark{% endif %}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Entrar — {{ brand_theme.brand_name }}</title>
+  {% if brand_theme.favicon %}
+    <link rel="icon" href="{{ brand_theme.favicon.url }}" />
+  {% endif %}
+  <style>
+    :root {
+      --brand-primary: {{ brand_theme.primary_color }};
+      --brand-accent: {{ brand_theme.accent_color }};
+      --brand-secondary: {{ brand_theme.secondary_color }};
+      --brand-surface: {{ brand_theme.surface_color }};
+      --brand-muted: {{ brand_theme.muted_color }};
+      --status-danger: color-mix(in srgb, var(--brand-primary) 20%, crimson);
+
+      --ui-bg: var(--brand-surface);
+      --ui-card: color-mix(in srgb, var(--brand-surface) 15%, white);
+      --ui-border: color-mix(in srgb, var(--brand-muted) 25%, transparent);
+      --ui-text: var(--brand-primary);
+      --ui-text-muted: var(--brand-muted);
+      --ui-input-bg: color-mix(in srgb, var(--brand-surface) 10%, white);
+    }
+
+    html.dark {
+      --ui-bg: color-mix(in srgb, var(--brand-primary) 42%, black);
+      --ui-card: color-mix(in srgb, var(--brand-primary) 72%, black);
+      --ui-border: color-mix(in srgb, var(--brand-surface) 14%, transparent);
+      --ui-text: var(--brand-surface);
+      --ui-text-muted: color-mix(in srgb, var(--brand-muted) 75%, var(--brand-surface));
+      --ui-input-bg: color-mix(in srgb, var(--brand-primary) 48%, black);
+    }
+
+    body {
+      background-color: var(--ui-bg);
+      color: var(--ui-text);
+    }
+    .ui-card {
+      background-color: var(--ui-card);
+      border: 1px solid var(--ui-border);
+    }
+    .ui-input {
+      background-color: var(--ui-input-bg);
+      border: 1px solid var(--ui-border);
+      color: var(--ui-text);
+    }
+    .ui-input:focus {
+      outline: none;
+      border-color: var(--brand-secondary);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-secondary) 28%, transparent);
+    }
+    .ui-btn-primary {
+      background-color: var(--brand-accent);
+      color: var(--brand-primary);
+      font-weight: 600;
+    }
+    .ui-btn-primary:hover { filter: brightness(1.06); }
+    [x-cloak] { display: none !important; }
+  </style>
+  <script>
+    (function () {
+      const savedMode = localStorage.getItem("vettryx-theme-mode") || "{{ brand_theme.default_mode|default:'dark' }}";
+      document.documentElement.classList.toggle("dark", savedMode === "dark");
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://unpkg.com/alpinejs@3.14.9/dist/cdn.min.js"></script>
+</head>
+<body
+  class="flex min-h-screen items-center justify-center px-4 py-12 antialiased"
+  x-data="{
+    darkMode: document.documentElement.classList.contains('dark'),
+    toggleTheme() {
+      this.darkMode = !this.darkMode;
+      document.documentElement.classList.toggle('dark', this.darkMode);
+      localStorage.setItem('vettryx-theme-mode', this.darkMode ? 'dark' : 'light');
+    }
+  }"
+>
+  <div class="w-full max-w-md space-y-6">
+    <div class="flex flex-col items-center text-center">
+      {% if brand_theme.logo_dark or brand_theme.logo_light %}
+        {% if brand_theme.logo_dark %}
+          <img
+            src="{{ brand_theme.logo_dark.url }}"
+            alt="{{ brand_theme.brand_name }}"
+            class="h-12 object-contain"
+            x-show="darkMode"
+            x-cloak
+          />
+        {% endif %}
+        {% if brand_theme.logo_light %}
+          <img
+            src="{{ brand_theme.logo_light.url }}"
+            alt="{{ brand_theme.brand_name }}"
+            class="h-12 object-contain"
+            x-show="!darkMode"
+            x-cloak
+          />
+        {% endif %}
+      {% else %}
+        <div
+          class="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl text-xl font-black shadow-md"
+          style="background-color: var(--brand-accent); color: var(--brand-primary);"
+        >V</div>
+        <h1 class="text-2xl font-extrabold tracking-tight">{{ brand_theme.brand_name }}</h1>
+      {% endif %}
+      <p class="mt-2 text-sm" style="color: var(--ui-text-muted);">
+        Acesse o painel de gestão integrada
+      </p>
+    </div>
+
+    <div class="rounded-2xl p-6 sm:p-8 shadow-xl ui-card">
+      {% if form.non_field_errors %}
+        <div
+          class="mb-4 rounded-xl px-4 py-3 text-sm"
+          style="background-color: color-mix(in srgb, var(--status-danger) 16%, transparent); color: var(--status-danger); border: 1px solid color-mix(in srgb, var(--status-danger) 35%, transparent);"
+        >
+          {% for error in form.non_field_errors %}
+            <p>{{ error }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <form method="post" class="space-y-5">
+        {% csrf_token %}
+        {% if next %}
+          <input type="hidden" name="next" value="{{ next }}" />
+        {% endif %}
+
+        <div>
+          <label for="id_username" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style="color: var(--ui-text-muted);">
+            Usuário
+          </label>
+          <input
+            type="text"
+            name="username"
+            id="id_username"
+            value="{{ form.username.value|default:'' }}"
+            required
+            autofocus
+            autocomplete="username"
+            class="w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
+            placeholder="Digite seu usuário"
+          />
+        </div>
+
+        <div>
+          <label for="id_password" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style="color: var(--ui-text-muted);">
+            Senha
+          </label>
+          <input
+            type="password"
+            name="password"
+            id="id_password"
+            required
+            autocomplete="current-password"
+            class="w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
+            placeholder="••••••••"
+          />
+        </div>
+
+        <button
+          type="submit"
+          class="w-full rounded-xl px-4 py-2.5 text-sm transition shadow-sm ui-btn-primary"
+        >
+          Entrar no Painel
+        </button>
+      </form>
+    </div>
+
+    <div class="flex items-center justify-center">
+      <button
+        type="button"
+        @click="toggleTheme()"
+        class="text-xs font-medium underline-offset-4 hover:underline"
+        style="color: var(--ui-text-muted);"
+        x-text="darkMode ? 'Alternar para Modo Claro' : 'Alternar para Modo Escuro'"
+      ></button>
+    </div>
+  </div>
+</body>
+</html>
