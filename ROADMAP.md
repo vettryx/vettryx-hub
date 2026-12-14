@@ -23,12 +23,12 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 - [x] Sincronizar `requirements.txt` com `pyproject.toml` (via Poetry) e revisar `update_packages.py`
 - [x] Criar suíte inicial de testes automatizados (`apps/*/tests.py`) cobrindo autenticação M2M, sync de licenças, rotação de chave e telemetria
 
-### `v0.2.0` — UI Moderna & White-Label
+### `v0.2.0` — UI Moderna & White-Label (Concluída)
 
-- [ ] Estruturar layout web próprio fora do Django Admin com Tailwind CSS + HTMX + Alpine.js
-- [ ] Implementar motor de temas (`BrandTheme`) baseado em CSS Variables (padrão VETTRYX + personalização por cliente)
-- [ ] Expor CRUDs web completos para `clients`, `modules`, `licenses` e visualização de `telemetry` reutilizando `Common*View`
-- [ ] Implementar whitelist obrigatória no `order_by` de `CommonListView`
+- [x] Estruturar layout web próprio fora do Django Admin com Tailwind CSS + HTMX + Alpine.js
+- [x] Implementar motor de temas (`BrandTheme`) baseado em CSS Variables (padrão VETTRYX + personalização por cliente)
+- [x] Expor CRUDs web completos para `clients`, `modules`, `licenses` e visualização de `telemetry` reutilizando `Common*View`
+- [x] Implementar whitelist obrigatória no `order_by` de `CommonListView`
 
 ### `v0.3.0` — Central de Releases & Auto-Update (1 Clique)
 
