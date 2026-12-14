@@ -95,7 +95,7 @@ class SetupRequiredMiddlewareTests(TempInstallerDirMixin, TestCase):
             self.assertEqual(resp_root.status_code, status.HTTP_302_FOUND)
             self.assertEqual(resp_root["Location"], "/setup/")
 
-            resp_login = self.client.get(reverse("login"))
+            resp_login = self.client.get(reverse("two_factor:login"))
             self.assertEqual(resp_login.status_code, status.HTTP_302_FOUND)
             self.assertEqual(resp_login["Location"], "/setup/")
 
@@ -131,7 +131,7 @@ class SetupRequiredMiddlewareTests(TempInstallerDirMixin, TestCase):
                 status.HTTP_404_NOT_FOUND,
             )
             self.assertEqual(
-                self.client.get(reverse("login")).status_code,
+                self.client.get(reverse("two_factor:login")).status_code,
                 status.HTTP_200_OK,
             )
 
@@ -257,7 +257,7 @@ class SetupWizardE2ETests(TempInstallerDirMixin, TransactionTestCase):
                     },
                 )
                 self.assertEqual(step4_post.status_code, status.HTTP_302_FOUND)
-                self.assertEqual(step4_post["Location"], reverse("login"))
+                self.assertEqual(step4_post["Location"], reverse("two_factor:login"))
 
                 # Verifica gravação de config/instance.json
                 saved_cfg = load_instance_config(self.config_path)

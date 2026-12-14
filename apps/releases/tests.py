@@ -322,7 +322,7 @@ class ReleaseWebViewsTests(TempMediaMixin, TestCase):
         )
 
     def test_releases_web_routes_require_login(self):
-        login_url = reverse("login")
+        login_url = reverse("two_factor:login")
         for url in (reverse("releases_web:list"), reverse("releases_web:create")):
             resp = self.client.get(url)
             self.assertEqual(resp.status_code, status.HTTP_302_FOUND)

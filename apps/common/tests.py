@@ -234,7 +234,7 @@ class WebUIAuthThemeAndOrderingTests(TestCase):
             reverse("licenses_web:list"),
             reverse("telemetry_web:list"),
         ]
-        login_url = reverse("login")
+        login_url = reverse("two_factor:login")
 
         for url in protected_urls:
             response = self.client.get(url)
