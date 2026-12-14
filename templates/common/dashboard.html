@@ -2,7 +2,7 @@
 {% block content %}
 <div class="space-y-6">
   <!-- KPIs -->
-  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
     <a href="{% url 'clients:list' %}?idle=False" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
       <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Clientes Ativos</p>
       <p class="mt-2 text-3xl font-extrabold ui-text-secondary">{{ kpis.active_clients }}</p>
@@ -11,6 +11,11 @@
     <a href="{% url 'licenses_web:list' %}?status=active" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
       <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Licenças Ativas</p>
       <p class="mt-2 text-3xl font-extrabold ui-text-accent">{{ kpis.active_licenses }}</p>
+    </a>
+
+    <a href="{% url 'licenses_web:list' %}?order_by=-last_seen_at" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
+      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Instâncias Online (24h)</p>
+      <p class="mt-2 text-3xl font-extrabold ui-text-accent">{{ kpis.online_instances }}</p>
     </a>
 
     <a href="{% url 'licenses_web:list' %}?status=active" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">

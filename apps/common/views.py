@@ -295,9 +295,16 @@ class DashboardView(CommonTemplateView):
             expiration_date__lte=expiring_limit,
         ).count()
 
+        online_instances_count = License.objects.filter(
+            idle=False,
+            client__idle=False,
+            last_seen_at__gte=errors_since,
+        ).count()
+
         context["kpis"] = {
             "active_clients": Client.objects.filter(idle=False).count(),
             "active_licenses": active_licenses_qs.count(),
+            "online_instances": online_instances_count,
             "expiring_licenses": expiring_licenses_count,
             "active_modules": Module.objects.filter(idle=False).count(),
             "published_releases": Release.objects.filter(is_published=True, idle=False).count(),

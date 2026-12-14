@@ -73,6 +73,20 @@
       },
     }));
 
+    // Abas genéricas (ex.: Card "Conectar Aplicação" no detalhe de licença)
+    Alpine.data("vettryxTabs", () => ({
+      activeTab: "",
+      init() {
+        this.activeTab = this.$el.dataset.defaultTab || "";
+      },
+      select(tabName) {
+        this.activeTab = tabName;
+      },
+      isActive(tabName) {
+        return this.activeTab === tabName;
+      },
+    }));
+
     // Cópia genérica para área de transferência (ex.: SHA-256 em Releases)
     Alpine.data("vettryxCopyBox", () => ({
       copyText: "",

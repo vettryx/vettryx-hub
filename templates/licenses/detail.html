@@ -72,6 +72,98 @@
     </div>
   </div>
 
+  <!-- Saúde da Instância (Heartbeat) -->
+  <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-base font-bold">Saúde da Instância</h3>
+        <p class="text-xs ui-text-muted">Dados reportados automaticamente via Heartbeat e Sync.</p>
+      </div>
+      {% if object.connection_status == 'online' %}
+        <span class="rounded-full px-3 py-1 text-xs font-semibold ui-badge-active">Online</span>
+      {% elif object.connection_status == 'stale' %}
+        <span class="rounded-full px-3 py-1 text-xs font-semibold ui-badge-warning">Sem sinal &gt;24h</span>
+      {% else %}
+        <span class="rounded-full px-3 py-1 text-xs font-semibold ui-badge-muted">Nunca conectou</span>
+      {% endif %}
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 text-sm">
+      <div class="rounded-xl p-3.5 ui-card-subtle">
+        <p class="text-xs uppercase ui-text-muted">Último Sinal</p>
+        <p class="mt-1 font-medium">{{ object.last_seen_at|date:"d/m/Y H:i:s"|default:"Aguardando conexão" }}</p>
+      </div>
+      <div class="rounded-xl p-3.5 ui-card-subtle">
+        <p class="text-xs uppercase ui-text-muted">Versão Instalada</p>
+        <p class="mt-1 font-mono font-semibold">{{ object.installed_version|default:"—" }}</p>
+      </div>
+      <div class="rounded-xl p-3.5 ui-card-subtle">
+        <p class="text-xs uppercase ui-text-muted">Plataforma</p>
+        <p class="mt-1 font-mono text-xs">{{ object.platform_version|default:"—" }}</p>
+      </div>
+      <div class="rounded-xl p-3.5 ui-card-subtle">
+        <p class="text-xs uppercase ui-text-muted">Ambiente</p>
+        <p class="mt-1 font-semibold">{{ object.get_environment_display }}</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Guia "Conectar Aplicação" -->
+  <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4" x-data="vettryxTabs" data-default-tab="wp">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h3 class="text-base font-bold">Conectar Aplicação</h3>
+        <p class="text-xs ui-text-muted">Copie as credenciais prontas para acoplar um site WordPress ou sistema Django ao Hub.</p>
+      </div>
+      <div class="inline-flex rounded-xl p-1 ui-card-subtle">
+        <button
+          type="button"
+          @click="select('wp')"
+          class="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+          :class="isActive('wp') ? 'ui-btn-primary' : 'ui-text-muted'"
+        >
+          WordPress (vettryx-wp-core)
+        </button>
+        <button
+          type="button"
+          @click="select('django')"
+          class="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+          :class="isActive('django') ? 'ui-btn-primary' : 'ui-text-muted'"
+        >
+          Django (RN Pinturas / SaaS)
+        </button>
+      </div>
+    </div>
+
+    <!-- Aba WordPress -->
+    <div x-show="isActive('wp')" x-data="vettryxCopyBox" data-copy-text="{{ wp_snippet }}" class="space-y-2">
+      <div class="flex items-center justify-between">
+        <p class="text-xs ui-text-muted">Adicione as constantes abaixo ao arquivo <code>wp-config.php</code>:</p>
+        <button
+          type="button"
+          @click="copy()"
+          class="rounded-lg px-3 py-1 text-xs font-semibold ui-btn-secondary"
+          x-text="copied ? 'Copiado!' : 'Copiar snippet'"
+        ></button>
+      </div>
+      <pre class="overflow-x-auto rounded-xl p-4 font-mono text-xs leading-relaxed ui-card-subtle">{{ wp_snippet }}</pre>
+    </div>
+
+    <!-- Aba Django -->
+    <div x-show="isActive('django')" x-cloak x-data="vettryxCopyBox" data-copy-text="{{ django_snippet }}" class="space-y-2">
+      <div class="flex items-center justify-between">
+        <p class="text-xs ui-text-muted">Adicione as variáveis abaixo ao arquivo <code>.env</code> do projeto Django:</p>
+        <button
+          type="button"
+          @click="copy()"
+          class="rounded-lg px-3 py-1 text-xs font-semibold ui-btn-secondary"
+          x-text="copied ? 'Copiado!' : 'Copiar snippet'"
+        ></button>
+      </div>
+      <pre class="overflow-x-auto rounded-xl p-4 font-mono text-xs leading-relaxed ui-card-subtle">{{ django_snippet }}</pre>
+    </div>
+  </div>
+
   <!-- Permissões de Módulos (Feature Toggles) -->
   <div class="rounded-2xl p-6 shadow-sm ui-card">
     <div class="mb-4">

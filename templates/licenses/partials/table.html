@@ -11,6 +11,9 @@
           </th>
           <th class="px-5 py-3">Status</th>
           <th class="px-5 py-3">
+            <a href="?order_by={% if current_order_field == 'last_seen_at' and not current_order_desc %}-last_seen_at{% else %}last_seen_at{% endif %}" hx-get="?order_by={% if current_order_field == 'last_seen_at' and not current_order_desc %}-last_seen_at{% else %}last_seen_at{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Instância / Conexão</a>
+          </th>
+          <th class="px-5 py-3">
             <a href="?order_by={% if current_order_field == 'expiration_date' and not current_order_desc %}-expiration_date{% else %}expiration_date{% endif %}" hx-get="?order_by={% if current_order_field == 'expiration_date' and not current_order_desc %}-expiration_date{% else %}expiration_date{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Expiração</a>
           </th>
           <th class="px-5 py-3 text-right">Ações</th>
@@ -25,7 +28,7 @@
             <td class="px-5 py-3">
               <a href="{% url 'clients:detail' lic.client_id %}" class="hover:underline">{{ lic.client.name }}</a>
             </td>
-            <td class="px-5 py-3">
+            <td class="px-5 py-3 whitespace-nowrap">
               {% if lic.status == 'active' %}
                 <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Ativa</span>
               {% elif lic.status == 'expired' %}
@@ -34,7 +37,19 @@
                 <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Inativa</span>
               {% endif %}
             </td>
-            <td class="px-5 py-3 text-xs ui-text-muted">
+            <td class="px-5 py-3 whitespace-nowrap">
+              {% if lic.connection_status == 'online' %}
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Online</span>
+              {% elif lic.connection_status == 'stale' %}
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">Sem sinal &gt;24h</span>
+              {% else %}
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Nunca conectou</span>
+              {% endif %}
+              {% if lic.installed_version %}
+                <span class="ml-1.5 font-mono text-xs ui-text-muted">v{{ lic.installed_version }}</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3 text-xs ui-text-muted whitespace-nowrap">
               {{ lic.expiration_date|date:"d/m/Y H:i"|default:"Sem expiração" }}
             </td>
             <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">
@@ -44,7 +59,7 @@
           </tr>
         {% empty %}
           <tr>
-            <td colspan="5" class="px-5 py-8 text-center text-sm ui-text-muted">
+            <td colspan="6" class="px-5 py-8 text-center text-sm ui-text-muted">
               Nenhuma licença encontrada.
             </td>
           </tr>
