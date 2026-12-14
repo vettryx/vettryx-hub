@@ -9,6 +9,7 @@ Gera e gerencia os UUIDs únicos que autorizam o funcionamento dos
 plugins nos sites dos clientes, bem como suas permissões de módulos.
 """
 
+from datetime import timedelta
 from uuid import uuid4
 
 from clients.models import Client
@@ -17,6 +18,8 @@ from django.db import models
 from django.utils import timezone
 from modules.models import Module
 
+ONLINE_WINDOW_HOURS = 24
+
 
 class License(IdleBase):
     """
@@ -24,6 +27,12 @@ class License(IdleBase):
     Tabela: licenses
     Herda 'idle' e 'notes' de IdleBase.
     """
+
+    class Environment(models.TextChoices):
+        PRODUCTION = "production", "Produção"
+        STAGING = "staging", "Homologação"
+        DEVELOPMENT = "development", "Desenvolvimento"
+
     uuid = models.UUIDField(
         primary_key=True,
         default=uuid4,
@@ -52,12 +61,36 @@ class License(IdleBase):
         null=True,
         verbose_name="Data de Expiração"
     )
+    last_seen_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Último Sinal (Heartbeat)"
+    )
+    installed_version = models.CharField(
+        max_length=50,
+        blank=True,
+        verbose_name="Versão Instalada"
+    )
+    platform_version = models.CharField(
+        max_length=100,
+        blank=True,
+        verbose_name="Versão da Plataforma"
+    )
+    environment = models.CharField(
+        max_length=20,
+        choices=Environment.choices,
+        default=Environment.PRODUCTION,
+        verbose_name="Ambiente"
+    )
 
     class Meta:
         verbose_name = "Licença"
         verbose_name_plural = "Licenças"
         db_table = "licenses"
         ordering = ['client', 'site_url']
+
+    def __str__(self):
+        return f"{self.site_url} - {self.client.name}"
 
     @property
     def is_expired(self) -> bool:
@@ -71,8 +104,13 @@ class License(IdleBase):
             return "expired"
         return "active"
 
-    def __str__(self):
-        return f"{self.site_url} - {self.client.name}"
+    @property
+    def connection_status(self) -> str:
+        if self.last_seen_at is None:
+            return "never"
+        if timezone.now() - self.last_seen_at < timedelta(hours=ONLINE_WINDOW_HOURS):
+            return "online"
+        return "stale"
 
 
 class LicenseModulePermission(IdleBase):

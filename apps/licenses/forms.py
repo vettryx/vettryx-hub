@@ -26,12 +26,13 @@ class LicenseForm(forms.ModelForm):
 
     class Meta:
         model = License
-        fields = ["client", "site_url", "expiration_date", "idle", "notes"]
+        fields = ["client", "site_url", "environment", "expiration_date", "idle", "notes"]
         widgets = {
             "client": forms.Select(attrs={"class": INPUT_CLASSES}),
             "site_url": forms.URLInput(
                 attrs={"class": INPUT_CLASSES, "placeholder": "https://site-do-cliente.com.br"}
             ),
+            "environment": forms.Select(attrs={"class": INPUT_CLASSES}),
             "idle": forms.Select(attrs={"class": INPUT_CLASSES}),
             "notes": forms.Textarea(attrs={"class": INPUT_CLASSES, "rows": 3}),
         }

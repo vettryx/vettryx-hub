@@ -52,10 +52,20 @@ class LicenseModulePermissionInline(admin.TabularInline):
 
 @admin.register(License)
 class LicenseAdmin(admin.ModelAdmin):
-    readonly_fields = ("uuid", "api_key")
-    list_display = ("uuid", "api_key", "client", "site_url", "expiration_date", "idle")
-    list_filter = ("idle", "client")
-    search_fields = ("uuid", "api_key", "site_url", "client__name")
+    readonly_fields = ("uuid", "api_key", "last_seen_at")
+    list_display = (
+        "uuid",
+        "api_key",
+        "client",
+        "site_url",
+        "environment",
+        "installed_version",
+        "last_seen_at",
+        "expiration_date",
+        "idle",
+    )
+    list_filter = ("idle", "environment", "client")
+    search_fields = ("uuid", "api_key", "site_url", "client__name", "installed_version")
     ordering = ("-expiration_date",)
     inlines = [LicenseModulePermissionInline]
     actions = [generate_new_api_key]

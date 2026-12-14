@@ -20,12 +20,15 @@ from common.views import (
 )
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views import View
 from modules.models import Module
+from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -45,6 +48,8 @@ class LicenseSyncAPIView(APIView):
 
     def get(self, request, *args, **kwargs):
         license_obj = request.auth
+        license_obj.last_seen_at = timezone.now()
+        license_obj.save(update_fields=["last_seen_at"])
 
         # 1. Busca os módulos HABILITADOS para esta licença específica (sem N+1)
         enabled_permissions = license_obj.permissions.filter(
@@ -76,8 +81,12 @@ class LicenseSyncAPIView(APIView):
             for mod in active_modules
         ]
 
-        # 3. Monta o Payload JSON refletindo o status real da licença
+        # 3. Monta o Payload JSON refletindo o status real da licença e dados do cliente
         payload = {
+            "client": {
+                "uid": license_obj.client.uid_formatted,
+                "name": license_obj.client.name,
+            },
             "license": {
                 "status": license_obj.status,
                 "site_url": license_obj.site_url,
@@ -90,13 +99,79 @@ class LicenseSyncAPIView(APIView):
         return Response(payload)
 
 
+class LicenseHeartbeatAPIView(APIView):
+    """
+    Endpoint: POST /api/v1/licenses/heartbeat/
+    Atualiza o sinal de saúde (`last_seen_at`) e metadados da instância remota.
+    """
+
+    MAX_INSTALLED_VERSION_LEN = 50
+    MAX_PLATFORM_VERSION_LEN = 100
+    MAX_SITE_URL_LEN = 255
+
+    def post(self, request, *args, **kwargs):
+        license_obj = request.auth
+        data = request.data if isinstance(request.data, dict) else {}
+        now = timezone.now()
+        update_fields = ["last_seen_at"]
+        license_obj.last_seen_at = now
+
+        if "environment" in data and data["environment"] not in (None, ""):
+            env = str(data["environment"]).strip().lower()
+            if env not in License.Environment.values:
+                allowed = ", ".join(License.Environment.values)
+                return Response(
+                    {"detail": f"Ambiente inválido. Utilize um de: {allowed}."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            license_obj.environment = env
+            update_fields.append("environment")
+
+        if "installed_version" in data and data["installed_version"] is not None:
+            license_obj.installed_version = str(data["installed_version"]).strip()[
+                : self.MAX_INSTALLED_VERSION_LEN
+            ]
+            update_fields.append("installed_version")
+
+        if "platform_version" in data and data["platform_version"] is not None:
+            license_obj.platform_version = str(data["platform_version"]).strip()[
+                : self.MAX_PLATFORM_VERSION_LEN
+            ]
+            update_fields.append("platform_version")
+
+        if "site_url" in data and data["site_url"] not in (None, ""):
+            candidate_url = str(data["site_url"]).strip()
+            validator = URLValidator()
+            try:
+                validator(candidate_url)
+            except ValidationError:
+                return Response(
+                    {"detail": "O campo 'site_url' deve conter uma URL válida."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            license_obj.site_url = candidate_url[: self.MAX_SITE_URL_LEN]
+            update_fields.append("site_url")
+
+        license_obj.save(update_fields=update_fields)
+
+        return Response(
+            {
+                "status": "ok",
+                "license_status": license_obj.status,
+                "connection_status": license_obj.connection_status,
+                "server_time": now.isoformat(),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
 class LicenseListView(CommonListView):
     model = License
     template_name = "licenses/list.html"
     partial_template_name = "licenses/partials/table.html"
     title = "Licenças"
     active_menu = "licenses"
-    allowed_ordering = ("site_url", "client__name", "expiration_date", "idle")
+    allowed_ordering = ("site_url", "client__name", "expiration_date", "last_seen_at", "idle")
     default_ordering = "-expiration_date"
     search_config = [
         {
@@ -169,6 +244,22 @@ class LicenseDetailView(CommonDetailView):
             }
             for mod in active_modules
         ]
+
+        hub_base_url = self.request.build_absolute_uri("/").rstrip("/")
+        first_enabled_slug = next(
+            (row["module"].slug for row in context["module_rows"] if row["is_enabled"]),
+            "rn-pinturas-core",
+        )
+        context["hub_base_url"] = hub_base_url
+        context["wp_snippet"] = (
+            f"define('VETTRYX_HUB_URL', '{hub_base_url}');\n"
+            f"define('VETTRYX_LICENSE_KEY', '{license_obj.api_key}');"
+        )
+        context["django_snippet"] = (
+            f"VETTRYX_HUB_URL={hub_base_url}\n"
+            f"VETTRYX_LICENSE_KEY={license_obj.api_key}\n"
+            f"VETTRYX_MODULE_SLUG={first_enabled_slug}"
+        )
         return context
 
 

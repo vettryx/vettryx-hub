@@ -13,4 +13,5 @@ app_name = "licenses"
 
 urlpatterns = [
     path("sync/", views.LicenseSyncAPIView.as_view(), name="api_sync"),
+    path("heartbeat/", views.LicenseHeartbeatAPIView.as_view(), name="api_heartbeat"),
 ]
