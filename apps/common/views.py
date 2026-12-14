@@ -15,6 +15,7 @@ from clients.models import Client
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Q
+from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -343,3 +344,25 @@ class BrandThemeResetView(LoginRequiredMixin, View):
         theme.reset_to_defaults(clear_media=True)
         messages.success(request, "Tema restaurado para o padrão oficial VETTRYX Tech.")
         return redirect("common:theme_settings")
+
+
+class ThemeCSSView(View):
+    """
+    Endpoint público `/theme.css` que serve dinamicamente os Design Tokens
+    do BrandTheme ativo sem exigir autenticação (usado inclusive em `/login/`).
+    """
+
+    def get(self, request, *args, **kwargs):
+        theme = BrandTheme.get_active()
+        css_content = (
+            ":root {\n"
+            f"  --brand-primary: {theme.primary_color};\n"
+            f"  --brand-accent: {theme.accent_color};\n"
+            f"  --brand-secondary: {theme.secondary_color};\n"
+            f"  --brand-surface: {theme.surface_color};\n"
+            f"  --brand-muted: {theme.muted_color};\n"
+            "}\n"
+        )
+        response = HttpResponse(css_content, content_type="text/css; charset=utf-8")
+        response["Cache-Control"] = "no-cache"
+        return response

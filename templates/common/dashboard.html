@@ -4,28 +4,28 @@
   <!-- KPIs -->
   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
     <a href="{% url 'clients:list' %}?idle=False" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
-      <p class="text-xs font-semibold uppercase tracking-wider" style="color: var(--ui-text-muted);">Clientes Ativos</p>
-      <p class="mt-2 text-3xl font-extrabold" style="color: var(--brand-secondary);">{{ kpis.active_clients }}</p>
+      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Clientes Ativos</p>
+      <p class="mt-2 text-3xl font-extrabold ui-text-secondary">{{ kpis.active_clients }}</p>
     </a>
 
     <a href="{% url 'licenses_web:list' %}?status=active" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
-      <p class="text-xs font-semibold uppercase tracking-wider" style="color: var(--ui-text-muted);">Licenças Ativas</p>
-      <p class="mt-2 text-3xl font-extrabold" style="color: var(--brand-accent);">{{ kpis.active_licenses }}</p>
+      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Licenças Ativas</p>
+      <p class="mt-2 text-3xl font-extrabold ui-text-accent">{{ kpis.active_licenses }}</p>
     </a>
 
     <a href="{% url 'licenses_web:list' %}?status=active" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
-      <p class="text-xs font-semibold uppercase tracking-wider" style="color: var(--ui-text-muted);">Expirando em 30 dias</p>
-      <p class="mt-2 text-3xl font-extrabold" style="color: var(--status-warning);">{{ kpis.expiring_licenses }}</p>
+      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Expirando em 30 dias</p>
+      <p class="mt-2 text-3xl font-extrabold ui-text-warning">{{ kpis.expiring_licenses }}</p>
     </a>
 
     <a href="{% url 'modules:list' %}?idle=False" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
-      <p class="text-xs font-semibold uppercase tracking-wider" style="color: var(--ui-text-muted);">Módulos Ativos</p>
-      <p class="mt-2 text-3xl font-extrabold" style="color: var(--brand-secondary);">{{ kpis.active_modules }}</p>
+      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Módulos Ativos</p>
+      <p class="mt-2 text-3xl font-extrabold ui-text-secondary">{{ kpis.active_modules }}</p>
     </a>
 
     <a href="{% url 'telemetry_web:list' %}?level=ERR" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
-      <p class="text-xs font-semibold uppercase tracking-wider" style="color: var(--ui-text-muted);">Erros (24h)</p>
-      <p class="mt-2 text-3xl font-extrabold" style="color: var(--status-danger);">{{ kpis.telemetry_errors_24h }}</p>
+      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Erros (24h)</p>
+      <p class="mt-2 text-3xl font-extrabold ui-text-danger">{{ kpis.telemetry_errors_24h }}</p>
     </a>
   </div>
 
@@ -39,19 +39,19 @@
 
   <!-- Últimos Eventos de Telemetria -->
   <div class="rounded-2xl shadow-sm ui-card overflow-hidden">
-    <div class="flex items-center justify-between px-5 py-4" style="border-bottom: 1px solid var(--ui-border);">
+    <div class="flex items-center justify-between px-5 py-4 ui-border-b">
       <div>
         <h2 class="text-base font-bold">Últimos Eventos de Telemetria</h2>
-        <p class="text-xs" style="color: var(--ui-text-muted);">Atividade mais recente reportada pelas licenças conectadas</p>
+        <p class="text-xs ui-text-muted">Atividade mais recente reportada pelas licenças conectadas</p>
       </div>
-      <a href="{% url 'telemetry_web:list' %}" class="text-xs font-semibold hover:underline" style="color: var(--brand-secondary);">
+      <a href="{% url 'telemetry_web:list' %}" class="text-xs font-semibold hover:underline ui-text-secondary">
         Ver todos &rarr;
       </a>
     </div>
 
     <div class="overflow-x-auto">
       <table class="min-w-full text-left text-sm">
-        <thead class="text-xs uppercase tracking-wider" style="color: var(--ui-text-muted); border-bottom: 1px solid var(--ui-border);">
+        <thead class="text-xs uppercase tracking-wider ui-table-head">
           <tr>
             <th class="px-5 py-3">Nível</th>
             <th class="px-5 py-3">Site / Licença</th>
@@ -60,27 +60,27 @@
             <th class="px-5 py-3">Data/Hora</th>
           </tr>
         </thead>
-        <tbody class="divide-y" style="border-color: var(--ui-border);">
+        <tbody class="ui-divide">
           {% for log in recent_logs %}
-            <tr style="border-color: var(--ui-border);">
+            <tr>
               <td class="px-5 py-3 whitespace-nowrap">
                 <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {% if log.level == 'ERR' %}ui-badge-danger{% elif log.level == 'WARN' %}ui-badge-warning{% elif log.level == 'AUDIT' %}ui-badge-active{% else %}ui-badge-info{% endif %}">
                   {{ log.level }}
                 </span>
               </td>
               <td class="px-5 py-3 font-medium">
-                <a href="{% url 'licenses_web:detail' log.license_id %}" class="hover:underline" style="color: var(--brand-secondary);">
+                <a href="{% url 'licenses_web:detail' log.license_id %}" class="hover:underline ui-text-secondary">
                   {{ log.license.site_url }}
                 </a>
-                <div class="text-xs" style="color: var(--ui-text-muted);">{{ log.license.client.name }}</div>
+                <div class="text-xs ui-text-muted">{{ log.license.client.name }}</div>
               </td>
               <td class="px-5 py-3 font-mono text-xs">{{ log.module_slug|default:"—" }}</td>
               <td class="px-5 py-3 max-w-md truncate">{{ log.message }}</td>
-              <td class="px-5 py-3 whitespace-nowrap text-xs" style="color: var(--ui-text-muted);">{{ log.created_at|date:"d/m/Y H:i" }}</td>
+              <td class="px-5 py-3 whitespace-nowrap text-xs ui-text-muted">{{ log.created_at|date:"d/m/Y H:i" }}</td>
             </tr>
           {% empty %}
             <tr>
-              <td colspan="5" class="px-5 py-8 text-center text-sm" style="color: var(--ui-text-muted);">
+              <td colspan="5" class="px-5 py-8 text-center text-sm ui-text-muted">
                 Nenhum evento de telemetria registrado até o momento.
               </td>
             </tr>

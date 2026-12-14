@@ -2,33 +2,28 @@
 {% block content %}
 <div
   class="grid grid-cols-1 gap-6 xl:grid-cols-3"
-  x-data="{
-    brandName: '{{ form.brand_name.value|default:brand_theme.brand_name|escapejs }}',
-    primary: '{{ form.primary_color.value|default:brand_theme.primary_color|escapejs }}',
-    accent: '{{ form.accent_color.value|default:brand_theme.accent_color|escapejs }}',
-    secondary: '{{ form.secondary_color.value|default:brand_theme.secondary_color|escapejs }}',
-    surface: '{{ form.surface_color.value|default:brand_theme.surface_color|escapejs }}',
-    muted: '{{ form.muted_color.value|default:brand_theme.muted_color|escapejs }}',
-    applyLivePreview() {
-      const root = document.documentElement.style;
-      if (/^#[0-9A-Fa-f]{6}$/.test(this.primary)) root.setProperty('--brand-primary', this.primary);
-      if (/^#[0-9A-Fa-f]{6}$/.test(this.accent)) root.setProperty('--brand-accent', this.accent);
-      if (/^#[0-9A-Fa-f]{6}$/.test(this.secondary)) root.setProperty('--brand-secondary', this.secondary);
-      if (/^#[0-9A-Fa-f]{6}$/.test(this.surface)) root.setProperty('--brand-surface', this.surface);
-      if (/^#[0-9A-Fa-f]{6}$/.test(this.muted)) root.setProperty('--brand-muted', this.muted);
-    }
-  }"
+  x-data="vettryxThemeEditor"
+  data-brand-name="{{ form.brand_name.value|default:brand_theme.brand_name }}"
+  data-primary="{{ form.primary_color.value|default:brand_theme.primary_color }}"
+  data-accent="{{ form.accent_color.value|default:brand_theme.accent_color }}"
+  data-secondary="{{ form.secondary_color.value|default:brand_theme.secondary_color }}"
+  data-surface="{{ form.surface_color.value|default:brand_theme.surface_color }}"
+  data-muted="{{ form.muted_color.value|default:brand_theme.muted_color }}"
 >
   <!-- Formulário de Personalização -->
   <div class="xl:col-span-2 rounded-2xl p-6 shadow-sm ui-card">
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="text-lg font-bold">Identidade Visual &amp; Design Tokens</h2>
-        <p class="text-xs" style="color: var(--ui-text-muted);">
+        <p class="text-xs ui-text-muted">
           Personalize cores, modo padrão e logos da instância White-Label.
         </p>
       </div>
-      <form method="post" action="{% url 'common:theme_reset' %}" onsubmit="return confirm('Restaurar todas as cores e logos para o padrão VETTRYX Tech?');">
+      <form
+        method="post"
+        action="{% url 'common:theme_reset' %}"
+        data-confirm="Restaurar todas as cores e logos para o padrão VETTRYX Tech?"
+      >
         {% csrf_token %}
         <button type="submit" class="rounded-xl px-3.5 py-2 text-xs font-semibold ui-btn-ghost">
           Restaurar Padrão VETTRYX
@@ -54,7 +49,7 @@
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label for="{{ form.brand_name.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style="color: var(--ui-text-muted);">
+          <label for="{{ form.brand_name.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
             Nome da Marca
           </label>
           <input
@@ -68,7 +63,7 @@
         </div>
 
         <div>
-          <label for="{{ form.default_mode.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style="color: var(--ui-text-muted);">
+          <label for="{{ form.default_mode.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
             Modo Padrão na Primeira Visita
           </label>
           {{ form.default_mode }}
@@ -77,12 +72,12 @@
 
       <!-- Paleta de Cores Sincronizada -->
       <div>
-        <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider" style="color: var(--ui-text-muted);">
+        <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider ui-text-muted">
           Design Tokens (HEX)
         </h3>
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
-            <label for="id_primary_color" class="mb-1 block text-xs font-medium">Primária (`--brand-primary`)</label>
+            <label for="id_primary_color" class="mb-1 block text-xs font-medium">Primária (<code>--brand-primary</code>)</label>
             <div class="flex items-center gap-2">
               <input type="color" x-model="primary" @input="applyLivePreview()" class="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
               <input type="text" name="primary_color" id="id_primary_color" x-model="primary" @input="applyLivePreview()" maxlength="7" class="w-full rounded-xl px-3 py-2 font-mono text-sm uppercase ui-input" required />
@@ -90,7 +85,7 @@
           </div>
 
           <div>
-            <label for="id_accent_color" class="mb-1 block text-xs font-medium">Destaque (`--brand-accent`)</label>
+            <label for="id_accent_color" class="mb-1 block text-xs font-medium">Destaque (<code>--brand-accent</code>)</label>
             <div class="flex items-center gap-2">
               <input type="color" x-model="accent" @input="applyLivePreview()" class="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
               <input type="text" name="accent_color" id="id_accent_color" x-model="accent" @input="applyLivePreview()" maxlength="7" class="w-full rounded-xl px-3 py-2 font-mono text-sm uppercase ui-input" required />
@@ -98,7 +93,7 @@
           </div>
 
           <div>
-            <label for="id_secondary_color" class="mb-1 block text-xs font-medium">Secundária (`--brand-secondary`)</label>
+            <label for="id_secondary_color" class="mb-1 block text-xs font-medium">Secundária (<code>--brand-secondary</code>)</label>
             <div class="flex items-center gap-2">
               <input type="color" x-model="secondary" @input="applyLivePreview()" class="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
               <input type="text" name="secondary_color" id="id_secondary_color" x-model="secondary" @input="applyLivePreview()" maxlength="7" class="w-full rounded-xl px-3 py-2 font-mono text-sm uppercase ui-input" required />
@@ -106,7 +101,7 @@
           </div>
 
           <div>
-            <label for="id_surface_color" class="mb-1 block text-xs font-medium">Superfície (`--brand-surface`)</label>
+            <label for="id_surface_color" class="mb-1 block text-xs font-medium">Superfície (<code>--brand-surface</code>)</label>
             <div class="flex items-center gap-2">
               <input type="color" x-model="surface" @input="applyLivePreview()" class="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
               <input type="text" name="surface_color" id="id_surface_color" x-model="surface" @input="applyLivePreview()" maxlength="7" class="w-full rounded-xl px-3 py-2 font-mono text-sm uppercase ui-input" required />
@@ -114,7 +109,7 @@
           </div>
 
           <div>
-            <label for="id_muted_color" class="mb-1 block text-xs font-medium">Neutra (`--brand-muted`)</label>
+            <label for="id_muted_color" class="mb-1 block text-xs font-medium">Neutra (<code>--brand-muted</code>)</label>
             <div class="flex items-center gap-2">
               <input type="color" x-model="muted" @input="applyLivePreview()" class="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
               <input type="text" name="muted_color" id="id_muted_color" x-model="muted" @input="applyLivePreview()" maxlength="7" class="w-full rounded-xl px-3 py-2 font-mono text-sm uppercase ui-input" required />
@@ -151,7 +146,7 @@
       </div>
 
       <div>
-        <label for="{{ form.notes.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style="color: var(--ui-text-muted);">
+        <label for="{{ form.notes.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
           Observações
         </label>
         {{ form.notes }}
@@ -165,26 +160,26 @@
     </form>
   </div>
 
-  <!-- Preview em Tempo Real -->
+  <!-- Preview em Tempo Real (usa diretamente as CSS Vars atualizadas pelo hub-ui.js) -->
   <div class="space-y-4">
     <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
-      <h3 class="text-sm font-bold uppercase tracking-wider" style="color: var(--ui-text-muted);">Preview ao Vivo</h3>
+      <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Preview ao Vivo</h3>
 
-      <div class="rounded-xl p-4" :style="'background-color:' + primary + '; color:' + surface">
+      <div class="rounded-xl p-4 ui-preview-dark">
         <div class="flex items-center justify-between">
           <span class="font-bold tracking-wide" x-text="brandName"></span>
-          <span class="rounded-full px-2.5 py-0.5 text-xs font-bold" :style="'background-color:' + accent + '; color:' + primary">Ativo</span>
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-bold ui-preview-badge">Ativo</span>
         </div>
         <p class="mt-2 text-xs opacity-80">Simulação de cabeçalho / sidebar com os tokens selecionados.</p>
         <div class="mt-4 flex gap-2">
-          <span class="rounded-lg px-3 py-1.5 text-xs font-semibold" :style="'background-color:' + accent + '; color:' + primary">Ação Principal</span>
-          <span class="rounded-lg px-3 py-1.5 text-xs font-semibold" :style="'background-color:' + secondary + '; color:' + primary">Secundária</span>
+          <span class="rounded-lg px-3 py-1.5 text-xs font-semibold ui-preview-btn-primary">Ação Principal</span>
+          <span class="rounded-lg px-3 py-1.5 text-xs font-semibold ui-preview-btn-secondary">Secundária</span>
         </div>
       </div>
 
-      <div class="rounded-xl p-4" :style="'background-color:' + surface + '; color:' + primary">
+      <div class="rounded-xl p-4 ui-preview-light">
         <p class="text-sm font-bold">Superfície Clara</p>
-        <p class="mt-1 text-xs" :style="'color:' + muted">Texto auxiliar utilizando o token neutro (`--brand-muted`).</p>
+        <p class="mt-1 text-xs ui-preview-muted">Texto auxiliar utilizando o token neutro (<code>--brand-muted</code>).</p>
       </div>
     </div>
   </div>

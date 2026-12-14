@@ -11,12 +11,12 @@
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {% for field in form %}
         <div class="{% if field.name == 'name' or field.name == 'notes' %}sm:col-span-2{% endif %}">
-          <label for="{{ field.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style="color: var(--ui-text-muted);">
+          <label for="{{ field.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
             {{ field.label }}
           </label>
           {{ field }}
           {% for error in field.errors %}
-            <p class="mt-1 text-xs" style="color: var(--status-danger);">{{ error }}</p>
+            <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
           {% endfor %}
         </div>
       {% endfor %}

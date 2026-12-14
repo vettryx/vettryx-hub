@@ -29,6 +29,7 @@ Este documento define as regras permanentes de engenharia, governança e qualida
 - **Soft Delete e herança de modelos:** reutilizar `NoteBase` e `IdleBase` para entidades que suportam inativação lógica (`idle=True`), exceto registros imutáveis de auditoria/log (como `TelemetryLog`).
 - **Proibição de IDs hardcoded:** nunca utilizar IDs numéricos fixos de tabelas auxiliares/domínio em regras de negócio (ex.: preferir slugs, códigos semânticos ou enums).
 - **White-Label e Design Tokens:** toda interface web construída fora do Django Admin deve utilizar **Design Tokens via CSS Variables** (sem cores hardcoded), garantindo compatibilidade total com temas por cliente (`BrandTheme`).
+- **Front-end limpo:** proibido usar blocos `<style>` ou `<script>` inline em templates HTML; todo CSS/JS deve ficar em `static/css/` e `static/js/`, carregado via `templates/css_includes.html` e `templates/js_includes.html` (tokens dinâmicos do `BrandTheme` servidos via `/theme.css`).
 
 ---
 

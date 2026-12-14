@@ -1,8 +1,8 @@
 {% if is_paginated %}
-  <div class="mt-4 flex flex-wrap items-center justify-between gap-3 px-1 text-xs" style="color: var(--ui-text-muted);">
+  <div class="mt-4 flex flex-wrap items-center justify-between gap-3 px-1 text-xs ui-text-muted">
     <div>
-      Página <strong style="color: var(--ui-text);">{{ page_obj.number }}</strong> de
-      <strong style="color: var(--ui-text);">{{ page_obj.paginator.num_pages }}</strong>
+      Página <strong class="ui-text">{{ page_obj.number }}</strong> de
+      <strong class="ui-text">{{ page_obj.paginator.num_pages }}</strong>
       ({{ page_obj.paginator.count }} registros)
     </div>
     <div class="flex items-center gap-1.5">

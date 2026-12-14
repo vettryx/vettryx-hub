@@ -1,5 +1,10 @@
 <!DOCTYPE html>
-<html lang="pt-br" class="{% if brand_theme.default_mode == 'dark' %}dark{% endif %}">
+<html
+  lang="pt-br"
+  data-default-mode="{{ brand_theme.default_mode|default:'dark' }}"
+  data-theme="{{ brand_theme.default_mode|default:'dark' }}"
+  class="{% if brand_theme.default_mode == 'dark' %}dark{% endif %}"
+>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,193 +12,14 @@
   {% if brand_theme.favicon %}
     <link rel="icon" href="{{ brand_theme.favicon.url }}" />
   {% endif %}
-
-  <!-- Design Tokens White-Label (CSS Variables — sem cores hardcoded) -->
-  <style>
-    :root {
-      --brand-primary: {{ brand_theme.primary_color }};
-      --brand-accent: {{ brand_theme.accent_color }};
-      --brand-secondary: {{ brand_theme.secondary_color }};
-      --brand-surface: {{ brand_theme.surface_color }};
-      --brand-muted: {{ brand_theme.muted_color }};
-
-      --status-danger: color-mix(in srgb, var(--brand-primary) 20%, crimson);
-      --status-warning: color-mix(in srgb, var(--brand-accent) 30%, darkorange);
-
-      --ui-bg: var(--brand-surface);
-      --ui-card: color-mix(in srgb, var(--brand-surface) 18%, white);
-      --ui-card-subtle: color-mix(in srgb, var(--brand-surface) 65%, white);
-      --ui-border: color-mix(in srgb, var(--brand-muted) 25%, transparent);
-      --ui-text: var(--brand-primary);
-      --ui-text-muted: var(--brand-muted);
-      --ui-sidebar-bg: var(--brand-primary);
-      --ui-sidebar-text: var(--brand-surface);
-      --ui-input-bg: color-mix(in srgb, var(--brand-surface) 12%, white);
-    }
-
-    html.dark {
-      --ui-bg: color-mix(in srgb, var(--brand-primary) 42%, black);
-      --ui-card: color-mix(in srgb, var(--brand-primary) 68%, black);
-      --ui-card-subtle: color-mix(in srgb, var(--brand-primary) 55%, black);
-      --ui-border: color-mix(in srgb, var(--brand-surface) 14%, transparent);
-      --ui-text: var(--brand-surface);
-      --ui-text-muted: color-mix(in srgb, var(--brand-muted) 75%, var(--brand-surface));
-      --ui-sidebar-bg: color-mix(in srgb, var(--brand-primary) 86%, black);
-      --ui-sidebar-text: var(--brand-surface);
-      --ui-input-bg: color-mix(in srgb, var(--brand-primary) 48%, black);
-    }
-
-    body {
-      background-color: var(--ui-bg);
-      color: var(--ui-text);
-    }
-
-    .ui-card {
-      background-color: var(--ui-card);
-      border: 1px solid var(--ui-border);
-    }
-
-    .ui-card-subtle {
-      background-color: var(--ui-card-subtle);
-      border: 1px solid var(--ui-border);
-    }
-
-    .ui-input {
-      background-color: var(--ui-input-bg);
-      border: 1px solid var(--ui-border);
-      color: var(--ui-text);
-    }
-
-    .ui-input:focus {
-      outline: none;
-      border-color: var(--brand-secondary);
-      box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-secondary) 28%, transparent);
-    }
-
-    .ui-btn-primary {
-      background-color: var(--brand-accent);
-      color: var(--brand-primary);
-      font-weight: 600;
-    }
-
-    .ui-btn-primary:hover {
-      filter: brightness(1.06);
-    }
-
-    .ui-btn-secondary {
-      background-color: color-mix(in srgb, var(--brand-secondary) 16%, transparent);
-      color: var(--brand-secondary);
-      border: 1px solid color-mix(in srgb, var(--brand-secondary) 35%, transparent);
-    }
-
-    .ui-btn-secondary:hover {
-      background-color: color-mix(in srgb, var(--brand-secondary) 26%, transparent);
-    }
-
-    .ui-btn-ghost {
-      border: 1px solid var(--ui-border);
-      color: var(--ui-text);
-    }
-
-    .ui-btn-ghost:hover {
-      background-color: color-mix(in srgb, var(--brand-muted) 15%, transparent);
-    }
-
-    .ui-btn-danger {
-      background-color: color-mix(in srgb, var(--status-danger) 16%, transparent);
-      color: var(--status-danger);
-      border: 1px solid color-mix(in srgb, var(--status-danger) 38%, transparent);
-    }
-
-    .ui-btn-danger:hover {
-      background-color: color-mix(in srgb, var(--status-danger) 26%, transparent);
-    }
-
-    .ui-badge-active {
-      background-color: color-mix(in srgb, var(--brand-accent) 18%, transparent);
-      color: var(--brand-accent);
-      border: 1px solid color-mix(in srgb, var(--brand-accent) 35%, transparent);
-    }
-
-    .ui-badge-info {
-      background-color: color-mix(in srgb, var(--brand-secondary) 18%, transparent);
-      color: var(--brand-secondary);
-      border: 1px solid color-mix(in srgb, var(--brand-secondary) 35%, transparent);
-    }
-
-    .ui-badge-warning {
-      background-color: color-mix(in srgb, var(--status-warning) 18%, transparent);
-      color: var(--status-warning);
-      border: 1px solid color-mix(in srgb, var(--status-warning) 35%, transparent);
-    }
-
-    .ui-badge-danger {
-      background-color: color-mix(in srgb, var(--status-danger) 18%, transparent);
-      color: var(--status-danger);
-      border: 1px solid color-mix(in srgb, var(--status-danger) 35%, transparent);
-    }
-
-    .ui-badge-muted {
-      background-color: color-mix(in srgb, var(--brand-muted) 18%, transparent);
-      color: var(--ui-text-muted);
-      border: 1px solid color-mix(in srgb, var(--brand-muted) 35%, transparent);
-    }
-
-    [x-cloak] { display: none !important; }
-  </style>
-
-  <!-- Anti-flash: aplica modo salvo no localStorage ou default_mode do tema -->
-  <script>
-    (function () {
-      const storageKey = "vettryx-theme-mode";
-      const defaultMode = "{{ brand_theme.default_mode|default:'dark' }}";
-      const savedMode = localStorage.getItem(storageKey) || defaultMode;
-      if (savedMode === "dark") {
-        document.documentElement.classList.add("dark");
-      } else {
-        document.documentElement.classList.remove("dark");
-      }
-    })();
-  </script>
-
-  <!-- Tailwind CSS CDN com tokens semânticos -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: "class",
-      theme: {
-        extend: {
-          colors: {
-            brand: {
-              primary: "var(--brand-primary)",
-              accent: "var(--brand-accent)",
-              secondary: "var(--brand-secondary)",
-              surface: "var(--brand-surface)",
-              muted: "var(--brand-muted)",
-            },
-          },
-        },
-      },
-    };
-  </script>
-
-  <!-- HTMX & Alpine.js -->
-  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
-  <script defer src="https://unpkg.com/alpinejs@3.14.9/dist/cdn.min.js"></script>
+  {% include "css_includes.html" %}
+  {% block extra_css %}{% endblock %}
+  {% include "js_includes.html" %}
 </head>
 <body
-  class="min-h-screen antialiased transition-colors duration-200"
+  class="min-h-screen antialiased"
   hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
-  x-data="{
-    sidebarOpen: window.innerWidth >= 1024,
-    mobileOpen: false,
-    darkMode: document.documentElement.classList.contains('dark'),
-    toggleTheme() {
-      this.darkMode = !this.darkMode;
-      document.documentElement.classList.toggle('dark', this.darkMode);
-      localStorage.setItem('vettryx-theme-mode', this.darkMode ? 'dark' : 'light');
-    }
-  }"
+  x-data="vettryxShell"
 >
   <div class="flex min-h-screen">
     <!-- Backdrop mobile -->
@@ -207,15 +33,14 @@
 
     <!-- Sidebar Retrátil -->
     <aside
-      class="fixed inset-y-0 left-0 z-40 flex flex-col transition-all duration-200 lg:static"
-      style="background-color: var(--ui-sidebar-bg); color: var(--ui-sidebar-text); border-right: 1px solid var(--ui-border);"
+      class="fixed inset-y-0 left-0 z-40 flex flex-col transition-all duration-200 lg:static ui-sidebar"
       :class="[
         mobileOpen ? 'translate-x-0 w-64' : '-translate-x-full lg:translate-x-0',
         sidebarOpen ? 'lg:w-64' : 'lg:w-20'
       ]"
     >
       <!-- Logo / Wordmark -->
-      <div class="flex h-16 items-center justify-between px-4" style="border-bottom: 1px solid color-mix(in srgb, var(--brand-surface) 12%, transparent);">
+      <div class="flex h-16 items-center justify-between px-4 ui-sidebar-header">
         <a href="{% url 'common:dashboard' %}" class="flex items-center gap-3 overflow-hidden">
           {% if brand_theme.logo_dark %}
             <img
@@ -232,10 +57,7 @@
               x-show="sidebarOpen || mobileOpen"
             />
           {% else %}
-            <span
-              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-extrabold text-sm"
-              style="background-color: var(--brand-accent); color: var(--brand-primary);"
-            >V</span>
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-extrabold text-sm ui-brand-mark">V</span>
             <span
               x-show="sidebarOpen || mobileOpen"
               class="truncate text-base font-bold tracking-wide"
@@ -256,8 +78,7 @@
       <nav class="flex-1 space-y-1 px-3 py-4 text-sm font-medium">
         <a
           href="{% url 'common:dashboard' %}"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 transition"
-          style="{% if active_menu == 'dashboard' %}background-color: color-mix(in srgb, var(--brand-accent) 18%, transparent); color: var(--brand-accent);{% endif %}"
+          class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if active_menu == 'dashboard' %}ui-nav-link-active{% endif %}"
           title="Dashboard"
         >
           <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
@@ -266,8 +87,7 @@
 
         <a
           href="{% url 'clients:list' %}"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 transition"
-          style="{% if active_menu == 'clients' %}background-color: color-mix(in srgb, var(--brand-accent) 18%, transparent); color: var(--brand-accent);{% endif %}"
+          class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if active_menu == 'clients' %}ui-nav-link-active{% endif %}"
           title="Clientes"
         >
           <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
@@ -276,8 +96,7 @@
 
         <a
           href="{% url 'modules:list' %}"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 transition"
-          style="{% if active_menu == 'modules' %}background-color: color-mix(in srgb, var(--brand-accent) 18%, transparent); color: var(--brand-accent);{% endif %}"
+          class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if active_menu == 'modules' %}ui-nav-link-active{% endif %}"
           title="Módulos"
         >
           <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
@@ -286,8 +105,7 @@
 
         <a
           href="{% url 'licenses_web:list' %}"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 transition"
-          style="{% if active_menu == 'licenses' %}background-color: color-mix(in srgb, var(--brand-accent) 18%, transparent); color: var(--brand-accent);{% endif %}"
+          class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if active_menu == 'licenses' %}ui-nav-link-active{% endif %}"
           title="Licenças"
         >
           <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
@@ -296,20 +114,18 @@
 
         <a
           href="{% url 'telemetry_web:list' %}"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 transition"
-          style="{% if active_menu == 'telemetry' %}background-color: color-mix(in srgb, var(--brand-accent) 18%, transparent); color: var(--brand-accent);{% endif %}"
+          class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if active_menu == 'telemetry' %}ui-nav-link-active{% endif %}"
           title="Telemetria"
         >
           <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
           <span x-show="sidebarOpen || mobileOpen" class="truncate">Telemetria</span>
         </a>
 
-        <div class="my-3" style="border-top: 1px solid color-mix(in srgb, var(--brand-surface) 12%, transparent);"></div>
+        <div class="my-3 ui-sidebar-divider"></div>
 
         <a
           href="{% url 'common:theme_settings' %}"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 transition"
-          style="{% if active_menu == 'theme_settings' %}background-color: color-mix(in srgb, var(--brand-accent) 18%, transparent); color: var(--brand-accent);{% endif %}"
+          class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if active_menu == 'theme_settings' %}ui-nav-link-active{% endif %}"
           title="Personalização White-Label"
         >
           <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>
@@ -318,7 +134,7 @@
       </nav>
 
       <!-- Rodapé Sidebar -->
-      <div class="px-4 py-3 text-xs opacity-70" style="border-top: 1px solid color-mix(in srgb, var(--brand-surface) 12%, transparent);">
+      <div class="px-4 py-3 text-xs opacity-70 ui-sidebar-footer">
         <span x-show="sidebarOpen || mobileOpen">VETTRYX Hub • v0.2.0</span>
         <span x-show="!sidebarOpen && !mobileOpen" class="block text-center">v0.2</span>
       </div>
@@ -327,7 +143,7 @@
     <!-- Área Principal -->
     <div class="flex min-w-0 flex-1 flex-col">
       <!-- Topbar -->
-      <header class="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 px-4 sm:px-6 ui-card" style="border-left: 0; border-right: 0; border-top: 0;">
+      <header class="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 px-4 sm:px-6 ui-topbar">
         <div class="flex items-center gap-3 min-w-0">
           <!-- Botão Mobile -->
           <button
@@ -373,7 +189,7 @@
             </a>
           {% endif %}
 
-          <span class="hidden md:inline-block text-xs font-medium" style="color: var(--ui-text-muted);">
+          <span class="hidden md:inline-block text-xs font-medium ui-text-muted">
             {{ user.get_username }}
           </span>
 
@@ -394,8 +210,7 @@
         <div class="fixed right-4 top-20 z-50 flex w-full max-w-sm flex-col gap-2">
           {% for message in messages %}
             <div
-              x-data="{ show: true }"
-              x-init="setTimeout(() => show = false, 5000)"
+              x-data="vettryxToast"
               x-show="show"
               x-transition
               class="flex items-start justify-between gap-3 rounded-xl px-4 py-3 text-sm shadow-lg ui-card {% if message.tags == 'error' %}ui-badge-danger{% elif message.tags == 'warning' %}ui-badge-warning{% else %}ui-badge-active{% endif %}"
@@ -414,5 +229,7 @@
       </main>
     </div>
   </div>
+
+  {% block extra_js %}{% endblock %}
 </body>
 </html>

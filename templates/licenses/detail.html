@@ -2,16 +2,8 @@
 {% block content %}
 <div
   class="space-y-6"
-  x-data="{
-    copied: false,
-    showRotateModal: false,
-    copyApiKey() {
-      navigator.clipboard.writeText('{{ object.api_key }}').then(() => {
-        this.copied = true;
-        setTimeout(() => this.copied = false, 2200);
-      });
-    }
-  }"
+  x-data="vettryxLicenseDetail"
+  data-api-key="{{ object.api_key }}"
 >
   <!-- Cabeçalho -->
   <div class="flex flex-wrap items-center justify-between gap-3">
@@ -26,8 +18,8 @@
           <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Inativa</span>
         {% endif %}
       </div>
-      <p class="mt-0.5 text-xs" style="color: var(--ui-text-muted);">
-        Cliente: <a href="{% url 'clients:detail' object.client_id %}" class="font-semibold hover:underline" style="color: var(--brand-secondary);">{{ object.client.name }}</a>
+      <p class="mt-0.5 text-xs ui-text-muted">
+        Cliente: <a href="{% url 'clients:detail' object.client_id %}" class="font-semibold hover:underline ui-text-secondary">{{ object.client.name }}</a>
       </p>
     </div>
 
@@ -42,8 +34,8 @@
   <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h3 class="text-sm font-bold uppercase tracking-wider" style="color: var(--ui-text-muted);">Chave de API (Bearer Token)</h3>
-        <p class="text-xs" style="color: var(--ui-text-muted);">Utilizada no cabeçalho <code>Authorization: Bearer &lt;api_key&gt;</code> pelos plugins clientes.</p>
+        <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Chave de API (Bearer Token)</h3>
+        <p class="text-xs ui-text-muted">Utilizada no cabeçalho <code>Authorization: Bearer &lt;api_key&gt;</code> pelos plugins clientes.</p>
       </div>
       <button
         type="button"
@@ -66,15 +58,15 @@
 
     <div class="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-3 text-sm">
       <div>
-        <p class="text-xs uppercase" style="color: var(--ui-text-muted);">UUID Interno (PK)</p>
+        <p class="text-xs uppercase ui-text-muted">UUID Interno (PK)</p>
         <p class="mt-1 font-mono text-xs">{{ object.uuid }}</p>
       </div>
       <div>
-        <p class="text-xs uppercase" style="color: var(--ui-text-muted);">Data de Expiração</p>
+        <p class="text-xs uppercase ui-text-muted">Data de Expiração</p>
         <p class="mt-1 text-sm font-medium">{{ object.expiration_date|date:"d/m/Y H:i"|default:"Sem expiração" }}</p>
       </div>
       <div>
-        <p class="text-xs uppercase" style="color: var(--ui-text-muted);">Observações</p>
+        <p class="text-xs uppercase ui-text-muted">Observações</p>
         <p class="mt-1 text-sm">{{ object.notes|default:"—" }}</p>
       </div>
     </div>
@@ -84,7 +76,7 @@
   <div class="rounded-2xl p-6 shadow-sm ui-card">
     <div class="mb-4">
       <h3 class="text-base font-bold">Módulos Habilitados (Feature Toggles)</h3>
-      <p class="text-xs" style="color: var(--ui-text-muted);">Ative ou desative módulos remotamente para esta licença.</p>
+      <p class="text-xs ui-text-muted">Ative ou desative módulos remotamente para esta licença.</p>
     </div>
 
     <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -92,7 +84,7 @@
         <div class="flex items-center justify-between gap-3 rounded-xl px-4 py-3 ui-card-subtle">
           <div class="min-w-0">
             <p class="truncate text-sm font-semibold">{{ item.module.name }}</p>
-            <p class="text-xs" style="color: var(--ui-text-muted);">
+            <p class="text-xs ui-text-muted">
               {{ item.module.platform.name }} • {{ item.module.module_type.name }} • <code>{{ item.module.slug }}</code>
             </p>
           </div>
@@ -107,7 +99,7 @@
           </form>
         </div>
       {% empty %}
-        <p class="text-sm" style="color: var(--ui-text-muted);">Nenhum módulo ativo cadastrado no catálogo.</p>
+        <p class="text-sm ui-text-muted">Nenhum módulo ativo cadastrado no catálogo.</p>
       {% endfor %}
     </div>
   </div>
@@ -121,8 +113,8 @@
   >
     <div @click.away="showRotateModal = false" class="w-full max-w-md rounded-2xl p-6 shadow-2xl ui-card space-y-4">
       <h3 class="text-lg font-bold">Confirmar Rotação de API Key</h3>
-      <p class="text-sm" style="color: var(--ui-text-muted);">
-        Uma nova chave será gerada para <strong style="color: var(--ui-text);">{{ object.site_url }}</strong> e a chave atual será
+      <p class="text-sm ui-text-muted">
+        Uma nova chave será gerada para <strong class="ui-text">{{ object.site_url }}</strong> e a chave atual será
         <strong>revogada imediatamente</strong>. Permissões de módulos e logs de telemetria serão preservados.
       </p>
       <div class="flex justify-end gap-3 pt-2">

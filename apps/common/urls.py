@@ -15,6 +15,7 @@ app_name = "common"
 
 urlpatterns = [
     path("", views.DashboardView.as_view(), name="dashboard"),
+    path("theme.css", views.ThemeCSSView.as_view(), name="theme_css"),
     path("settings/theme/", views.BrandThemeUpdateView.as_view(), name="theme_settings"),
     path("settings/theme/reset/", views.BrandThemeResetView.as_view(), name="theme_reset"),
 ]

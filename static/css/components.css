@@ -1,0 +1,174 @@
+/* ============================================================================
+ * VETTRYX Hub — Reusable UI Components
+ * Caminho: static/css/components.css
+ * ============================================================================ */
+
+/* Cards & Superfícies */
+.ui-card {
+  background-color: var(--ui-card);
+  border: 1px solid var(--ui-border);
+}
+
+.ui-card-subtle {
+  background-color: var(--ui-card-subtle);
+  border: 1px solid var(--ui-border);
+}
+
+/* Topbar & Sidebar */
+.ui-topbar {
+  background-color: var(--ui-card);
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.ui-sidebar {
+  background-color: var(--ui-sidebar-bg);
+  color: var(--ui-sidebar-text);
+  border-right: 1px solid var(--ui-border);
+}
+
+.ui-sidebar-header {
+  border-bottom: 1px solid var(--ui-sidebar-border);
+}
+
+.ui-sidebar-footer,
+.ui-sidebar-divider {
+  border-top: 1px solid var(--ui-sidebar-border);
+}
+
+.ui-brand-mark {
+  background-color: var(--brand-accent);
+  color: var(--brand-primary);
+}
+
+.ui-nav-link {
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.ui-nav-link:hover {
+  background-color: color-mix(in srgb, var(--brand-surface) 10%, transparent);
+}
+
+.ui-nav-link-active {
+  background-color: color-mix(in srgb, var(--brand-accent) 18%, transparent);
+  color: var(--brand-accent);
+}
+
+/* Formulários & Inputs */
+.ui-input {
+  background-color: var(--ui-input-bg);
+  border: 1px solid var(--ui-border);
+  color: var(--ui-text);
+}
+
+.ui-input:focus {
+  outline: none;
+  border-color: var(--brand-secondary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-secondary) 28%, transparent);
+}
+
+/* Botões */
+.ui-btn-primary {
+  background-color: var(--brand-accent);
+  color: var(--brand-primary);
+  font-weight: 600;
+}
+
+.ui-btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+.ui-btn-secondary {
+  background-color: color-mix(in srgb, var(--brand-secondary) 16%, transparent);
+  color: var(--brand-secondary);
+  border: 1px solid color-mix(in srgb, var(--brand-secondary) 35%, transparent);
+}
+
+.ui-btn-secondary:hover {
+  background-color: color-mix(in srgb, var(--brand-secondary) 26%, transparent);
+}
+
+.ui-btn-ghost {
+  border: 1px solid var(--ui-border);
+  color: var(--ui-text);
+}
+
+.ui-btn-ghost:hover {
+  background-color: color-mix(in srgb, var(--brand-muted) 15%, transparent);
+}
+
+.ui-btn-danger {
+  background-color: color-mix(in srgb, var(--status-danger) 16%, transparent);
+  color: var(--status-danger);
+  border: 1px solid color-mix(in srgb, var(--status-danger) 38%, transparent);
+}
+
+.ui-btn-danger:hover {
+  background-color: color-mix(in srgb, var(--status-danger) 26%, transparent);
+}
+
+/* Badges de Status */
+.ui-badge-active {
+  background-color: color-mix(in srgb, var(--brand-accent) 18%, transparent);
+  color: var(--brand-accent);
+  border: 1px solid color-mix(in srgb, var(--brand-accent) 35%, transparent);
+}
+
+.ui-badge-info {
+  background-color: color-mix(in srgb, var(--brand-secondary) 18%, transparent);
+  color: var(--brand-secondary);
+  border: 1px solid color-mix(in srgb, var(--brand-secondary) 35%, transparent);
+}
+
+.ui-badge-warning {
+  background-color: color-mix(in srgb, var(--status-warning) 18%, transparent);
+  color: var(--status-warning);
+  border: 1px solid color-mix(in srgb, var(--status-warning) 35%, transparent);
+}
+
+.ui-badge-danger {
+  background-color: color-mix(in srgb, var(--status-danger) 18%, transparent);
+  color: var(--status-danger);
+  border: 1px solid color-mix(in srgb, var(--status-danger) 35%, transparent);
+}
+
+.ui-badge-muted {
+  background-color: color-mix(in srgb, var(--brand-muted) 18%, transparent);
+  color: var(--ui-text-muted);
+  border: 1px solid color-mix(in srgb, var(--brand-muted) 35%, transparent);
+}
+
+/* Tabelas */
+.ui-table-head {
+  color: var(--ui-text-muted);
+  border-bottom: 1px solid var(--ui-border);
+}
+
+/* Preview de Personalização White-Label (controlado via CSS Vars pelo hub-ui.js) */
+.ui-preview-dark {
+  background-color: var(--brand-primary);
+  color: var(--brand-surface);
+}
+
+.ui-preview-badge {
+  background-color: var(--brand-accent);
+  color: var(--brand-primary);
+}
+
+.ui-preview-btn-primary {
+  background-color: var(--brand-accent);
+  color: var(--brand-primary);
+}
+
+.ui-preview-btn-secondary {
+  background-color: var(--brand-secondary);
+  color: var(--brand-primary);
+}
+
+.ui-preview-light {
+  background-color: var(--brand-surface);
+  color: var(--brand-primary);
+}
+
+.ui-preview-muted {
+  color: var(--brand-muted);
+}

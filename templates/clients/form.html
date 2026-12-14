@@ -12,19 +12,19 @@
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {% for field in form %}
         <div class="{% if field.name == 'notes' or field.name == 'name' %}sm:col-span-2{% endif %}">
-          <label for="{{ field.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style="color: var(--ui-text-muted);">
+          <label for="{{ field.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
             {{ field.label }}
           </label>
           {{ field }}
           {% for error in field.errors %}
-            <p class="mt-1 text-xs" style="color: var(--status-danger);">{{ error }}</p>
+            <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
           {% endfor %}
         </div>
       {% endfor %}
     </div>
 
     <!-- Contatos Inline -->
-    <div class="pt-4" style="border-top: 1px solid var(--ui-border);">
+    <div class="pt-4 ui-border-t">
       <h3 class="mb-3 text-sm font-bold">Contatos do Cliente</h3>
       {{ contact_formset.management_form }}
       <div class="space-y-3">
@@ -32,20 +32,20 @@
           <div class="grid grid-cols-1 gap-3 rounded-xl p-3 sm:grid-cols-3 ui-card-subtle">
             {% for hidden in cform.hidden_fields %}{{ hidden }}{% endfor %}
             <div>
-              <label class="mb-1 block text-xs" style="color: var(--ui-text-muted);">Tipo</label>
+              <label class="mb-1 block text-xs ui-text-muted">Tipo</label>
               {{ cform.contact_type }}
             </div>
             <div>
-              <label class="mb-1 block text-xs" style="color: var(--ui-text-muted);">Valor</label>
+              <label class="mb-1 block text-xs ui-text-muted">Valor</label>
               {{ cform.value }}
             </div>
             <div class="flex items-end gap-2">
               <div class="flex-1">
-                <label class="mb-1 block text-xs" style="color: var(--ui-text-muted);">Obs.</label>
+                <label class="mb-1 block text-xs ui-text-muted">Obs.</label>
                 {{ cform.notes }}
               </div>
               {% if cform.DELETE %}
-                <label class="mb-2 flex items-center gap-1 text-xs" style="color: var(--status-danger);">
+                <label class="mb-2 flex items-center gap-1 text-xs ui-text-danger">
                   {{ cform.DELETE }} Remover
                 </label>
               {% endif %}

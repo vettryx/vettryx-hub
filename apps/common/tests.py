@@ -8,10 +8,12 @@ Suíte de testes para autenticação M2M (BearerLicenseAuthentication) e
 normalização semântica de contatos (AuxContactType / ContactBase).
 """
 
+import re
 import uuid
 from datetime import timedelta
 
 from clients.models import Client, ClientContact
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
@@ -244,13 +246,13 @@ class WebUIAuthThemeAndOrderingTests(TestCase):
         response = self.client.get(reverse("common:dashboard"))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertContains(response, "--brand-primary: #023047")
-        self.assertContains(response, "--brand-accent: #39E74F")
+        self.assertContains(response, reverse("common:theme_css"))
         self.assertEqual(response.context["kpis"]["active_clients"], 2)
 
     def test_theme_settings_updates_and_resets_brand_theme(self):
         self.client.force_login(self.user)
         theme_url = reverse("common:theme_settings")
+        theme_css_url = reverse("common:theme_css")
 
         get_resp = self.client.get(theme_url)
         self.assertEqual(get_resp.status_code, status.HTTP_200_OK)
@@ -270,13 +272,18 @@ class WebUIAuthThemeAndOrderingTests(TestCase):
             follow=True,
         )
         self.assertEqual(post_resp.status_code, status.HTTP_200_OK)
-        self.assertContains(post_resp, "--brand-primary: #102030")
         self.assertContains(post_resp, "RN Pinturas Hub")
+
+        css_after_update = self.client.get(theme_css_url)
+        self.assertContains(css_after_update, "--brand-primary: #102030;")
+        self.assertContains(css_after_update, "--brand-accent: #00FFAA;")
 
         reset_resp = self.client.post(reverse("common:theme_reset"), follow=True)
         self.assertEqual(reset_resp.status_code, status.HTTP_200_OK)
-        self.assertContains(reset_resp, "--brand-primary: #023047")
         self.assertEqual(BrandTheme.get_active().brand_name, "VETTRYX Hub")
+
+        css_after_reset = self.client.get(theme_css_url)
+        self.assertContains(css_after_reset, "--brand-primary: #023047;")
 
     def test_common_list_view_blocks_disallowed_order_by_and_supports_htmx(self):
         self.client.force_login(self.user)
@@ -301,3 +308,64 @@ class WebUIAuthThemeAndOrderingTests(TestCase):
         self.assertEqual(htmx_resp.status_code, status.HTTP_200_OK)
         self.assertTemplateUsed(htmx_resp, "clients/partials/table.html")
         self.assertNotContains(htmx_resp, "<html")
+
+
+class ThemeCSSAndTemplateAuditTests(TestCase):
+    """Garante /theme.css público e ausência total de CSS/JS inline nos templates."""
+
+    def test_theme_css_returns_200_without_login_and_serves_active_tokens(self):
+        url = reverse("common:theme_css")
+
+        # Fallback padrão VETTRYX sem autenticação
+        resp_default = self.client.get(url)
+        self.assertEqual(resp_default.status_code, status.HTTP_200_OK)
+        self.assertIn("text/css", resp_default["Content-Type"])
+        self.assertEqual(resp_default["Cache-Control"], "no-cache")
+        self.assertContains(resp_default, "--brand-primary: #023047;")
+        self.assertContains(resp_default, "--brand-accent: #39E74F;")
+
+        # Tema customizado ativo refletido imediatamente no CSS
+        BrandTheme.objects.create(
+            brand_name="Cliente Custom",
+            primary_color="#123456",
+            accent_color="#ABCDEF",
+        )
+        resp_custom = self.client.get(url)
+        self.assertEqual(resp_custom.status_code, status.HTTP_200_OK)
+        self.assertContains(resp_custom, "--brand-primary: #123456;")
+        self.assertContains(resp_custom, "--brand-accent: #ABCDEF;")
+
+    def test_templates_have_no_inline_style_or_script_blocks(self):
+        templates_dir = settings.BASE_DIR / "templates"
+        html_files = sorted(templates_dir.rglob("*.html"))
+        self.assertGreater(len(html_files), 0)
+
+        style_tag_re = re.compile(r"<style\b", re.IGNORECASE)
+        script_tag_re = re.compile(r"<script\b([^>]*)>", re.IGNORECASE)
+        inline_handler_re = re.compile(r"\bon(?:click|change|submit)\s*=", re.IGNORECASE)
+
+        for template_path in html_files:
+            rel_path = template_path.relative_to(templates_dir).as_posix()
+            content = template_path.read_text(encoding="utf-8")
+
+            self.assertIsNone(
+                style_tag_re.search(content),
+                f"Tag <style> inline proibida encontrada em templates/{rel_path}",
+            )
+            self.assertIsNone(
+                inline_handler_re.search(content),
+                f"Handler JS inline proibido encontrado em templates/{rel_path}",
+            )
+
+            for match in script_tag_re.finditer(content):
+                attrs = match.group(1)
+                self.assertEqual(
+                    rel_path,
+                    "js_includes.html",
+                    f"Tag <script> só é permitida em templates/js_includes.html (encontrada em {rel_path})",
+                )
+                self.assertIn(
+                    "src=",
+                    attrs.lower(),
+                    f"Tag <script> inline sem src encontrada em templates/{rel_path}",
+                )
