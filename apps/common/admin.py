@@ -10,7 +10,22 @@ do Django para fácil gerenciamento (CRUD) via interface web.
 
 from django.contrib import admin
 
-from .models import AuxContactType, AuxModuleType, AuxPlatform
+from .models import AuxContactType, AuxModuleType, AuxPlatform, BrandTheme
+
+
+@admin.register(BrandTheme)
+class BrandThemeAdmin(admin.ModelAdmin):
+    list_display = (
+        "brand_name",
+        "primary_color",
+        "accent_color",
+        "default_mode",
+        "is_active",
+        "updated_at",
+    )
+    list_filter = ("is_active", "default_mode")
+    search_fields = ("brand_name",)
+    readonly_fields = ("updated_at",)
 
 
 @admin.register(AuxContactType)

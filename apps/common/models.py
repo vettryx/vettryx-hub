@@ -12,7 +12,23 @@ outros aplicativos dentro do VETTRYX Hub.
 import re
 import unicodedata
 
-from django.db import models
+from django.core.validators import RegexValidator
+from django.db import OperationalError, ProgrammingError, models
+
+HEX_COLOR_VALIDATOR = RegexValidator(
+    regex=r"^#[0-9A-Fa-f]{6}$",
+    message="Informe uma cor hexadecimal válida no formato #RRGGBB (ex.: #023047).",
+)
+
+DEFAULT_BRAND_THEME = {
+    "brand_name": "VETTRYX Hub",
+    "primary_color": "#023047",
+    "accent_color": "#39E74F",
+    "secondary_color": "#00C2FF",
+    "surface_color": "#F0F8FF",
+    "muted_color": "#64748B",
+    "default_mode": "dark",
+}
 
 
 class NoteBase(models.Model):
@@ -193,3 +209,132 @@ class ContactBase(models.Model):
                     self.value = f"+{numbers}"
 
         super().save(*args, **kwargs)
+
+
+class BrandTheme(NoteBase):
+    """
+    Motor de Temas White-Label da instância VETTRYX Hub.
+    Armazena tokens de cor (HEX), modo padrão e arquivos de marca (logos/favicon).
+    Tabela: brand_themes
+    """
+
+    class ThemeMode(models.TextChoices):
+        DARK = "dark", "Escuro"
+        LIGHT = "light", "Claro"
+
+    brand_name = models.CharField(
+        max_length=120,
+        default=DEFAULT_BRAND_THEME["brand_name"],
+        verbose_name="Nome da Marca",
+    )
+    primary_color = models.CharField(
+        max_length=7,
+        default=DEFAULT_BRAND_THEME["primary_color"],
+        validators=[HEX_COLOR_VALIDATOR],
+        verbose_name="Cor Primária",
+    )
+    accent_color = models.CharField(
+        max_length=7,
+        default=DEFAULT_BRAND_THEME["accent_color"],
+        validators=[HEX_COLOR_VALIDATOR],
+        verbose_name="Cor de Destaque (Accent)",
+    )
+    secondary_color = models.CharField(
+        max_length=7,
+        default=DEFAULT_BRAND_THEME["secondary_color"],
+        validators=[HEX_COLOR_VALIDATOR],
+        verbose_name="Cor Secundária",
+    )
+    surface_color = models.CharField(
+        max_length=7,
+        default=DEFAULT_BRAND_THEME["surface_color"],
+        validators=[HEX_COLOR_VALIDATOR],
+        verbose_name="Cor de Superfície",
+    )
+    muted_color = models.CharField(
+        max_length=7,
+        default=DEFAULT_BRAND_THEME["muted_color"],
+        validators=[HEX_COLOR_VALIDATOR],
+        verbose_name="Cor Neutra (Muted)",
+    )
+    default_mode = models.CharField(
+        max_length=10,
+        choices=ThemeMode.choices,
+        default=ThemeMode.DARK,
+        verbose_name="Modo Padrão",
+    )
+    logo_light = models.ImageField(
+        upload_to="branding/",
+        blank=True,
+        null=True,
+        verbose_name="Logo (Fundos Claros)",
+    )
+    logo_dark = models.ImageField(
+        upload_to="branding/",
+        blank=True,
+        null=True,
+        verbose_name="Logo (Fundos Escuros)",
+    )
+    favicon = models.ImageField(
+        upload_to="branding/",
+        blank=True,
+        null=True,
+        verbose_name="Favicon",
+    )
+    is_active = models.BooleanField(default=True, verbose_name="Tema Ativo?")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Atualizado em")
+
+    class Meta:
+        verbose_name = "Tema da Marca"
+        verbose_name_plural = "Temas da Marca"
+        db_table = "brand_themes"
+        ordering = ["-is_active", "-updated_at"]
+
+    def __str__(self):
+        status_label = "Ativo" if self.is_active else "Inativo"
+        return f"{self.brand_name} ({status_label})"
+
+    def save(self, *args, **kwargs):
+        color_fields = (
+            "primary_color",
+            "accent_color",
+            "secondary_color",
+            "surface_color",
+            "muted_color",
+        )
+        for field_name in color_fields:
+            value = getattr(self, field_name, "")
+            if value:
+                setattr(self, field_name, value.strip().upper())
+
+        super().save(*args, **kwargs)
+
+        if self.is_active:
+            BrandTheme.objects.exclude(pk=self.pk).filter(is_active=True).update(
+                is_active=False
+            )
+
+    @classmethod
+    def get_active(cls) -> BrandTheme:
+        """
+        Retorna o tema ativo cadastrado no banco ou uma instância padrão em memória
+        com a identidade oficial VETTRYX Tech caso não exista registro ativo.
+        """
+        try:
+            active_theme = cls.objects.filter(is_active=True).first()
+            if active_theme is not None:
+                return active_theme
+        except (OperationalError, ProgrammingError):
+            pass
+        return cls(**DEFAULT_BRAND_THEME)
+
+    def reset_to_defaults(self, clear_media: bool = False) -> None:
+        """Restaura as cores, nome e modo padrão da VETTRYX Tech."""
+        for key, value in DEFAULT_BRAND_THEME.items():
+            setattr(self, key, value)
+        if clear_media:
+            self.logo_light = None
+            self.logo_dark = None
+            self.favicon = None
+        self.is_active = True
+        self.save()

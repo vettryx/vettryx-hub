@@ -79,6 +79,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "common.context_processors.brand_theme",
             ],
             # "libraries": {
             #    "custom_filters": "templatetags.custom_filters",
@@ -146,9 +147,9 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 # --- CONFIGURAÇÃO DE LOGIN E REDIRECT ---
-LOGIN_URL = "admin:login"
-LOGIN_REDIRECT_URL = "admin:index"
-LOGOUT_REDIRECT_URL = "admin:login"
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "common:dashboard"
+LOGOUT_REDIRECT_URL = "login"
 
 # --- CONFIGURAÇÃO DE INTERNACIONALIZAÇÃO ---
 LANGUAGE_CODE = "pt-br"
