@@ -48,6 +48,53 @@
     <a href="{% url 'common:theme_settings' %}" class="rounded-xl px-4 py-2 text-sm font-medium ui-btn-ghost">Personalizar Marca</a>
   </div>
 
+  <!-- Gráficos Analíticos de Uso (Chart.js + Design Tokens Light/Dark) -->
+  <div
+    class="grid grid-cols-1 gap-6 lg:grid-cols-2"
+    x-data="vettryxDashboardCharts"
+    data-metrics-url="{% url 'common:api_dashboard_metrics' %}"
+  >
+    <div class="rounded-2xl p-5 shadow-sm ui-card space-y-3">
+      <div>
+        <h2 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Adoção por Módulo (Top 10)</h2>
+        <p class="text-xs ui-text-muted">Licenças ativas com cada módulo habilitado</p>
+      </div>
+      <div class="ui-chart-box">
+        <canvas data-chart-canvas="module_adoption"></canvas>
+      </div>
+    </div>
+
+    <div class="rounded-2xl p-5 shadow-sm ui-card space-y-3">
+      <div>
+        <h2 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Saúde de Versões da Frota</h2>
+        <p class="text-xs ui-text-muted">Versão reportada no último heartbeat vs. última release do Core</p>
+      </div>
+      <div class="ui-chart-box">
+        <canvas data-chart-canvas="fleet_health"></canvas>
+      </div>
+    </div>
+
+    <div class="rounded-2xl p-5 shadow-sm ui-card space-y-3">
+      <div>
+        <h2 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Módulos por Plataforma &amp; Core</h2>
+        <p class="text-xs ui-text-muted">Distribuição de sistemas Core e Addons por plataforma</p>
+      </div>
+      <div class="ui-chart-box">
+        <canvas data-chart-canvas="platform_distribution"></canvas>
+      </div>
+    </div>
+
+    <div class="rounded-2xl p-5 shadow-sm ui-card space-y-3">
+      <div>
+        <h2 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Downloads de Releases (30 dias)</h2>
+        <p class="text-xs ui-text-muted">Série diária de pacotes baixados pelas instâncias</p>
+      </div>
+      <div class="ui-chart-box">
+        <canvas data-chart-canvas="downloads_30d"></canvas>
+      </div>
+    </div>
+  </div>
+
   <!-- Últimos Eventos de Telemetria -->
   <div class="rounded-2xl shadow-sm ui-card overflow-hidden">
     <div class="flex items-center justify-between px-5 py-4 ui-border-b">

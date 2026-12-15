@@ -551,3 +551,9 @@
   cursor: not-allowed;
   background-color: var(--ui-card-subtle);
 }
+
+.ui-chart-box {
+  position: relative;
+  height: 16rem;
+  width: 100%;
+}

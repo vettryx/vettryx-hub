@@ -1321,5 +1321,205 @@
 
     Alpine.data("vettryxClientForm", buildClientFormComponent);
     Alpine.data("vettryxCepLookup", buildClientFormComponent);
+
+    // Dashboard Analítico (/) — Gráficos Chart.js compatíveis com Light/Dark e BrandTheme
+    Alpine.data("vettryxDashboardCharts", () => ({
+      rootEl: null,
+      metricsUrl: "",
+      metrics: null,
+      charts: [],
+      themeObserver: null,
+      init() {
+        this.rootEl = this.$el;
+        this.metricsUrl = this.rootEl.dataset.metricsUrl || "";
+        if (!this.metricsUrl || typeof window.Chart === "undefined") return;
+
+        this.loadMetrics();
+        this.themeObserver = new MutationObserver(() => {
+          if (this.metrics) this.renderAll();
+        });
+        this.themeObserver.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ["data-theme", "class"],
+        });
+      },
+      destroy() {
+        this.destroyCharts();
+        if (this.themeObserver) this.themeObserver.disconnect();
+      },
+      destroyCharts() {
+        this.charts.forEach((chart) => {
+          try {
+            chart.destroy();
+          } catch {
+            // Ignora instâncias já destruídas
+          }
+        });
+        this.charts = [];
+      },
+      readTokens() {
+        const css = getComputedStyle(document.documentElement);
+        const pick = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+        return {
+          accent: pick("--brand-accent", "#39E74F"),
+          secondary: pick("--brand-secondary", "#00C2FF"),
+          primary: pick("--brand-primary", "#023047"),
+          muted: pick("--brand-muted", "#64748B"),
+          warning: "#F59E0B",
+          text: pick("--ui-text", "#E2E8F0"),
+          grid: pick("--ui-border", "rgba(148, 163, 184, 0.2)"),
+        };
+      },
+      async loadMetrics() {
+        try {
+          const response = await fetch(this.metricsUrl, {
+            credentials: "same-origin",
+            headers: { "X-Requested-With": "XMLHttpRequest", Accept: "application/json" },
+          });
+          if (!response.ok) return;
+          this.metrics = await response.json();
+          this.renderAll();
+        } catch {
+          // Mantém dashboard utilizável mesmo se métricas falharem
+        }
+      },
+      renderAll() {
+        if (!this.metrics || typeof window.Chart === "undefined") return;
+        this.destroyCharts();
+        const t = this.readTokens();
+
+        const baseScales = {
+          x: { ticks: { color: t.text, precision: 0 }, grid: { color: t.grid } },
+          y: { ticks: { color: t.text, precision: 0 }, grid: { color: t.grid } },
+        };
+
+        // 1. Adoção por Módulo (Barra horizontal)
+        const adoptionCanvas = this.rootEl.querySelector('[data-chart-canvas="module_adoption"]');
+        if (adoptionCanvas) {
+          const items = this.metrics.module_adoption || [];
+          this.charts.push(
+            new window.Chart(adoptionCanvas, {
+              type: "bar",
+              data: {
+                labels: items.length ? items.map((i) => i.label) : ["Sem dados"],
+                datasets: [
+                  {
+                    label: "Licenças ativas",
+                    data: items.length ? items.map((i) => i.count) : [0],
+                    backgroundColor: t.secondary,
+                    borderRadius: 6,
+                  },
+                ],
+              },
+              options: {
+                indexAxis: "y",
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: baseScales,
+              },
+            })
+          );
+        }
+
+        // 2. Saúde de Versões da Frota (Doughnut)
+        const fleetCanvas = this.rootEl.querySelector('[data-chart-canvas="fleet_health"]');
+        if (fleetCanvas) {
+          const fh = this.metrics.fleet_health || {};
+          this.charts.push(
+            new window.Chart(fleetCanvas, {
+              type: "doughnut",
+              data: {
+                labels: ["Atualizadas", "Desatualizadas", "Sem Heartbeat"],
+                datasets: [
+                  {
+                    data: [fh.up_to_date || 0, fh.outdated || 0, fh.no_heartbeat || 0],
+                    backgroundColor: [t.accent, t.warning, t.muted],
+                    borderWidth: 0,
+                  },
+                ],
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: "62%",
+                plugins: {
+                  legend: { position: "bottom", labels: { color: t.text, boxWidth: 12 } },
+                },
+              },
+            })
+          );
+        }
+
+        // 3. Módulos por Plataforma & Core (Barras agrupadas)
+        const platformCanvas = this.rootEl.querySelector(
+          '[data-chart-canvas="platform_distribution"]'
+        );
+        if (platformCanvas) {
+          const plats = this.metrics.platform_distribution || [];
+          this.charts.push(
+            new window.Chart(platformCanvas, {
+              type: "bar",
+              data: {
+                labels: plats.length ? plats.map((p) => p.label) : ["Sem plataformas"],
+                datasets: [
+                  {
+                    label: "Core",
+                    data: plats.length ? plats.map((p) => p.cores) : [0],
+                    backgroundColor: t.accent,
+                    borderRadius: 6,
+                  },
+                  {
+                    label: "Addons",
+                    data: plats.length ? plats.map((p) => p.addons) : [0],
+                    backgroundColor: t.secondary,
+                    borderRadius: 6,
+                  },
+                ],
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                  legend: { position: "bottom", labels: { color: t.text, boxWidth: 12 } },
+                },
+                scales: baseScales,
+              },
+            })
+          );
+        }
+
+        // 4. Downloads de Releases (Últimos 30 dias — Linha)
+        const downloadsCanvas = this.rootEl.querySelector('[data-chart-canvas="downloads_30d"]');
+        if (downloadsCanvas) {
+          const series = this.metrics.downloads_30d || { labels: [], counts: [] };
+          this.charts.push(
+            new window.Chart(downloadsCanvas, {
+              type: "line",
+              data: {
+                labels: series.labels || [],
+                datasets: [
+                  {
+                    label: "Downloads",
+                    data: series.counts || [],
+                    borderColor: t.accent,
+                    backgroundColor: t.secondary,
+                    tension: 0.3,
+                    pointRadius: 2,
+                    fill: false,
+                  },
+                ],
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: baseScales,
+              },
+            })
+          );
+        }
+      },
+    }));
   });
 })();

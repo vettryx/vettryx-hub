@@ -24,9 +24,10 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
-from licenses.models import License
+from licenses.models import License, LicenseModulePermission
+from modules.models import Module
 from PIL import Image
-from releases.models import parse_semver
+from releases.models import Release, ReleaseDownloadLog, parse_semver
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -44,7 +45,14 @@ from common.color_engine import (
     generate_office_variations,
     normalize_hex,
 )
-from common.models import DEFAULT_BRAND_THEME, AuxContactType, BrandTheme, UserChangelogState
+from common.models import (
+    DEFAULT_BRAND_THEME,
+    AuxContactType,
+    AuxModuleType,
+    AuxPlatform,
+    BrandTheme,
+    UserChangelogState,
+)
 from common.templatetags.formatting_filters import (
     format_cep,
     format_document,
@@ -771,3 +779,87 @@ class FormattingTemplateFiltersTests(TestCase):
         self.assertEqual(format_phone("+15551234567"), "+1 555 123-4567")
         self.assertEqual(format_phone("+351912345678"), "+35 19 12345-678")
         self.assertEqual(format_phone(""), "")
+
+
+class DashboardMetricsAPIViewTests(TestCase):
+    """Cobre GET /api/dashboard/metrics/ (adoção, plataformas, saúde da frota e downloads 30d)."""
+
+    def setUp(self):
+        self.staff_user = User.objects.create_user(username="dash_metrics_staff", is_staff=True)
+        self.non_staff = User.objects.create_user(username="dash_metrics_user", is_staff=False)
+        self.platform_wp = AuxPlatform.objects.create(name="WordPress")
+        self.core_type = AuxModuleType.objects.create(name="Core")
+        self.addon_type = AuxModuleType.objects.create(name="Addon")
+        self.wp_core = Module.objects.create(
+            name="VETTRYX WP Core",
+            platform=self.platform_wp,
+            module_type=self.core_type,
+            slug="vettryx-wp-core-dash",
+        )
+        self.wp_addon = Module.objects.create(
+            name="WP SEO Dash",
+            platform=self.platform_wp,
+            module_type=self.addon_type,
+            parent_core=self.wp_core,
+            slug="wp-seo-dash",
+        )
+        self.client_obj = Client.objects.create(name="Cliente Metricas")
+
+    def test_dashboard_metrics_endpoint_returns_all_chart_datasets_and_enforces_staff(self):
+        url = reverse("common:api_dashboard_metrics")
+
+        # Não-staff recebe 403
+        self.client.force_login(self.non_staff)
+        forbidden = self.client.get(url)
+        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                rel = Release.objects.create(
+                    module=self.wp_core,
+                    version="2.0.0",
+                    is_published=True,
+                    package_file=SimpleUploadedFile("core-2.0.0.zip", b"zip"),
+                )
+                lic_ok = License.objects.create(
+                    client=self.client_obj,
+                    core_module=self.wp_core,
+                    site_url="https://atualizado.vettryx.com.br",
+                    installed_version="2.0.0",
+                    last_seen_at=timezone.now(),
+                )
+                lic_old = License.objects.create(
+                    client=self.client_obj,
+                    core_module=self.wp_core,
+                    site_url="https://antigo.vettryx.com.br",
+                    installed_version="1.5.0",
+                    last_seen_at=timezone.now(),
+                )
+                License.objects.create(
+                    client=self.client_obj,
+                    core_module=self.wp_core,
+                    site_url="https://sem-sinal.vettryx.com.br",
+                )
+                LicenseModulePermission.objects.create(
+                    license=lic_ok, module=self.wp_core, is_enabled=True
+                )
+                LicenseModulePermission.objects.create(
+                    license=lic_old, module=self.wp_core, is_enabled=True
+                )
+                ReleaseDownloadLog.objects.create(release=rel, license=lic_ok)
+
+                self.client.force_login(self.staff_user)
+                resp = self.client.get(url)
+
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        data = resp.json()
+        self.assertEqual(data["module_adoption"][0]["slug"], self.wp_core.slug)
+        self.assertEqual(data["module_adoption"][0]["count"], 2)
+        self.assertEqual(data["platform_distribution"][0]["cores"], 1)
+        self.assertEqual(data["platform_distribution"][0]["addons"], 1)
+        self.assertEqual(
+            data["fleet_health"],
+            {"up_to_date": 1, "outdated": 1, "no_heartbeat": 1},
+        )
+        self.assertEqual(len(data["downloads_30d"]["labels"]), 30)
+        self.assertEqual(sum(data["downloads_30d"]["counts"]), 1)

@@ -15,7 +15,8 @@ from datetime import date, timedelta
 from clients.models import Client
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models import Q
+from django.db.models import Count, Q
+from django.db.models.functions import TruncDate
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
@@ -32,7 +33,7 @@ from django.views.generic import (
 from licenses.models import License
 from modules.models import Module
 from portal.models import ClientUser
-from releases.models import Release
+from releases.models import Release, ReleaseDownloadLog, parse_semver
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -41,13 +42,15 @@ from telemetry.models import TelemetryLog
 from common.changelog_data import get_current_version, get_platform_releases
 from common.color_engine import render_theme_css
 from common.forms import BrandThemeForm
-from common.models import BrandTheme, mark_version_as_seen
+from common.models import AuxPlatform, BrandTheme, mark_version_as_seen
 
 MIN_RECORDS_PER_PAGE = 5
 MAX_RECORDS_PER_PAGE = 100
 EXPIRING_WINDOW_DAYS = 30
 RECENT_TELEMETRY_LIMIT = 10
 TELEMETRY_ERROR_WINDOW_HOURS = 24
+DASHBOARD_TOP_MODULES_LIMIT = 10
+DASHBOARD_DOWNLOADS_DAYS = 30
 
 
 class StaffRequiredMixin(LoginRequiredMixin):
@@ -349,6 +352,147 @@ class DashboardView(CommonTemplateView):
             TelemetryLog.objects.select_related("license", "license__client")[:RECENT_TELEMETRY_LIMIT]
         )
         return context
+
+
+def _compute_fleet_health_metrics(now) -> dict[str, int]:
+    """Compara a versão reportada no último heartbeat das licenças ativas com a latest_release do Core."""
+    active_licenses = (
+        License.objects.filter(idle=False, client__idle=False)
+        .filter(Q(expiration_date__isnull=True) | Q(expiration_date__gte=now))
+        .select_related("core_module")
+        .prefetch_related("core_module__releases")
+    )
+
+    up_to_date = 0
+    outdated = 0
+    no_heartbeat = 0
+
+    for lic in active_licenses:
+        installed = (lic.installed_version or "").strip().lstrip("vV")
+        if not lic.last_seen_at or not installed:
+            no_heartbeat += 1
+            continue
+
+        latest_rel = lic.core_module.latest_release if lic.core_module_id else None
+        if latest_rel is None:
+            up_to_date += 1
+            continue
+
+        try:
+            if parse_semver(installed) >= parse_semver(latest_rel.version):
+                up_to_date += 1
+            else:
+                outdated += 1
+        except ValueError:
+            outdated += 1
+
+    return {
+        "up_to_date": up_to_date,
+        "outdated": outdated,
+        "no_heartbeat": no_heartbeat,
+    }
+
+
+def _compute_downloads_30d_series(now) -> dict[str, list]:
+    """Série temporal diária de downloads de releases nos últimos 30 dias."""
+    today = timezone.localdate(now)
+    start_day = today - timedelta(days=DASHBOARD_DOWNLOADS_DAYS - 1)
+    start_dt = now - timedelta(days=DASHBOARD_DOWNLOADS_DAYS)
+
+    counts_by_day = {
+        row["day"]: row["total"]
+        for row in ReleaseDownloadLog.objects.filter(downloaded_at__gte=start_dt)
+        .annotate(day=TruncDate("downloaded_at"))
+        .values("day")
+        .annotate(total=Count("id"))
+    }
+
+    labels: list[str] = []
+    counts: list[int] = []
+    for offset in range(DASHBOARD_DOWNLOADS_DAYS):
+        day = start_day + timedelta(days=offset)
+        labels.append(day.strftime("%d/%m"))
+        counts.append(int(counts_by_day.get(day, 0)))
+
+    return {"labels": labels, "counts": counts}
+
+
+class DashboardMetricsAPIView(LoginRequiredMixin, View):
+    """Endpoint autenticado `GET /api/dashboard/metrics/` para os gráficos analíticos do Dashboard."""
+
+    def get(self, request, *args, **kwargs):
+        if not request.user.is_staff:
+            return JsonResponse({"detail": "Acesso restrito à equipe administrativa."}, status=403)
+
+        now = timezone.now()
+
+        # 1. Adoção por Módulo (Top 10 licenças ativas com módulo habilitado)
+        adoption_qs = (
+            Module.objects.filter(idle=False)
+            .annotate(
+                active_count=Count(
+                    "licenses_permissions",
+                    filter=Q(
+                        licenses_permissions__is_enabled=True,
+                        licenses_permissions__idle=False,
+                        licenses_permissions__license__idle=False,
+                        licenses_permissions__license__client__idle=False,
+                    )
+                    & (
+                        Q(licenses_permissions__license__expiration_date__isnull=True)
+                        | Q(licenses_permissions__license__expiration_date__gte=now)
+                    ),
+                    distinct=True,
+                )
+            )
+            .order_by("-active_count", "name")[:DASHBOARD_TOP_MODULES_LIMIT]
+        )
+        module_adoption = [
+            {"label": mod.name, "slug": mod.slug, "count": mod.active_count}
+            for mod in adoption_qs
+        ]
+
+        # 2. Módulos por Plataforma & Core
+        platform_qs = (
+            AuxPlatform.objects.filter(idle=False)
+            .annotate(
+                total=Count("module", filter=Q(module__idle=False), distinct=True),
+                cores=Count(
+                    "module",
+                    filter=Q(module__idle=False, module__module_type__name__istartswith="core"),
+                    distinct=True,
+                ),
+            )
+            .order_by("-total", "name")
+        )
+        platform_distribution = [
+            {
+                "label": plat.name,
+                "total": plat.total,
+                "cores": plat.cores,
+                "addons": max(0, plat.total - plat.cores),
+            }
+            for plat in platform_qs
+        ]
+        core_qs = (
+            Module.objects.filter(idle=False, module_type__name__istartswith="core")
+            .annotate(addons_count=Count("addons", filter=Q(addons__idle=False), distinct=True))
+            .order_by("-addons_count", "name")
+        )
+        core_distribution = [
+            {"label": core.name, "slug": core.slug, "addons": core.addons_count}
+            for core in core_qs
+        ]
+
+        return JsonResponse(
+            {
+                "module_adoption": module_adoption,
+                "platform_distribution": platform_distribution,
+                "core_distribution": core_distribution,
+                "fleet_health": _compute_fleet_health_metrics(now),
+                "downloads_30d": _compute_downloads_30d_series(now),
+            }
+        )
 
 
 class BrandThemeUpdateView(StaffRequiredMixin, UpdateView):
