@@ -10,7 +10,20 @@ do Django para fácil gerenciamento (CRUD) via interface web.
 
 from django.contrib import admin
 
-from .models import AuxContactType, AuxModuleType, AuxPlatform, BrandTheme
+from .models import (
+    AuxContactType,
+    AuxModuleType,
+    AuxPlatform,
+    BrandTheme,
+    UserChangelogState,
+)
+
+
+@admin.register(UserChangelogState)
+class UserChangelogStateAdmin(admin.ModelAdmin):
+    list_display = ("user", "last_seen_version", "updated_at")
+    search_fields = ("user__username", "last_seen_version")
+    readonly_fields = ("updated_at",)
 
 
 @admin.register(BrandTheme)

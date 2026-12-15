@@ -12,10 +12,12 @@ outros aplicativos dentro do VETTRYX Hub.
 import re
 import unicodedata
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import OperationalError, ProgrammingError, models
 
+from common.changelog_data import get_current_version
 from common.color_engine import (
     DEFAULT_VETTRYX_PALETTE,
     build_theme_tokens,
@@ -395,3 +397,43 @@ class BrandTheme(NoteBase):
             self.favicon = None
         self.is_active = True
         self.save()
+
+
+class UserChangelogState(models.Model):
+    """
+    Controla a última versão do changelog visualizada/confirmada por cada usuário,
+    evitando reexibir o pop-up "Novidades da Atualização" após a confirmação.
+    Tabela: user_changelog_states
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="changelog_state",
+        verbose_name="Usuário",
+    )
+    last_seen_version = models.CharField(
+        max_length=32,
+        blank=True,
+        default="",
+        verbose_name="Última Versão Lida",
+    )
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Atualizado em")
+
+    class Meta:
+        verbose_name = "Estado de Leitura do Changelog"
+        verbose_name_plural = "Estados de Leitura do Changelog"
+        db_table = "user_changelog_states"
+
+    def __str__(self):
+        return f"{self.user} — v{self.last_seen_version or '0.0.0'}"
+
+
+def mark_version_as_seen(user, version: str | None = None) -> UserChangelogState:
+    """Marca uma versão da plataforma (padrão: versão corrente) como lida pelo usuário."""
+    target_version = (version or get_current_version()).strip()
+    state, _ = UserChangelogState.objects.update_or_create(
+        user=user,
+        defaults={"last_seen_version": target_version},
+    )
+    return state
