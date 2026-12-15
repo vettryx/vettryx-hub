@@ -38,6 +38,11 @@ from common.color_engine import (
     normalize_hex,
 )
 from common.models import DEFAULT_BRAND_THEME, AuxContactType, BrandTheme, UserChangelogState
+from common.templatetags.formatting_filters import (
+    format_cep,
+    format_document,
+    format_phone,
+)
 
 User = get_user_model()
 
@@ -658,3 +663,24 @@ class PlatformChangelogAndWhatsNewTests(TestCase):
         # Abrir /changelog/ marca automaticamente a versão atual como lida
         state = UserChangelogState.objects.get(user=self.staff_user)
         self.assertEqual(state.last_seen_version, get_current_version())
+
+
+class FormattingTemplateFiltersTests(TestCase):
+    """Cobre os filtros format_document, format_phone e format_cep."""
+
+    def test_formatting_filters_cover_cpf_cnpj_phones_and_cep(self):
+        self.assertEqual(format_document("12345678901"), "123.456.789-01")
+        self.assertEqual(format_document("53545328000150"), "53.545.328/0001-50")
+        self.assertEqual(format_document(""), "")
+
+        self.assertEqual(format_cep("30620520"), "30620-520")
+        self.assertEqual(format_cep("30620-520"), "30620-520")
+        self.assertEqual(format_cep(""), "")
+
+        self.assertEqual(format_phone("3133334444"), "(31) 3333-4444")
+        self.assertEqual(format_phone("31991904415"), "(31) 99190-4415")
+        self.assertEqual(format_phone("+5531991904415"), "(31) 99190-4415")
+        self.assertEqual(format_phone("+553133334444"), "(31) 3333-4444")
+        self.assertEqual(format_phone("+15551234567"), "+1 555 123-4567")
+        self.assertEqual(format_phone("+351912345678"), "+35 19 12345-678")
+        self.assertEqual(format_phone(""), "")

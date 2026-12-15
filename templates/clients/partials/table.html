@@ -1,3 +1,4 @@
+{% load formatting_filters %}
 <div class="rounded-2xl shadow-sm ui-card overflow-hidden">
   <div class="overflow-x-auto">
     <table class="min-w-full text-left text-sm">
@@ -27,7 +28,7 @@
               {% endif %}
             </td>
             <td class="px-5 py-3 text-xs">{{ client.get_person_type_display }}</td>
-            <td class="px-5 py-3 font-mono text-xs">{{ client.cpf_cnpj|default:"—" }}</td>
+            <td class="px-5 py-3 font-mono text-xs">{{ client.cpf_cnpj|format_document|default:"—" }}</td>
             <td class="px-5 py-3 text-xs font-semibold">{{ client.licenses.all|length }}</td>
             <td class="px-5 py-3">
               {% if client.idle %}

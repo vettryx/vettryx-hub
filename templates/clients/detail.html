@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load formatting_filters %}
 {% block content %}
 <div class="space-y-6">
   <div class="flex flex-wrap items-center justify-between gap-3">
@@ -76,7 +77,7 @@
       </div>
       <div>
         <p class="text-xs uppercase ui-text-muted">CPF / CNPJ</p>
-        <p class="mt-1 font-mono text-sm font-medium">{{ object.cpf_cnpj|default:"—" }}</p>
+        <p class="mt-1 font-mono text-sm font-medium">{{ object.cpf_cnpj|format_document|default:"—" }}</p>
       </div>
       <div>
         <p class="text-xs uppercase ui-text-muted">RG / IE</p>
@@ -97,7 +98,7 @@
       <div>
         <p class="text-xs uppercase ui-text-muted">Telefone / Website</p>
         <p class="mt-1 text-sm font-medium">
-          {{ object.phone|default:"—" }}
+          {{ object.phone|format_phone|default:"—" }}
           {% if object.website %}
             <span class="block text-xs ui-text-secondary">{{ object.website }}</span>
           {% endif %}
@@ -118,6 +119,9 @@
       <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Endereço Completo</h3>
       {% if object.full_address %}
         <p class="text-sm font-medium leading-relaxed">{{ object.full_address }}</p>
+        {% if object.cep %}
+          <p class="text-xs ui-text-muted">CEP: <span class="font-mono ui-text">{{ object.cep|format_cep }}</span></p>
+        {% endif %}
       {% else %}
         <p class="text-sm ui-text-muted">Endereço não informado.</p>
       {% endif %}
@@ -133,8 +137,8 @@
               <span class="ml-1.5 text-xs ui-text-muted">({{ object.legal_rep_role }})</span>
             {% endif %}
           </div>
-          <div class="text-xs ui-text-muted">CPF: <span class="font-mono ui-text">{{ object.legal_rep_cpf|default:"—" }}</span></div>
-          <div class="text-xs ui-text-muted">Tel: <span class="ui-text">{{ object.legal_rep_phone|default:"—" }}</span></div>
+          <div class="text-xs ui-text-muted">CPF: <span class="font-mono ui-text">{{ object.legal_rep_cpf|format_document|default:"—" }}</span></div>
+          <div class="text-xs ui-text-muted">Tel: <span class="ui-text">{{ object.legal_rep_phone|format_phone|default:"—" }}</span></div>
           <div class="text-xs ui-text-muted sm:col-span-2">E-mail: <span class="ui-text">{{ object.legal_rep_email|default:"—" }}</span></div>
         </div>
       {% else %}
@@ -152,7 +156,13 @@
           <li class="flex items-center justify-between rounded-xl px-4 py-2.5 ui-card-subtle">
             <div>
               <span class="text-xs font-semibold uppercase ui-text-muted">{{ contact.contact_type.name }}</span>
-              <div class="font-mono text-sm">{{ contact.value }}</div>
+              <div class="font-mono text-sm">
+                {% if contact.contact_type.resolve_category == 'phone_br' or contact.contact_type.resolve_category == 'phone_intl' %}
+                  {{ contact.value|format_phone }}
+                {% else %}
+                  {{ contact.value }}
+                {% endif %}
+              </div>
             </div>
             {% if contact.notes %}
               <span class="text-xs ui-text-muted">{{ contact.notes }}</span>

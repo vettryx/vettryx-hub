@@ -18,6 +18,7 @@ from django.test import TestCase
 from django.urls import reverse
 from rest_framework import status
 
+from clients.forms import ClientContactForm, ClientForm
 from clients.models import Client, ClientContact
 
 User = get_user_model()
@@ -261,6 +262,125 @@ class ClientWebViewsTests(TestCase):
         self.assertEqual(err_resp.status_code, status.HTTP_200_OK)
         self.assertEqual(err_resp.json(), {"results": []})
 
+    def test_address_search_maps_full_brazilian_state_name_and_enriches_missing_fields_by_cep(self):
+        search_url = reverse("clients:api_address_search")
+
+        # 1. Nominatim retornando "Minas Gerais" por extenso + campos separados
+        mock_nominatim_mg = MagicMock()
+        mock_nominatim_mg.status_code = 200
+        mock_nominatim_mg.json.return_value = [
+            {
+                "display_name": "Rua Olaria, Milionários, Belo Horizonte, Minas Gerais, 30620-520",
+                "address": {
+                    "road": "Rua Olaria",
+                    "suburb": "Milionários",
+                    "city": "Belo Horizonte",
+                    "state": "Minas Gerais",
+                    "postcode": "30620-520",
+                },
+            }
+        ]
+        with patch("clients.views.requests.get", return_value=mock_nominatim_mg):
+            resp = self.client.get(search_url, {"q": "Rua Olaria"})
+
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        results = resp.json()["results"]
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["street"], "Rua Olaria")
+        self.assertEqual(results[0]["neighborhood"], "Milionários")
+        self.assertEqual(results[0]["city"], "Belo Horizonte")
+        self.assertEqual(results[0]["state"], "MG")
+        self.assertEqual(results[0]["cep"], "30620-520")
+        self.assertEqual(
+            results[0]["label"],
+            "Rua Olaria — Milionários, Belo Horizonte/MG (CEP 30620-520)",
+        )
+
+        # 2. Quando Nominatim retorna CEP sem bairro, complementa via ViaCEP
+        mock_nominatim_partial = MagicMock()
+        mock_nominatim_partial.status_code = 200
+        mock_nominatim_partial.json.return_value = [
+            {
+                "display_name": "Rua Olaria, Belo Horizonte, Minas Gerais",
+                "address": {
+                    "road": "Rua Olaria",
+                    "city": "Belo Horizonte",
+                    "state": "Minas Gerais",
+                    "postcode": "30620-520",
+                },
+            }
+        ]
+        mock_viacep_enrich = MagicMock()
+        mock_viacep_enrich.status_code = 200
+        mock_viacep_enrich.json.return_value = {
+            "logradouro": "Rua Olaria",
+            "bairro": "Milionários",
+            "localidade": "Belo Horizonte",
+            "uf": "MG",
+        }
+        with patch(
+            "clients.views.requests.get",
+            side_effect=[mock_nominatim_partial, mock_viacep_enrich],
+        ):
+            enriched_resp = self.client.get(search_url, {"q": "Rua Olaria"})
+        self.assertEqual(enriched_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(enriched_resp.json()["results"][0]["neighborhood"], "Milionários")
+
+    def test_client_and_contact_forms_accept_masked_inputs_and_render_formatted_display(self):
+        client_form = ClientForm(
+            data={
+                "name": "Empresa Mascarada Ltda",
+                "fantasy_name": "Mascarada",
+                "person_type": "J",
+                "cpf_cnpj": "53.545.328/0001-50",
+                "phone": "(31) 99190-4415",
+                "cep": "30620-520",
+                "street": "Rua Olaria",
+                "number": "120",
+                "neighborhood": "Milionários",
+                "city": "Belo Horizonte",
+                "state": "mg",
+                "legal_rep_name": "Carlos Souza",
+                "legal_rep_cpf": "123.456.789-01",
+                "legal_rep_phone": "(31) 3333-4444",
+                "idle": False,
+            }
+        )
+        self.assertTrue(client_form.is_valid(), client_form.errors)
+        saved_client = client_form.save()
+        self.assertEqual(saved_client.cpf_cnpj, "53545328000150")
+        self.assertEqual(saved_client.cep, "30620520")
+        self.assertEqual(saved_client.state, "MG")
+        self.assertEqual(saved_client.legal_rep_cpf, "12345678901")
+
+        br_type = AuxContactType.objects.create(name="Celular WhatsApp")
+        intl_type = AuxContactType.objects.create(name="Telefone Exterior")
+
+        br_form = ClientContactForm(data={"contact_type": br_type.pk, "value": "(31) 99190-4415"})
+        self.assertTrue(br_form.is_valid(), br_form.errors)
+        br_contact = br_form.save(commit=False)
+        br_contact.client = saved_client
+        br_contact.save()
+        self.assertEqual(br_contact.value, "+5531991904415")
+
+        intl_form = ClientContactForm(data={"contact_type": intl_type.pk, "value": "+1 555 123-4567"})
+        self.assertTrue(intl_form.is_valid(), intl_form.errors)
+        intl_contact = intl_form.save(commit=False)
+        intl_contact.client = saved_client
+        intl_contact.save()
+        self.assertEqual(intl_contact.value, "+15551234567")
+
+        # Listagem e detalhe exibem valores formatados visualmente
+        list_resp = self.client.get(reverse("clients:list"))
+        self.assertContains(list_resp, "53.545.328/0001-50")
+
+        detail_resp = self.client.get(reverse("clients:detail", args=[saved_client.pk]))
+        self.assertContains(detail_resp, "53.545.328/0001-50")
+        self.assertContains(detail_resp, "30620-520")
+        self.assertContains(detail_resp, "(31) 99190-4415")
+        self.assertContains(detail_resp, "+1 555 123-4567")
+        self.assertContains(detail_resp, "123.456.789-01")
+
     def test_instant_contact_delete_api_and_modern_form_without_delete_checkbox(self):
         contact_type = AuxContactType.objects.create(name="WhatsApp Comercial")
         contact_own = ClientContact.objects.create(
@@ -275,10 +395,14 @@ class ClientWebViewsTests(TestCase):
             value="(11) 98888-4321",
         )
 
-        # Tela de edição não renderiza checkbox DELETE e exibe botão "+ Adicionar Contato"
+        # Tela de edição não renderiza checkbox DELETE e exibe recursos modernos
         edit_resp = self.client.get(reverse("clients:update", args=[self.client_obj.pk]))
         self.assertEqual(edit_resp.status_code, status.HTTP_200_OK)
         self.assertContains(edit_resp, "+ Adicionar Contato")
+        self.assertContains(edit_resp, "data-add-contact")
+        self.assertContains(edit_resp, "data-contact-empty-form")
+        self.assertContains(edit_resp, "data-cep-search")
+        self.assertContains(edit_resp, 'data-mask="cpf-cnpj"')
         self.assertNotContains(edit_resp, "-DELETE")
 
         # Bloqueia tentativa de remover contato pertencente a outro cliente (404)

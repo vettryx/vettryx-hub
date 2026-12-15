@@ -5,6 +5,8 @@ Caminho: apps/security/forms.py
 ==============================================================================
 """
 
+import re
+
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordChangeForm
@@ -187,7 +189,13 @@ class UserProfileForm(forms.Form):
         max_length=30,
         required=False,
         widget=forms.TextInput(
-            attrs={"class": INPUT_CLASSES, "placeholder": "(31) 99999-9999"}
+            attrs={
+                "class": INPUT_CLASSES,
+                "placeholder": "(31) 99999-9999",
+                "data-mask": "phone",
+                "maxlength": 22,
+                "inputmode": "tel",
+            }
         ),
     )
     username = forms.CharField(
@@ -228,6 +236,22 @@ class UserProfileForm(forms.Form):
             initial.setdefault(key, value)
         kwargs["initial"] = initial
         super().__init__(*args, **kwargs)
+
+    def clean_phone(self):
+        raw = (self.cleaned_data.get("phone") or "").strip()
+        if not raw:
+            return ""
+        if raw.startswith("+"):
+            digits = re.sub(r"\D", "", raw)
+            return f"+{digits}" if digits else ""
+        digits = re.sub(r"\D", "", raw)
+        br_landline_len = 10
+        br_mobile_len = 11
+        if len(digits) == br_landline_len:
+            return f"({digits[:2]}) {digits[2:6]}-{digits[6:]}"
+        if len(digits) == br_mobile_len:
+            return f"({digits[:2]}) {digits[2:7]}-{digits[7:]}"
+        return raw
 
     def clean_avatar(self):
         avatar = self.cleaned_data.get("avatar")
