@@ -1,5 +1,17 @@
 # Changelog — VETTRYX Hub
 
+## [0.17.0] - 2026-12-15 — Inteligência de Módulos, Grafo de Dependências & Gráficos Analíticos de Uso
+> Transforma o catálogo de módulos em uma central de inteligência técnica (repositório Git, grafo de dependências, auditoria de bibliotecas e timeline de releases), automatiza a sincronização via CI/CD e GitHub API, e adiciona gráficos analíticos de uso no Dashboard.
+
+### Novidade
+- Novo Overview do Módulo (`/modules/<pk>/`) com visão geral, grafo bidirecional de dependências (`Depende de` / `Dependentes`), auditoria de stack e bibliotecas (`Atualizada` vs `Desatualizada`) e linha do tempo completa de releases com hash SHA-256 copiável.
+- Novo endpoint `POST /api/v1/modules/sync-metadata/` (CI/CD) e sincronização sob demanda com a API do GitHub (`POST /modules/<pk>/sync-github/`).
+- Dashboard analítico com 4 gráficos interativos (Adoção por Módulo, Módulos por Plataforma & Core, Saúde de Versões da Frota e Downloads nos Últimos 30 dias) alimentados por `GET /api/dashboard/metrics/` e Chart.js local compatível com Light/Dark.
+
+### Melhoria
+- Listagem de Módulos (`/modules/`) enriquecida com colunas Última Versão, Repositório, Saúde das Bibliotecas e acesso direto aos Detalhes.
+- `ReleasePublishAPIView` (`POST /api/v1/releases/publish/`) e o template `publish-release.yml` agora coletam e sincronizam `repository_url`, `tech_stack` e `dependencies_health` automaticamente em cada release.
+
 ## [0.16.0] - 2026-12-15 — Correção do Autocomplete de Endereço, Remoção Instantânea de Logos & CHANGELOG.md
 > Corrige o preenchimento completo de endereço ao buscar por logradouro, adiciona remoção instantânea com modal nas imagens de Personalização e migra o histórico de releases para `CHANGELOG.md`.
 
