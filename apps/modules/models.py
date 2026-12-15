@@ -12,6 +12,7 @@ from common.models import AuxModuleType, AuxPlatform, IdleBase
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.text import slugify
+from releases.models import parse_semver
 
 
 def is_core_module_type(module_type: AuxModuleType | None) -> bool:
@@ -56,6 +57,34 @@ class Module(IdleBase):
         unique=True,
         verbose_name="Slug (Identificador Único)",
     )
+    repository_url = models.URLField(
+        max_length=255,
+        blank=True,
+        default="",
+        verbose_name="Repositório Git",
+    )
+    depends_on = models.ManyToManyField(
+        "self",
+        symmetrical=False,
+        blank=True,
+        related_name="required_by",
+        verbose_name="Depende dos Módulos",
+    )
+    tech_stack = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name="Stack & Tecnologias",
+    )
+    dependencies_health = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name="Auditoria de Bibliotecas",
+    )
+    metadata_synced_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Última Sincronização Técnica",
+    )
 
     class Meta:
         verbose_name = "Módulo"
@@ -70,9 +99,58 @@ class Module(IdleBase):
             return False
         return is_core_module_type(self.module_type)
 
-    def clean(self):
-        super().clean()
+    @property
+    def latest_release(self):
+        """Retorna a última Release publicada e ativa ordenada por SemVer."""
+        if not self.pk:
+            return None
+        prefetched = getattr(self, "_prefetched_objects_cache", None)
+        if prefetched and "releases" in prefetched:
+            published = [
+                rel for rel in prefetched["releases"] if rel.is_published and not rel.idle
+            ]
+        else:
+            published = list(self.releases.filter(is_published=True, idle=False))
+        if not published:
+            return None
+        return max(published, key=lambda rel: parse_semver(rel.version))
 
+    @property
+    def outdated_libraries_count(self) -> int:
+        """Quantidade de bibliotecas marcadas como desatualizadas em `dependencies_health`."""
+        if not isinstance(self.dependencies_health, list):
+            return 0
+        return sum(
+            1
+            for item in self.dependencies_health
+            if isinstance(item, dict) and bool(item.get("outdated"))
+        )
+
+    @property
+    def monitored_libraries_count(self) -> int:
+        """Total de bibliotecas monitoradas em `dependencies_health`."""
+        if not isinstance(self.dependencies_health, list):
+            return 0
+        return sum(1 for item in self.dependencies_health if isinstance(item, dict))
+
+    def validate_depends_on(self, dependencies) -> None:
+        """Valida que um módulo não depende de si mesmo e respeita a mesma plataforma."""
+        for dep in dependencies:
+            if self.pk is not None and dep.pk == self.pk:
+                raise ValidationError(
+                    {"depends_on": "Um módulo não pode depender de si mesmo."}
+                )
+            if self.platform_id and dep.platform_id != self.platform_id:
+                raise ValidationError(
+                    {
+                        "depends_on": (
+                            f"A dependência '{dep.name}' pertence a outra plataforma. "
+                            "Todas as dependências devem pertencer à mesma plataforma do módulo."
+                        )
+                    }
+                )
+
+    def _clean_hierarchy(self) -> None:
         if not self.module_type_id:
             return
 
@@ -83,22 +161,18 @@ class Module(IdleBase):
                 )
             return
 
-        # Regras rígidas para Addons / Extensões
         if self.parent_core_id is None:
             raise ValidationError(
                 {"parent_core": "Módulos Addon/Extensão exigem a seleção de um Core Pai."}
             )
-
         if self.pk is not None and self.parent_core_id == self.pk:
             raise ValidationError(
                 {"parent_core": "Um módulo não pode ser Core Pai de si mesmo."}
             )
-
         if not self.parent_core.is_core:
             raise ValidationError(
                 {"parent_core": "O módulo selecionado como Core Pai deve ser do tipo Core."}
             )
-
         if self.platform_id and self.parent_core.platform_id != self.platform_id:
             raise ValidationError(
                 {
@@ -107,6 +181,12 @@ class Module(IdleBase):
                     )
                 }
             )
+
+    def clean(self):
+        super().clean()
+        self._clean_hierarchy()
+        if self.pk is not None:
+            self.validate_depends_on(self.depends_on.select_related("platform").all())
 
     def save(self, *args, **kwargs):
         # Gera o slug automaticamente a partir do nome, caso esteja vazio

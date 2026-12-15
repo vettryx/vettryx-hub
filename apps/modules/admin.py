@@ -12,11 +12,22 @@ from .models import Module
 
 @admin.register(Module)
 class ModuleAdmin(admin.ModelAdmin):
-    list_display = ("name", "platform", "module_type", "parent_core", "slug", "idle")
+    list_display = (
+        "name",
+        "platform",
+        "module_type",
+        "parent_core",
+        "slug",
+        "repository_url",
+        "metadata_synced_at",
+        "idle",
+    )
     list_filter = ("platform", "module_type", "parent_core", "idle")
     list_select_related = ("platform", "module_type", "parent_core")
-    search_fields = ("name", "slug", "parent_core__name", "parent_core__slug")
+    search_fields = ("name", "slug", "repository_url", "parent_core__name", "parent_core__slug")
     ordering = ("platform", "name")
+    filter_horizontal = ("depends_on",)
+    readonly_fields = ("metadata_synced_at",)
 
     # Preenche o slug automaticamente enquanto você digita o nome
     prepopulated_fields = {"slug": ("name",)}
