@@ -17,9 +17,9 @@ from common.views import (
     CommonDetailView,
     CommonListView,
     CommonUpdateView,
+    StaffRequiredMixin,
 )
 from django.contrib import messages
-from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Count
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect
@@ -316,7 +316,7 @@ class ReleaseUpdateView(CommonUpdateView):
         return reverse("releases_web:detail", kwargs={"pk": self.object.pk})
 
 
-class ReleaseTogglePublishView(LoginRequiredMixin, View):
+class ReleaseTogglePublishView(StaffRequiredMixin, View):
     """Alterna publicação de uma release (Publicar / Despublicar)."""
 
     def post(self, request, pk, *args, **kwargs):

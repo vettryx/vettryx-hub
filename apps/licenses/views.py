@@ -17,9 +17,9 @@ from common.views import (
     CommonDetailView,
     CommonListView,
     CommonUpdateView,
+    StaffRequiredMixin,
 )
 from django.contrib import messages
-from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 from django.db.models import Q
@@ -295,7 +295,7 @@ class LicenseDeleteView(CommonDeleteView):
     return_url = reverse_lazy("licenses_web:list")
 
 
-class LicenseRotateKeyView(LoginRequiredMixin, View):
+class LicenseRotateKeyView(StaffRequiredMixin, View):
     """Rotaciona a api_key da licença in-place sem alterar a PK nem perder FKs."""
 
     def post(self, request, pk, *args, **kwargs):
@@ -309,7 +309,7 @@ class LicenseRotateKeyView(LoginRequiredMixin, View):
         return redirect("licenses_web:detail", pk=license_obj.pk)
 
 
-class LicenseToggleModuleView(LoginRequiredMixin, View):
+class LicenseToggleModuleView(StaffRequiredMixin, View):
     """Habilita ou desabilita um módulo (LicenseModulePermission) para a licença."""
 
     def post(self, request, pk, module_id, *args, **kwargs):

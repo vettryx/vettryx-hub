@@ -11,9 +11,9 @@ from common.views import (
     CommonDetailView,
     CommonListView,
     CommonUpdateView,
+    StaffRequiredMixin,
 )
 from django.contrib import messages
-from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
 from django.db.models import ProtectedError
 from django.shortcuts import get_object_or_404, redirect
@@ -54,7 +54,11 @@ class ClientDetailView(CommonDetailView):
     return_url = reverse_lazy("clients:list")
 
     def get_queryset(self):
-        return Client.objects.prefetch_related("contacts__contact_type", "licenses")
+        return Client.objects.prefetch_related(
+            "contacts__contact_type",
+            "licenses",
+            "portal_users__user",
+        )
 
 
 class ClientCreateView(CommonCreateView):
@@ -127,7 +131,7 @@ class ClientUpdateView(CommonUpdateView):
         return reverse("clients:detail", kwargs={"pk": self.object.pk})
 
 
-class ClientToggleIdleView(LoginRequiredMixin, View):
+class ClientToggleIdleView(StaffRequiredMixin, View):
     """Alterna o estado lógico (Ativo/Inativo) de um cliente."""
 
     def post(self, request, pk, *args, **kwargs):

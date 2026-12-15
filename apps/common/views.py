@@ -15,7 +15,7 @@ from clients.models import Client
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Q
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -30,6 +30,7 @@ from django.views.generic import (
 )
 from licenses.models import License
 from modules.models import Module
+from portal.models import ClientUser
 from releases.models import Release
 from telemetry.models import TelemetryLog
 
@@ -43,6 +44,31 @@ RECENT_TELEMETRY_LIMIT = 10
 TELEMETRY_ERROR_WINDOW_HOURS = 24
 
 
+class StaffRequiredMixin(LoginRequiredMixin):
+    """
+    Exige usuário autenticado da equipe interna (`is_staff=True`).
+    Se um cliente do portal tentar acessar uma rota interna, redireciona para `/portal/`.
+    Caso contrário, retorna HTTP 403 Forbidden.
+    """
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+
+        if request.user.is_staff:
+            return super().dispatch(request, *args, **kwargs)
+
+        portal_profile = (
+            ClientUser.objects.select_related("client")
+            .filter(user=request.user)
+            .first()
+        )
+        if portal_profile is not None and portal_profile.is_access_active:
+            return redirect("portal:dashboard")
+
+        return HttpResponseForbidden("Acesso restrito à equipe administrativa.")
+
+
 class PartialRequestMixin:
     """Detecta requisições parciais originadas por HTMX ou AJAX (XMLHttpRequest)."""
 
@@ -53,7 +79,7 @@ class PartialRequestMixin:
         )
 
 
-class CommonListView(LoginRequiredMixin, PartialRequestMixin, ListView):
+class CommonListView(StaffRequiredMixin, PartialRequestMixin, ListView):
     """
     CBV base de listagem com busca dinâmica, ordenação segura por whitelist,
     paginação configurável e renderização parcial para HTMX / AJAX.
@@ -198,19 +224,19 @@ class CommonFormMixin:
         return context
 
 
-class CommonCreateView(LoginRequiredMixin, CommonFormMixin, CreateView):
+class CommonCreateView(StaffRequiredMixin, CommonFormMixin, CreateView):
     def form_valid(self, form):
         messages.success(self.request, "Registro criado com sucesso!")
         return super().form_valid(form)
 
 
-class CommonUpdateView(LoginRequiredMixin, CommonFormMixin, UpdateView):
+class CommonUpdateView(StaffRequiredMixin, CommonFormMixin, UpdateView):
     def form_valid(self, form):
         messages.success(self.request, "Registro atualizado com sucesso!")
         return super().form_valid(form)
 
 
-class CommonDeleteView(LoginRequiredMixin, PartialRequestMixin, DeleteView):
+class CommonDeleteView(StaffRequiredMixin, PartialRequestMixin, DeleteView):
     """Padroniza a confirmação de exclusão estática ou via HTMX/AJAX."""
 
     template_name = "includes/confirm_delete.html"
@@ -242,7 +268,7 @@ class CommonDeleteView(LoginRequiredMixin, PartialRequestMixin, DeleteView):
         return super().form_valid(form)
 
 
-class CommonTemplateView(LoginRequiredMixin, TemplateView):
+class CommonTemplateView(StaffRequiredMixin, TemplateView):
     """Páginas estáticas ou dashboards autenticados."""
 
     title = ""
@@ -255,7 +281,7 @@ class CommonTemplateView(LoginRequiredMixin, TemplateView):
         return context
 
 
-class CommonDetailView(LoginRequiredMixin, DetailView):
+class CommonDetailView(StaffRequiredMixin, DetailView):
     """Base de visualização de detalhes autenticada."""
 
     title = ""
@@ -319,7 +345,7 @@ class DashboardView(CommonTemplateView):
         return context
 
 
-class BrandThemeUpdateView(LoginRequiredMixin, UpdateView):
+class BrandThemeUpdateView(StaffRequiredMixin, UpdateView):
     """Tela própria para personalização White-Label (Design Tokens + Logos)."""
 
     model = BrandTheme
@@ -345,7 +371,7 @@ class BrandThemeUpdateView(LoginRequiredMixin, UpdateView):
         return super().form_valid(form)
 
 
-class BrandThemeResetView(LoginRequiredMixin, View):
+class BrandThemeResetView(StaffRequiredMixin, View):
     """Restaura as configurações visuais para o padrão oficial VETTRYX Tech."""
 
     def post(self, request, *args, **kwargs):
@@ -353,6 +379,24 @@ class BrandThemeResetView(LoginRequiredMixin, View):
         theme.reset_to_defaults(clear_media=True)
         messages.success(request, "Tema restaurado para o padrão oficial VETTRYX Tech.")
         return redirect("common:theme_settings")
+
+
+class PostLoginRedirectView(LoginRequiredMixin, View):
+    """Roteia usuários pós-login: Staff -> Dashboard (/), Cliente -> Portal (/portal/)."""
+
+    def get(self, request, *args, **kwargs):
+        if request.user.is_staff:
+            return redirect("common:dashboard")
+
+        portal_profile = (
+            ClientUser.objects.select_related("client")
+            .filter(user=request.user)
+            .first()
+        )
+        if portal_profile is not None and portal_profile.is_access_active:
+            return redirect("portal:dashboard")
+
+        return HttpResponseForbidden("Sua conta não possui acesso ativo ao painel.")
 
 
 class ThemeCSSView(View):

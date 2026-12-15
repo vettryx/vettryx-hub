@@ -11,9 +11,9 @@ from common.views import (
     CommonDeleteView,
     CommonListView,
     CommonUpdateView,
+    StaffRequiredMixin,
 )
 from django.contrib import messages
-from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.views import View
@@ -67,7 +67,7 @@ class ModuleUpdateView(CommonUpdateView):
     success_url = reverse_lazy("modules:list")
 
 
-class ModuleToggleIdleView(LoginRequiredMixin, View):
+class ModuleToggleIdleView(StaffRequiredMixin, View):
     """Alterna o estado lógico (Ativo/Inativo) de um módulo."""
 
     def post(self, request, pk, *args, **kwargs):
