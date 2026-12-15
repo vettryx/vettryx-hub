@@ -189,6 +189,106 @@
     }
   });
 
+  // Helper compartilhado para sincronizar management form de contatos dinâmicos
+  function syncContactsManagementForm(formEl) {
+    if (!formEl) return;
+    const container = formEl.querySelector("[data-contacts-container]");
+    const totalInput = formEl.querySelector('input[name$="-TOTAL_FORMS"]');
+    if (!container || !totalInput) return;
+
+    const prefix =
+      formEl.dataset.formsetPrefix ||
+      totalInput.getAttribute("name").replace(/-TOTAL_FORMS$/, "");
+    const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const attrRegex = new RegExp(`${escapedPrefix}-(\\d+|__prefix__)-`, "g");
+
+    const rows = Array.from(container.querySelectorAll("[data-contact-row]"));
+    let initialCount = 0;
+
+    rows.forEach((row, idx) => {
+      row.querySelectorAll("input, select, textarea, label").forEach((el) => {
+        ["name", "id", "for"].forEach((attr) => {
+          const val = el.getAttribute(attr);
+          if (val && attrRegex.test(val)) {
+            el.setAttribute(attr, val.replace(attrRegex, `${prefix}-${idx}-`));
+          }
+          attrRegex.lastIndex = 0;
+        });
+      });
+      const idInput = row.querySelector(`input[name="${prefix}-${idx}-id"]`);
+      if (idInput && idInput.value) {
+        initialCount += 1;
+      }
+    });
+
+    totalInput.value = String(rows.length);
+    const initialInput = formEl.querySelector(`input[name="${prefix}-INITIAL_FORMS"]`);
+    if (initialInput) initialInput.value = String(initialCount);
+  }
+
+  // Delegação global para "+ Adicionar Contato" e "Remover" (funciona em linhas novas e salvas)
+  if (!window.__vettryxContactDelegationBound) {
+    window.__vettryxContactDelegationBound = true;
+    document.addEventListener("click", (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+
+      const addBtn = target.closest("[data-add-contact]");
+      if (addBtn) {
+        const formEl = addBtn.closest("form");
+        if (!formEl) return;
+        const container = formEl.querySelector("[data-contacts-container]");
+        const tpl = formEl.querySelector("template[data-contact-empty-form]");
+        const totalInput = formEl.querySelector('input[name$="-TOTAL_FORMS"]');
+        if (!container || !tpl || !totalInput) return;
+
+        const currentTotal = parseInt(totalInput.value || "0", 10) || 0;
+        const html = tpl.innerHTML.replace(/__prefix__/g, String(currentTotal));
+        const wrapper = document.createElement("div");
+        wrapper.innerHTML = html.trim();
+        const newRow = wrapper.firstElementChild;
+        if (!newRow) return;
+
+        container.appendChild(newRow);
+        totalInput.value = String(currentTotal + 1);
+        syncContactsManagementForm(formEl);
+
+        if (window.VettryxMasks && typeof window.VettryxMasks.applyMasks === "function") {
+          window.VettryxMasks.applyMasks(newRow);
+        }
+
+        const focusTarget = newRow.querySelector("select, input:not([type='hidden'])");
+        if (focusTarget) focusTarget.focus();
+        return;
+      }
+
+      const removeBtn = target.closest("[data-remove-contact]");
+      if (removeBtn) {
+        const row = removeBtn.closest("[data-contact-row]");
+        const formEl = removeBtn.closest("form");
+        if (!row || !formEl) return;
+
+        const contactId = (row.dataset.contactId || "").trim();
+        if (!contactId) {
+          // Linha nova ainda não persistida no banco: remove imediatamente sem chamar API
+          row.classList.add("ui-row-removing");
+          window.setTimeout(() => {
+            row.remove();
+            syncContactsManagementForm(formEl);
+          }, 160);
+          return;
+        }
+
+        // Contato já salvo no banco: delega abertura do modal de confirmação ao componente do form
+        formEl.dispatchEvent(
+          new CustomEvent("vettryx-request-delete-contact", {
+            detail: { row, contactId },
+          })
+        );
+      }
+    });
+  }
+
   document.addEventListener("alpine:init", () => {
     // Toasts com auto-dismiss
     Alpine.data("vettryxToast", () => ({
@@ -702,6 +802,8 @@
       return {
         loadingCep: false,
         searchingAddress: false,
+        suppressStreetSearch: false,
+        suppressCepAutoLookup: false,
         feedback: "",
         feedbackError: false,
         cepUrlTemplate: "",
@@ -741,6 +843,21 @@
           if (streetInput) {
             streetInput.addEventListener("input", () => this.onStreetInput());
           }
+
+          this.$el.addEventListener("vettryx-request-delete-contact", (event) => {
+            const { row, contactId } = event.detail || {};
+            if (row && contactId) {
+              this.openDeleteContactModal(row, contactId);
+            }
+          });
+        },
+        setFieldValue(fieldName, value) {
+          if (!value) return;
+          const input = this.$el.querySelector(`[name="${fieldName}"]`);
+          if (!input) return;
+          input.value = value;
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          input.dispatchEvent(new Event("change", { bubbles: true }));
         },
         showContactToast(message, isError = false) {
           this.contactToast = message;
@@ -751,6 +868,7 @@
           }, 4500);
         },
         onCepInput() {
+          if (this.suppressCepAutoLookup) return;
           const cepInput = this.$el.querySelector('[name="cep"]');
           if (!cepInput) return;
           const digits = (cepInput.value || "").replace(/\D/g, "").slice(0, 8);
@@ -761,6 +879,7 @@
           }
         },
         onCepBlur() {
+          if (this.suppressCepAutoLookup) return;
           const cepInput = this.$el.querySelector('[name="cep"]');
           if (!cepInput) return;
           const digits = (cepInput.value || "").replace(/\D/g, "");
@@ -799,17 +918,18 @@
               throw new Error(data.detail || "CEP não encontrado.");
             }
 
-            if (data.cep) cepInput.value = data.cep;
-            const fieldMap = {
-              street: data.street,
-              neighborhood: data.neighborhood,
-              city: data.city,
-              state: data.state,
-            };
-            Object.entries(fieldMap).forEach(([fieldName, value]) => {
-              const input = this.$el.querySelector(`[name="${fieldName}"]`);
-              if (input && value) input.value = value;
-            });
+            this.suppressStreetSearch = true;
+            this.suppressCepAutoLookup = true;
+            try {
+              this.setFieldValue("cep", data.cep);
+              this.setFieldValue("street", data.street);
+              this.setFieldValue("neighborhood", data.neighborhood);
+              this.setFieldValue("city", data.city);
+              this.setFieldValue("state", data.state);
+            } finally {
+              this.suppressStreetSearch = false;
+              this.suppressCepAutoLookup = false;
+            }
 
             this.feedback = "Endereço preenchido automaticamente pelo CEP.";
             this.feedbackError = false;
@@ -823,11 +943,11 @@
             this.loadingCep = false;
           }
         },
-        // Alias retrocompatível
         lookup() {
           return this.lookupCep(true);
         },
         onStreetInput() {
+          if (this.suppressStreetSearch) return;
           if (this.searchTimer) window.clearTimeout(this.searchTimer);
           const streetInput = this.$el.querySelector('[name="street"]');
           const query = (streetInput?.value || "").trim();
@@ -880,22 +1000,24 @@
         },
         selectSuggestion(item) {
           if (!item) return;
-          const fieldMap = {
-            cep: item.cep,
-            street: item.street,
-            neighborhood: item.neighborhood,
-            city: item.city,
-            state: item.state,
-          };
-          Object.entries(fieldMap).forEach(([fieldName, value]) => {
-            const input = this.$el.querySelector(`[name="${fieldName}"]`);
-            if (input && value) input.value = value;
-          });
-          if (item.cep) {
-            this.lastLookedUpCep = item.cep.replace(/\D/g, "");
+          this.suppressStreetSearch = true;
+          this.suppressCepAutoLookup = true;
+          try {
+            if (item.cep) {
+              this.lastLookedUpCep = item.cep.replace(/\D/g, "");
+            }
+            this.setFieldValue("cep", item.cep);
+            this.setFieldValue("street", item.street);
+            this.setFieldValue("neighborhood", item.neighborhood);
+            this.setFieldValue("city", item.city);
+            this.setFieldValue("state", item.state);
+          } finally {
+            this.suppressStreetSearch = false;
+            this.suppressCepAutoLookup = false;
           }
+
           this.closeSuggestions();
-          this.feedback = "Endereço selecionado! Confira o número e complemento.";
+          this.feedback = "Endereço preenchido! Informe o número e complemento.";
           this.feedbackError = false;
 
           const numberInput = this.$el.querySelector('[name="number"]');
@@ -904,73 +1026,7 @@
         closeSuggestions() {
           this.suggestionsOpen = false;
         },
-        // --- Contatos Adicionais Dinâmicos & Remoção Instantânea ---
-        getContactsContainer() {
-          return this.$el.querySelector("[data-contacts-container]");
-        },
-        syncManagementForm() {
-          const container = this.getContactsContainer();
-          if (!container) return;
-          const rows = Array.from(container.querySelectorAll("[data-contact-row]"));
-          const prefix = this.formsetPrefix;
-          const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-          const attrRegex = new RegExp(`${escapedPrefix}-(\\d+|__prefix__)-`, "g");
-
-          let initialCount = 0;
-          rows.forEach((row, idx) => {
-            row.querySelectorAll("input, select, textarea, label").forEach((el) => {
-              ["name", "id", "for"].forEach((attr) => {
-                const val = el.getAttribute(attr);
-                if (val && attrRegex.test(val)) {
-                  el.setAttribute(attr, val.replace(attrRegex, `${prefix}-${idx}-`));
-                }
-                attrRegex.lastIndex = 0;
-              });
-            });
-            const idInput = row.querySelector(`input[name="${prefix}-${idx}-id"]`);
-            if (idInput && idInput.value) {
-              initialCount += 1;
-            }
-          });
-
-          const totalInput = this.$el.querySelector(`[name="${prefix}-TOTAL_FORMS"]`);
-          const initialInput = this.$el.querySelector(`[name="${prefix}-INITIAL_FORMS"]`);
-          if (totalInput) totalInput.value = String(rows.length);
-          if (initialInput) initialInput.value = String(initialCount);
-        },
-        addContactRow() {
-          const container = this.getContactsContainer();
-          const tpl = this.$el.querySelector("template[data-contact-empty-template]");
-          if (!container || !tpl) return;
-
-          const nextIdx = container.querySelectorAll("[data-contact-row]").length;
-          const html = tpl.innerHTML.replace(/__prefix__/g, String(nextIdx));
-          const wrapper = document.createElement("div");
-          wrapper.innerHTML = html.trim();
-          const newRow = wrapper.firstElementChild;
-          if (!newRow) return;
-
-          container.appendChild(newRow);
-          this.syncManagementForm();
-
-          const focusTarget = newRow.querySelector("select, input:not([type='hidden'])");
-          if (focusTarget) focusTarget.focus();
-        },
-        requestRemoveContact(buttonEl) {
-          const row = buttonEl.closest("[data-contact-row]");
-          if (!row) return;
-
-          const contactId = (row.dataset.contactId || "").trim();
-          if (!contactId) {
-            // Linha nova ainda não salva no banco: remove imediatamente sem modal
-            row.classList.add("ui-row-removing");
-            window.setTimeout(() => {
-              row.remove();
-              this.syncManagementForm();
-            }, 180);
-            return;
-          }
-
+        openDeleteContactModal(row, contactId) {
           const typeSelect = row.querySelector('select[name$="-contact_type"]');
           const valueInput = row.querySelector('input[name$="-value"]');
           const typeLabel =
@@ -1015,13 +1071,14 @@
 
             const rowEl = this.deleteTarget.rowEl;
             const removedLabel = `${this.deleteTarget.typeLabel}: ${this.deleteTarget.valueLabel}`;
+            const formEl = this.$el;
             this.deleteModalOpen = false;
 
             if (rowEl) {
               rowEl.classList.add("ui-row-removing");
               window.setTimeout(() => {
                 rowEl.remove();
-                this.syncManagementForm();
+                syncContactsManagementForm(formEl);
               }, 200);
             }
             this.showContactToast(`Contato removido com sucesso (${removedLabel}).`);

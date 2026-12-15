@@ -37,7 +37,7 @@ UF_LENGTH = 2
 ISO_BR_STATE_CODE_LEN = 5
 HTTP_OK = 200
 HTTP_NOT_FOUND = 404
-NOMINATIM_USER_AGENT = "VETTRYX-Hub/0.13.0"
+NOMINATIM_USER_AGENT = "VETTRYX-Hub/0.14.0"
 
 BRAZIL_STATE_TO_UF = {
     "acre": "AC",
@@ -203,6 +203,42 @@ def _search_viacep_street(state: str, city: str, query: str) -> list[dict]:
     return results
 
 
+def _lookup_cep_with_fallback(digits: str) -> tuple[str, dict | None]:
+    """Consulta CEP no ViaCEP com fallback automático para BrasilAPI v2."""
+    status_code, payload = _lookup_cep_viacep(digits)
+    if status_code in ("ok", "not_found"):
+        return status_code, payload
+    return _lookup_cep_brasilapi(digits)
+
+
+def _enrich_address_by_cep(
+    cep_val: str,
+    street: str,
+    neighborhood: str,
+    city: str,
+    state: str,
+) -> tuple[str, str, str, str, str]:
+    """
+    Quando Nominatim devolve CEP de 8 dígitos mas omite bairro/cidade/logradouro/UF,
+    complementa os campos faltantes automaticamente via ViaCEP/BrasilAPI.
+    """
+    digits = re.sub(r"\D", "", cep_val or "")
+    if len(digits) != CEP_LENGTH or (street and neighborhood and city and state):
+        return cep_val, street, neighborhood, city, state
+
+    status_code, enriched = _lookup_cep_with_fallback(digits)
+    if status_code != "ok" or not enriched:
+        return cep_val, street, neighborhood, city, state
+
+    return (
+        enriched.get("cep") or cep_val,
+        street or enriched.get("street", ""),
+        neighborhood or enriched.get("neighborhood", ""),
+        city or enriched.get("city", ""),
+        state or enriched.get("state", ""),
+    )
+
+
 def _search_nominatim_address(query: str, *, city: str = "", state: str = "") -> list[dict]:
     results: list[dict] = []
     search_parts = [query]
@@ -240,6 +276,7 @@ def _search_nominatim_address(query: str, *, city: str = "", state: str = "") ->
         address = item.get("address") if isinstance(item.get("address"), dict) else {}
         street = (
             address.get("road")
+            or address.get("street")
             or address.get("pedestrian")
             or address.get("footway")
             or address.get("square")
@@ -263,6 +300,11 @@ def _search_nominatim_address(query: str, *, city: str = "", state: str = "") ->
         ).strip()
         state_val = _resolve_uf_from_nominatim(address)
         cep_val = _format_cep(address.get("postcode") or "")
+
+        cep_val, street, neighborhood, city_val, state_val = _enrich_address_by_cep(
+            cep_val, street, neighborhood, city_val, state_val
+        )
+
         if not street and not city_val:
             continue
         results.append(
@@ -430,21 +472,14 @@ class ClientCepLookupView(StaffRequiredMixin, View):
     """
 
     def get(self, request, cep, *args, **kwargs):
-        digits = re.sub(r"[^0-9]", "", cep or "")
+        digits = re.sub(r"\D", "", cep or "")
         if len(digits) != CEP_LENGTH:
             return JsonResponse({"detail": "CEP inválido. Informe 8 dígitos numéricos."}, status=400)
 
-        status_code, payload = _lookup_cep_viacep(digits)
+        status_code, payload = _lookup_cep_with_fallback(digits)
         if status_code == "ok" and payload is not None:
             return JsonResponse(payload)
         if status_code == "not_found":
-            return JsonResponse({"detail": "CEP não encontrado."}, status=404)
-
-        # Fallback automático para BrasilAPI em caso de falha ou indisponibilidade do ViaCEP
-        fallback_status, fallback_payload = _lookup_cep_brasilapi(digits)
-        if fallback_status == "ok" and fallback_payload is not None:
-            return JsonResponse(fallback_payload)
-        if fallback_status == "not_found":
             return JsonResponse({"detail": "CEP não encontrado."}, status=404)
 
         return JsonResponse(

@@ -9,6 +9,7 @@
   <form
     method="post"
     class="space-y-6 rounded-2xl p-6 shadow-sm ui-card"
+    data-client-form
     x-data="vettryxClientForm"
     data-cep-url-template="{% url 'clients:api_cep_lookup' '00000000' %}"
     data-address-search-url="{% url 'clients:api_address_search' %}"
@@ -98,6 +99,7 @@
             {{ form.cep }}
             <button
               type="button"
+              data-cep-search
               @click="lookupCep(true)"
               :disabled="loadingCep"
               class="shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold ui-btn-secondary disabled:opacity-50"
@@ -211,7 +213,7 @@
           <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Contatos Adicionais</h3>
           <button
             type="button"
-            @click="addContactRow()"
+            data-add-contact
             class="rounded-xl px-3.5 py-2 text-xs font-semibold ui-btn-secondary"
           >
             + Adicionar Contato
@@ -257,7 +259,7 @@
                 </div>
                 <button
                   type="button"
-                  @click="requestRemoveContact($el)"
+                  data-remove-contact
                   class="shrink-0 rounded-xl px-3 py-2.5 text-xs font-semibold ui-btn-danger"
                 >
                   Remover
@@ -268,7 +270,7 @@
         </div>
 
         <!-- Molde oculto para adição dinâmica de novos contatos -->
-        <template data-contact-empty-template>
+        <template data-contact-empty-form>
           <div
             class="grid grid-cols-1 gap-3 rounded-xl p-3 sm:grid-cols-3 ui-card-subtle ui-contact-row"
             data-contact-row
@@ -290,7 +292,7 @@
               </div>
               <button
                 type="button"
-                @click="requestRemoveContact($el)"
+                data-remove-contact
                 class="shrink-0 rounded-xl px-3 py-2.5 text-xs font-semibold ui-btn-danger"
               >
                 Remover
