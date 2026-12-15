@@ -1,0 +1,55 @@
+{% extends "two_factor/_base.html" %}
+{% block title %}Ativar Conta{% endblock %}
+{% block content %}
+<div class="space-y-5">
+  {% if validlink %}
+    <div>
+      <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider ui-badge-active">
+        Ativação Zero-Knowledge
+      </span>
+      <h2 class="mt-2 text-lg font-bold">Ative sua conta, {{ invited_user.first_name|default:invited_user.username }}</h2>
+      <p class="mt-1 text-xs leading-relaxed ui-text-muted">
+        Defina sua senha pessoal forte (mínimo 12 caracteres com maiúscula, minúscula, número e símbolo especial).
+        Em seguida, você será direcionado para configurar 2FA ou Chave de Acesso (Passkey).
+      </p>
+    </div>
+
+    <form method="post" class="space-y-4">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="rounded-xl px-4 py-3 text-xs ui-badge-danger">
+          {% for error in form.non_field_errors %}
+            <p>{{ error }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% for field in form %}
+        <div>
+          <label for="{{ field.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+            {{ field.label }}
+          </label>
+          {{ field }}
+          {% for error in field.errors %}
+            <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
+          {% endfor %}
+        </div>
+      {% endfor %}
+
+      <button type="submit" class="w-full rounded-xl px-4 py-2.5 text-sm shadow-sm ui-btn-primary">
+        Definir Senha e Ativar Conta
+      </button>
+    </form>
+  {% else %}
+    <div class="space-y-3 text-center">
+      <h2 class="text-lg font-bold ui-text-danger">Link de ativação inválido ou expirado</h2>
+      <p class="text-xs ui-text-muted">
+        Este convite já foi utilizado ou excedeu o prazo de 24 horas. Solicite um novo link de ativação ao administrador.
+      </p>
+      <a href="{% url 'two_factor:login' %}" class="inline-flex rounded-xl px-5 py-2.5 text-sm ui-btn-primary">
+        Ir para o login
+      </a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

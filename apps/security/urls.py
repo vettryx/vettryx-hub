@@ -38,6 +38,28 @@ urlpatterns = [
         views.PasskeyLoginVerifyView.as_view(),
         name="passkey_login_verify",
     ),
+    # Meu Perfil & Ativação por Convite Zero-Knowledge
+    path(
+        "profile/",
+        views.UserProfileView.as_view(),
+        name="profile",
+    ),
+    path(
+        "activate/<uidb64>/<str:token>/",
+        views.AccountActivateView.as_view(),
+        name="account_activate",
+    ),
+    # Troca de Senha Autenticada (PCI DSS + Histórico)
+    path(
+        "password/change/",
+        views.HubPasswordChangeView.as_view(),
+        name="password_change",
+    ),
+    path(
+        "password/change/done/",
+        views.HubPasswordChangeDoneView.as_view(),
+        name="password_change_done",
+    ),
     # Esquecimento de Senha Blindado (preserva 2FA e Passkeys)
     path(
         "password/reset/",

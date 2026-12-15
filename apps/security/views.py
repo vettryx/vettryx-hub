@@ -13,13 +13,16 @@ import time
 from datetime import timedelta
 
 import webauthn
+from common.views import StaffRequiredMixin
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import get_user_model
+from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth import login as auth_login
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import (
+    PasswordChangeDoneView,
+    PasswordChangeView,
     PasswordResetCompleteView,
     PasswordResetConfirmView,
     PasswordResetDoneView,
@@ -27,14 +30,19 @@ from django.contrib.auth.views import (
 )
 from django.core.cache import cache
 from django.core.mail import send_mail
-from django.db.models import Q
+from django.db import transaction
+from django.db.models import Exists, OuterRef, Q
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
+from django.utils.encoding import force_str
+from django.utils.http import urlsafe_base64_decode
 from django.views import View
-from django.views.generic import FormView
+from django.views.generic import FormView, ListView
 from django_otp import login as otp_login
+from django_otp.plugins.otp_totp.models import TOTPDevice
+from portal.models import ClientUser
 from two_factor.utils import default_device
 from two_factor.views import ProfileView as TwoFactorProfileView
 from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
@@ -46,12 +54,28 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from security.forms import RecoveryRequestForm, RecoveryVerifyOTPForm
-from security.models import SecurityAuditLog, SecurityRecoveryRequest, WebAuthnCredential
+from security.forms import (
+    AccountActivateForm,
+    HubPasswordChangeForm,
+    RecoveryRequestForm,
+    RecoveryVerifyOTPForm,
+    StaffUserCreateForm,
+    StaffUserUpdateForm,
+    UserProfileForm,
+)
+from security.models import (
+    SecurityAuditLog,
+    SecurityRecoveryRequest,
+    UserSecurityState,
+    WebAuthnCredential,
+    record_and_validate_password_history,
+)
 from security.services import (
     clear_user_mfa_and_passkeys,
     extract_client_ip,
     invalidate_other_user_sessions,
+    issue_account_invite,
+    issue_temporary_password,
     log_security_event,
     resolve_post_login_url,
     resolve_webauthn_origin,
@@ -779,3 +803,508 @@ class RecoveryCompleteView(View):
             "Recuperação concluída! Configure imediatamente um novo 2FA ou Chave de Acesso (Passkey).",
         )
         return redirect("two_factor:profile")
+
+
+# ==============================================================================
+# 5. TROCA DE SENHA AUTENTICADA (PCI DSS + HISTÓRICO) E ATIVAÇÃO POR CONVITE
+# ==============================================================================
+
+
+class HubPasswordChangeView(LoginRequiredMixin, PasswordChangeView):
+    """Troca de senha autenticada gravando histórico PCI DSS e limpando troca obrigatória."""
+
+    form_class = HubPasswordChangeForm
+    template_name = "registration/password_change_form.html"
+    success_url = reverse_lazy("security:password_change_done")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        user = self.request.user
+        base_template = "base.html"
+        if not user.is_staff:
+            portal_profile = (
+                ClientUser.objects.select_related("client")
+                .filter(user=user, idle=False, client__idle=False)
+                .first()
+            )
+            if portal_profile is not None:
+                base_template = "portal/base_portal.html"
+                context["portal_profile"] = portal_profile
+                context["portal_client"] = portal_profile.client
+        security_state = getattr(user, "security_state", None)
+        context.update(
+            {
+                "title": "Alterar Senha",
+                "base_template": base_template,
+                "must_change_password": bool(
+                    security_state and security_state.must_change_password
+                ),
+            }
+        )
+        return context
+
+    def form_valid(self, form):
+        new_password = form.cleaned_data["new_password1"]
+        response = super().form_valid(form)
+        user = self.request.user
+
+        record_and_validate_password_history(user, new_password, check_reuse=False)
+        UserSecurityState.objects.update_or_create(
+            user=user,
+            defaults={
+                "must_change_password": False,
+                "password_changed_at": timezone.now(),
+            },
+        )
+        update_session_auth_hash(self.request, user)
+        log_security_event(
+            user,
+            SecurityAuditLog.EventType.PASSWORD_CHANGED,
+            "Senha alterada pelo usuário (conformidade PCI DSS 4.0 e histórico atualizado).",
+            request=self.request,
+        )
+        messages.success(self.request, "Sua senha pessoal foi atualizada com sucesso!")
+        return response
+
+
+class HubPasswordChangeDoneView(LoginRequiredMixin, PasswordChangeDoneView):
+    template_name = "registration/password_change_done.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        user = self.request.user
+        base_template = "base.html"
+        if not user.is_staff:
+            portal_profile = (
+                ClientUser.objects.select_related("client")
+                .filter(user=user, idle=False, client__idle=False)
+                .first()
+            )
+            if portal_profile is not None:
+                base_template = "portal/base_portal.html"
+                context["portal_profile"] = portal_profile
+                context["portal_client"] = portal_profile.client
+        context["title"] = "Senha Atualizada"
+        context["base_template"] = base_template
+        return context
+
+
+class AccountActivateView(View):
+    """
+    Tela pública `/account/activate/<uidb64>/<token>/`: permite ao convidado
+    definir sua própria senha forte (PCI DSS), ativa a conta e direciona para 2FA/Passkey.
+    """
+
+    template_name = "registration/account_activate.html"
+
+    @staticmethod
+    def _resolve_invited_user(uidb64: str, token: str):
+        try:
+            uid = force_str(urlsafe_base64_decode(uidb64))
+            user = User.objects.select_related("security_state").filter(pk=uid, is_active=True).first()
+        except (TypeError, ValueError, OverflowError):
+            return None, None
+
+        if user is None:
+            return None, None
+
+        state = getattr(user, "security_state", None)
+        if state is None or not state.invite_token_hash or not state.invite_expires_at:
+            return None, None
+
+        if timezone.now() > state.invite_expires_at:
+            return None, None
+
+        if not check_password(token, state.invite_token_hash):
+            return None, None
+
+        return user, state
+
+    def get(self, request, uidb64, token, *args, **kwargs):
+        user, _ = self._resolve_invited_user(uidb64, token)
+        form = AccountActivateForm(user) if user is not None else None
+        return render(
+            request,
+            self.template_name,
+            {"validlink": user is not None, "invited_user": user, "form": form},
+        )
+
+    def post(self, request, uidb64, token, *args, **kwargs):
+        user, state = self._resolve_invited_user(uidb64, token)
+        if user is None or state is None:
+            return render(
+                request,
+                self.template_name,
+                {"validlink": False, "invited_user": None, "form": None},
+                status=400,
+            )
+
+        form = AccountActivateForm(user, request.POST)
+        if not form.is_valid():
+            return render(
+                request,
+                self.template_name,
+                {"validlink": True, "invited_user": user, "form": form},
+            )
+
+        new_password = form.cleaned_data["new_password1"]
+        user.set_password(new_password)
+        user.save(update_fields=["password"])
+
+        record_and_validate_password_history(user, new_password, check_reuse=False)
+        state.must_change_password = False
+        state.password_changed_at = timezone.now()
+        state.invite_token_hash = ""
+        state.invite_expires_at = None
+        state.save(
+            update_fields=[
+                "must_change_password",
+                "password_changed_at",
+                "invite_token_hash",
+                "invite_expires_at",
+                "updated_at",
+            ]
+        )
+
+        log_security_event(
+            user,
+            SecurityAuditLog.EventType.ACCOUNT_ACTIVATED,
+            "Conta ativada via link único Zero-Knowledge com senha forte PCI DSS.",
+            request=request,
+        )
+
+        auth_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        messages.success(
+            request,
+            "Conta ativada com sucesso! Recomendamos configurar agora seu 2FA ou Chave de Acesso (Passkey).",
+        )
+        return redirect("two_factor:profile")
+
+
+# ==============================================================================
+# 6. MEU PERFIL (/account/profile/)
+# ==============================================================================
+
+
+class UserProfileView(LoginRequiredMixin, FormView):
+    """Permite editar dados pessoais exigindo senha atual ao mudar usuário ou e-mail."""
+
+    form_class = UserProfileForm
+    template_name = "security/profile.html"
+    success_url = reverse_lazy("security:profile")
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        user = self.request.user
+        base_template = "base.html"
+        if not user.is_staff:
+            portal_profile = (
+                ClientUser.objects.select_related("client")
+                .filter(user=user, idle=False, client__idle=False)
+                .first()
+            )
+            if portal_profile is not None:
+                base_template = "portal/base_portal.html"
+                context["portal_profile"] = portal_profile
+                context["portal_client"] = portal_profile.client
+
+        security_state = UserSecurityState.objects.filter(user=user).first()
+        context.update(
+            {
+                "title": "Meu Perfil",
+                "active_menu": "profile",
+                "base_template": base_template,
+                "has_totp": default_device(user) is not None,
+                "passkeys_count": user.webauthn_credentials.filter(is_active=True).count(),
+                "password_changed_at": (
+                    security_state.password_changed_at if security_state else None
+                ),
+            }
+        )
+        return context
+
+    def form_valid(self, form):
+        user = self.request.user
+        user.first_name = (form.cleaned_data["first_name"] or "").strip()
+        user.last_name = (form.cleaned_data["last_name"] or "").strip()
+        user.username = form.cleaned_data["username"].strip()
+        user.email = form.cleaned_data["email"].strip().lower()
+        user.save(update_fields=["first_name", "last_name", "username", "email"])
+
+        if form.cleaned_data.get("sensitive_changed"):
+            log_security_event(
+                user,
+                SecurityAuditLog.EventType.PROFILE_UPDATED,
+                f"Dados sensíveis do perfil atualizados (usuário='{user.username}', e-mail='{user.email}').",
+                request=self.request,
+            )
+            messages.success(
+                self.request,
+                "Perfil atualizado com sucesso! A alteração de usuário/e-mail foi registrada na auditoria.",
+            )
+        else:
+            messages.success(self.request, "Dados do perfil atualizados com sucesso!")
+
+        return super().form_valid(form)
+
+
+# ==============================================================================
+# 7. GESTÃO DE USUÁRIOS DA PLATAFORMA (/users/ — STAFF)
+# ==============================================================================
+
+
+class UserListView(StaffRequiredMixin, ListView):
+    """Listagem administrativa de usuários com filtros de tipo, status e proteção 2FA/Passkey."""
+
+    model = User
+    template_name = "users/list.html"
+    paginate_by = 25
+
+    def get_queryset(self):
+        totp_subquery = TOTPDevice.objects.filter(user_id=OuterRef("pk"), confirmed=True)
+        passkey_subquery = WebAuthnCredential.objects.filter(user_id=OuterRef("pk"), is_active=True)
+
+        qs = (
+            User.objects.select_related("security_state", "client_portal_profile__client")
+            .annotate(
+                has_totp=Exists(totp_subquery),
+                has_passkey=Exists(passkey_subquery),
+            )
+            .order_by("username")
+        )
+
+        q = (self.request.GET.get("q") or "").strip()
+        if q:
+            qs = qs.filter(
+                Q(username__icontains=q)
+                | Q(email__icontains=q)
+                | Q(first_name__icontains=q)
+                | Q(last_name__icontains=q)
+            )
+
+        user_type = (self.request.GET.get("user_type") or "").strip().lower()
+        if user_type == "staff":
+            qs = qs.filter(is_staff=True)
+        elif user_type == "portal":
+            qs = qs.filter(client_portal_profile__isnull=False)
+
+        status_filter = (self.request.GET.get("status") or "").strip().lower()
+        if status_filter == "active":
+            qs = qs.filter(is_active=True)
+        elif status_filter == "inactive":
+            qs = qs.filter(is_active=False)
+        elif status_filter == "pending":
+            qs = qs.filter(
+                security_state__invite_token_hash__gt="",
+                security_state__invite_expires_at__gte=timezone.now(),
+            )
+
+        return qs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "title": "Gestão de Usuários",
+                "active_menu": "users",
+                "selected_user_type": self.request.GET.get("user_type", ""),
+                "selected_status": self.request.GET.get("status", ""),
+                "onboarding_flash": self.request.session.pop("onboarding_credential_flash", None),
+            }
+        )
+        return context
+
+
+class StaffUserCreateView(StaffRequiredMixin, FormView):
+    """Criação de membro interno via Convite Zero-Knowledge ou Senha Temporária PCI DSS."""
+
+    form_class = StaffUserCreateForm
+    template_name = "users/form.html"
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["actor"] = self.request.user
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "title": "Novo Usuário da Equipe",
+                "active_menu": "users",
+                "return_url": reverse("users:list"),
+                "is_create": True,
+            }
+        )
+        return context
+
+    def form_valid(self, form):
+        mode = form.cleaned_data["activation_mode"]
+        is_super = (
+            bool(form.cleaned_data.get("is_superuser", False))
+            if self.request.user.is_superuser
+            else False
+        )
+
+        with transaction.atomic():
+            new_user = User.objects.create_user(
+                username=form.cleaned_data["username"],
+                email=form.cleaned_data["email"].strip().lower(),
+                first_name=(form.cleaned_data.get("first_name") or "").strip(),
+                last_name=(form.cleaned_data.get("last_name") or "").strip(),
+                is_staff=bool(form.cleaned_data.get("is_staff", True)) or is_super,
+                is_superuser=is_super,
+                is_active=True,
+            )
+
+            if mode == "temp_password":
+                temp_pwd, _ = issue_temporary_password(
+                    new_user, request=self.request, actor=self.request.user
+                )
+                self.request.session["onboarding_credential_flash"] = {
+                    "mode": "temp_password",
+                    "username": new_user.username,
+                    "value": temp_pwd,
+                }
+                messages.success(
+                    self.request,
+                    f"Usuário '{new_user.username}' criado com senha temporária PCI DSS (troca obrigatória no 1º login).",
+                )
+            else:
+                activation_url, _ = issue_account_invite(
+                    new_user, request=self.request, actor=self.request.user
+                )
+                self.request.session["onboarding_credential_flash"] = {
+                    "mode": "invite_link",
+                    "username": new_user.username,
+                    "value": activation_url,
+                }
+                messages.success(
+                    self.request,
+                    f"Usuário '{new_user.username}' criado! Convite de ativação (24h) enviado por e-mail.",
+                )
+
+        return redirect("users:list")
+
+
+class StaffUserUpdateView(StaffRequiredMixin, FormView):
+    """Edição de membro interno com trava anti-lockout."""
+
+    form_class = StaffUserUpdateForm
+    template_name = "users/form.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        self.target_user = get_object_or_404(User, pk=kwargs["pk"])
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["actor"] = self.request.user
+        kwargs["target_user"] = self.target_user
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "title": f"Editar Usuário — {self.target_user.username}",
+                "active_menu": "users",
+                "target_user": self.target_user,
+                "return_url": reverse("users:list"),
+                "is_create": False,
+            }
+        )
+        return context
+
+    def form_valid(self, form):
+        target = self.target_user
+        target.username = form.cleaned_data["username"].strip()
+        target.email = form.cleaned_data["email"].strip().lower()
+        target.first_name = (form.cleaned_data.get("first_name") or "").strip()
+        target.last_name = (form.cleaned_data.get("last_name") or "").strip()
+        target.is_staff = bool(form.cleaned_data.get("is_staff", False))
+        if self.request.user.is_superuser:
+            target.is_superuser = bool(form.cleaned_data.get("is_superuser", False))
+            if target.is_superuser:
+                target.is_staff = True
+        target.save(
+            update_fields=["username", "email", "first_name", "last_name", "is_staff", "is_superuser"]
+        )
+        messages.success(self.request, f"Usuário '{target.username}' atualizado com sucesso.")
+        return redirect("users:list")
+
+
+class UserToggleActiveView(StaffRequiredMixin, View):
+    """Ativa/inativa usuário com trava anti-lockout e revogação de sessões."""
+
+    def post(self, request, pk, *args, **kwargs):
+        target = get_object_or_404(User, pk=pk)
+
+        if target.pk == request.user.pk:
+            messages.error(request, "Operação bloqueada: você não pode inativar a própria conta.")
+            return redirect("users:list")
+
+        if target.is_active and target.is_superuser:
+            other_supers = User.objects.filter(is_superuser=True, is_active=True).exclude(
+                pk=target.pk
+            )
+            if not other_supers.exists():
+                messages.error(
+                    request,
+                    "Operação bloqueada: não é possível inativar o último superusuário ativo.",
+                )
+                return redirect("users:list")
+
+        target.is_active = not target.is_active
+        target.save(update_fields=["is_active"])
+
+        if not target.is_active:
+            invalidate_other_user_sessions(target)
+
+        label = "reativada" if target.is_active else "inativada"
+        log_security_event(
+            target,
+            SecurityAuditLog.EventType.USER_STATUS_CHANGED,
+            f"Conta {label} por {request.user.get_username()}.",
+            request=request,
+        )
+        messages.success(request, f"Conta '{target.username}' {label} com sucesso.")
+        return redirect("users:list")
+
+
+class UserForceResetView(StaffRequiredMixin, View):
+    """Dispara novo link de ativação/redefinição obrigatória (must_change_password=True)."""
+
+    def post(self, request, pk, *args, **kwargs):
+        target = get_object_or_404(User, pk=pk)
+        activation_url, state = issue_account_invite(
+            target, request=request, actor=request.user
+        )
+        state.must_change_password = True
+        state.save(update_fields=["must_change_password", "updated_at"])
+        invalidate_other_user_sessions(
+            target,
+            exclude_session_key=request.session.session_key if target.pk == request.user.pk else None,
+        )
+
+        log_security_event(
+            target,
+            SecurityAuditLog.EventType.FORCE_RESET_ISSUED,
+            f"Redefinição obrigatória de senha e novo link de ativação disparados por {request.user.get_username()}.",
+            request=request,
+        )
+        request.session["onboarding_credential_flash"] = {
+            "mode": "invite_link",
+            "username": target.username,
+            "value": activation_url,
+        }
+        messages.success(
+            request,
+            f"Novo link de ativação/redefinição (24h) gerado para '{target.username}'.",
+        )
+        return redirect("users:list")

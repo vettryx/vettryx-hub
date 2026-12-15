@@ -44,6 +44,7 @@ urlpatterns = [
     path("api/v1/releases/", include("releases.api_urls")),
     # --- Roteamento Web Próprio (White-Label UI) ---
     path("", include("common.urls")),
+    path("users/", include("security.users_urls")),
     path("portal/", include("portal.urls")),
     path("clients/", include("clients.urls")),
     path("modules/", include("modules.urls")),

@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-bold">Gestão de Usuários</h2>
+      <p class="text-xs ui-text-muted">Controle contas da equipe interna, clientes do Portal, proteção 2FA/Passkey e convites de ativação.</p>
+    </div>
+    <a href="{% url 'users:create' %}" class="rounded-xl px-4 py-2 text-sm ui-btn-primary">+ Novo Usuário</a>
+  </div>
+
+  <!-- Banner One-Time: Link de Ativação ou Senha Temporária PCI DSS -->
+  {% if onboarding_flash %}
+    <div
+      class="rounded-2xl p-5 shadow-sm ui-card ui-changelog-card-current space-y-3"
+      x-data="vettryxCopyBox"
+      data-copy-text="{{ onboarding_flash.value }}"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p class="text-sm font-bold">
+            {% if onboarding_flash.mode == 'temp_password' %}
+              Senha Temporária PCI DSS gerada para <code>{{ onboarding_flash.username }}</code>
+            {% else %}
+              Link de Ativação Zero-Knowledge (24h) gerado para <code>{{ onboarding_flash.username }}</code>
+            {% endif %}
+          </p>
+          <p class="text-xs ui-text-muted">
+            Exibido uma única vez por segurança. Copie agora caso o servidor SMTP não esteja configurado.
+          </p>
+        </div>
+        <button
+          type="button"
+          @click="copy()"
+          class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-primary"
+          x-text="copied ? 'Copiado!' : 'Copiar'"
+        >
+          Copiar
+        </button>
+      </div>
+      <div class="overflow-x-auto rounded-xl p-3 font-mono text-xs ui-card-subtle">
+        {{ onboarding_flash.value }}
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Filtros -->
+  <form method="get" class="grid grid-cols-1 gap-3 rounded-2xl p-4 ui-card sm:grid-cols-4">
+    <input
+      type="text"
+      name="q"
+      value="{{ request.GET.q|default:'' }}"
+      placeholder="Buscar nome, usuário ou e-mail..."
+      class="rounded-xl px-3.5 py-2 text-sm ui-input sm:col-span-2"
+    />
+    <select name="user_type" class="rounded-xl px-3 py-2 text-sm ui-input">
+      <option value="">Todos os tipos</option>
+      <option value="staff" {% if selected_user_type == 'staff' %}selected{% endif %}>Equipe / Staff</option>
+      <option value="portal" {% if selected_user_type == 'portal' %}selected{% endif %}>Portal do Cliente</option>
+    </select>
+    <div class="flex gap-2">
+      <select name="status" class="w-full rounded-xl px-3 py-2 text-sm ui-input">
+        <option value="">Todos os status</option>
+        <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Ativos</option>
+        <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inativos</option>
+        <option value="pending" {% if selected_status == 'pending' %}selected{% endif %}>Aguardando Ativação</option>
+      </select>
+      <button type="submit" class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-secondary">Filtrar</button>
+    </div>
+  </form>
+
+  <!-- Tabela de Usuários -->
+  <div class="rounded-2xl shadow-sm ui-card overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-left text-sm">
+        <thead class="text-xs uppercase tracking-wider ui-table-head">
+          <tr>
+            <th class="px-5 py-3">Usuário</th>
+            <th class="px-5 py-3">Papel</th>
+            <th class="px-5 py-3">Segurança (2FA/Passkey)</th>
+            <th class="px-5 py-3">Status</th>
+            <th class="px-5 py-3">Último Acesso</th>
+            <th class="px-5 py-3 text-right">Ações</th>
+          </tr>
+        </thead>
+        <tbody class="ui-divide">
+          {% for u in object_list %}
+            <tr>
+              <td class="px-5 py-3">
+                <p class="font-semibold">{{ u.username }}</p>
+                <p class="text-xs ui-text-muted">
+                  {% if u.get_full_name %}{{ u.get_full_name }} • {% endif %}{{ u.email|default:"Sem e-mail" }}
+                </p>
+              </td>
+              <td class="px-5 py-3 whitespace-nowrap space-x-1">
+                {% if u.is_superuser %}
+                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Superusuário</span>
+                {% elif u.is_staff %}
+                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-info">Staff</span>
+                {% endif %}
+                {% if u.client_portal_profile %}
+                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">
+                    Portal ({{ u.client_portal_profile.client.name }})
+                  </span>
+                {% endif %}
+              </td>
+              <td class="px-5 py-3 whitespace-nowrap">
+                {% if u.has_totp or u.has_passkey %}
+                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Protegido</span>
+                {% else %}
+                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">Sem 2FA</span>
+                {% endif %}
+              </td>
+              <td class="px-5 py-3 whitespace-nowrap">
+                {% if not u.is_active %}
+                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-danger">Inativo</span>
+                {% elif u.security_state and u.security_state.is_pending_activation %}
+                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">Aguardando Ativação</span>
+                {% else %}
+                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Ativo</span>
+                {% endif %}
+              </td>
+              <td class="px-5 py-3 font-mono text-xs ui-text-muted whitespace-nowrap">
+                {{ u.last_login|date:"d/m/Y H:i"|default:"Nunca acessou" }}
+              </td>
+              <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">
+                <a href="{% url 'users:update' u.pk %}" class="text-xs font-semibold hover:underline ui-text-secondary">Editar</a>
+                <form
+                  method="post"
+                  action="{% url 'users:force_reset' u.pk %}"
+                  class="inline"
+                  data-confirm="Gerar novo link de ativação/redefinição obrigatória (24h) para '{{ u.username }}'?"
+                >
+                  {% csrf_token %}
+                  <button type="submit" class="text-xs font-semibold hover:underline ui-text-muted">Resetar Senha</button>
+                </form>
+                {% if u.pk != request.user.pk %}
+                  <form
+                    method="post"
+                    action="{% url 'users:toggle_active' u.pk %}"
+                    class="inline"
+                    data-confirm="{% if u.is_active %}Inativar{% else %}Reativar{% endif %} a conta '{{ u.username }}'?"
+                  >
+                    {% csrf_token %}
+                    <button type="submit" class="text-xs font-semibold hover:underline ui-text-danger">
+                      {% if u.is_active %}Inativar{% else %}Reativar{% endif %}
+                    </button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6" class="px-5 py-8 text-center text-sm ui-text-muted">Nenhum usuário encontrado.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

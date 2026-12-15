@@ -20,9 +20,11 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from clients.models import Client
+from common.validators import PCIPasswordComplexityValidator
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -33,7 +35,14 @@ from portal.models import ClientUser
 from rest_framework import status
 from webauthn.helpers import bytes_to_base64url
 
-from security.models import SecurityAuditLog, SecurityRecoveryRequest, WebAuthnCredential
+from security.models import (
+    PasswordHistory,
+    SecurityAuditLog,
+    SecurityRecoveryRequest,
+    UserSecurityState,
+    WebAuthnCredential,
+    record_and_validate_password_history,
+)
 from security.views import (
     SESSION_AUTH_CHALLENGE,
     SESSION_AUTH_EXPIRES,
@@ -461,3 +470,207 @@ class PasswordResetRecoveryAndCLITests(TestCase):
                 event_type=SecurityAuditLog.EventType.CLI_2FA_RESET,
             ).exists()
         )
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class PCIPasswordProfileAndUsersManagementTests(TestCase):
+    """Cobre PCI DSS 4.0, PasswordHistory, ForcePasswordChangeMiddleware, Perfil e /users/."""
+
+    def setUp(self):
+        self.admin_pwd = f"Vettryx#Admin9{uuid.uuid4().hex[:6]}"
+        self.admin_user = User.objects.create_superuser(
+            username="pci_superadmin",
+            email="admin@vettryx.com.br",
+            password=self.admin_pwd,
+        )
+
+    def test_pci_validator_and_password_history_block_weak_and_reused_passwords(self):
+        validator = PCIPasswordComplexityValidator()
+
+        weak_cases = [
+            "Curta#1a",              # < 12 chars
+            "todasminusculas1!",     # sem maiúscula
+            "TODASMAIUSCULAS1!",     # sem minúscula
+            "SemDigitoForte!@#",     # sem número
+            "SemSimboloForte123",    # sem símbolo especial
+        ]
+        for weak in weak_cases:
+            with self.assertRaises(ValidationError):
+                validator.validate(weak)
+
+        validator.validate("SenhaForte#PCI2026!")
+
+        # Histórico bloqueia reutilização das últimas 4 senhas e mantém exatamente 4 registros
+        passwords = [f"Vettryx#Hist{idx}A!99" for idx in range(1, 6)]
+        for pwd in passwords[:4]:
+            record_and_validate_password_history(self.admin_user, pwd)
+            self.admin_user.set_password(pwd)
+            self.admin_user.save(update_fields=["password"])
+
+        self.assertEqual(PasswordHistory.objects.filter(user=self.admin_user).count(), 4)
+        with self.assertRaises(ValidationError):
+            record_and_validate_password_history(self.admin_user, passwords[0])
+
+        # 5ª senha nova é aceita e rotaciona o histórico mantendo 4
+        record_and_validate_password_history(self.admin_user, passwords[4])
+        self.assertEqual(PasswordHistory.objects.filter(user=self.admin_user).count(), 4)
+
+    def test_force_password_change_middleware_redirects_and_releases_after_change(self):
+        temp_pwd = f"Vettryx#Temp9{uuid.uuid4().hex[:6]}"
+        staff = User.objects.create_user(
+            username="forced_staff",
+            email="forced@vettryx.com.br",
+            password=temp_pwd,
+            is_staff=True,
+        )
+        UserSecurityState.objects.create(user=staff, must_change_password=True)
+        self.client.force_login(staff)
+
+        # Bloqueia dashboard redirecionando para /account/password/change/
+        blocked_resp = self.client.get(reverse("common:dashboard"))
+        self.assertRedirects(
+            blocked_resp,
+            reverse("security:password_change"),
+            fetch_redirect_response=False,
+        )
+
+        # /theme.css continua acessível
+        self.assertEqual(
+            self.client.get(reverse("common:theme_css")).status_code,
+            status.HTTP_200_OK,
+        )
+
+        # Troca de senha libera o acesso e grava auditoria + histórico
+        new_pwd = f"Vettryx#New9{uuid.uuid4().hex[:6]}!"
+        change_resp = self.client.post(
+            reverse("security:password_change"),
+            data={
+                "old_password": temp_pwd,
+                "new_password1": new_pwd,
+                "new_password2": new_pwd,
+            },
+        )
+        self.assertRedirects(change_resp, reverse("security:password_change_done"))
+        staff.security_state.refresh_from_db()
+        self.assertFalse(staff.security_state.must_change_password)
+        self.assertIsNotNone(staff.security_state.password_changed_at)
+        self.assertEqual(PasswordHistory.objects.filter(user=staff).count(), 1)
+        self.assertTrue(
+            SecurityAuditLog.objects.filter(
+                user=staff,
+                event_type=SecurityAuditLog.EventType.PASSWORD_CHANGED,
+            ).exists()
+        )
+
+        # Agora a dashboard abre normalmente (200)
+        self.assertEqual(
+            self.client.get(reverse("common:dashboard")).status_code,
+            status.HTTP_200_OK,
+        )
+
+    def test_profile_requires_current_password_on_email_or_username_change(self):
+        self.client.force_login(self.admin_user)
+        profile_url = reverse("security:profile")
+
+        # Alterar e-mail sem senha atual -> erro de formulário
+        bad_resp = self.client.post(
+            profile_url,
+            data={
+                "first_name": "André",
+                "last_name": "Ventura",
+                "username": self.admin_user.username,
+                "email": "novo@vettryx.com.br",
+                "current_password": "",
+            },
+        )
+        self.assertEqual(bad_resp.status_code, status.HTTP_200_OK)
+        self.assertIn("current_password", bad_resp.context["form"].errors)
+
+        # Com senha atual correta -> atualiza e grava auditoria
+        ok_resp = self.client.post(
+            profile_url,
+            data={
+                "first_name": "André",
+                "last_name": "Ventura",
+                "username": self.admin_user.username,
+                "email": "novo@vettryx.com.br",
+                "current_password": self.admin_pwd,
+            },
+            follow=True,
+        )
+        self.assertEqual(ok_resp.status_code, status.HTTP_200_OK)
+        self.admin_user.refresh_from_db()
+        self.assertEqual(self.admin_user.email, "novo@vettryx.com.br")
+        self.assertTrue(
+            SecurityAuditLog.objects.filter(
+                user=self.admin_user,
+                event_type=SecurityAuditLog.EventType.PROFILE_UPDATED,
+            ).exists()
+        )
+
+    def test_users_management_invite_activation_and_anti_lockout(self):
+        self.client.force_login(self.admin_user)
+
+        # 1. Criação de staff via convite Zero-Knowledge
+        create_resp = self.client.post(
+            reverse("users:create"),
+            data={
+                "username": "equipe_dev",
+                "email": "dev@vettryx.com.br",
+                "first_name": "Dev",
+                "last_name": "Vettryx",
+                "is_staff": True,
+                "activation_mode": "invite_link",
+            },
+            follow=True,
+        )
+        self.assertEqual(create_resp.status_code, status.HTTP_200_OK)
+        self.assertContains(create_resp, "equipe_dev")
+        self.assertEqual(len(mail.outbox), 1)
+
+        invited = User.objects.get(username="equipe_dev")
+        self.assertFalse(invited.has_usable_password())
+        self.assertTrue(invited.security_state.is_pending_activation)
+
+        # Extrai link de ativação do e-mail e conclui ativação com senha PCI DSS
+        match = re.search(r"/account/activate/([^/\s]+)/([^/\s]+)/", mail.outbox[0].body)
+        self.assertIsNotNone(match)
+        activate_url = reverse(
+            "security:account_activate",
+            kwargs={"uidb64": match.group(1), "token": match.group(2)},
+        )
+
+        self.client.logout()
+        strong_pwd = f"Vettryx#Act9{uuid.uuid4().hex[:6]}!"
+        act_resp = self.client.post(
+            activate_url,
+            data={"new_password1": strong_pwd, "new_password2": strong_pwd},
+        )
+        self.assertRedirects(act_resp, reverse("two_factor:profile"), fetch_redirect_response=False)
+        invited.refresh_from_db()
+        self.assertTrue(invited.check_password(strong_pwd))
+        self.assertTrue(
+            SecurityAuditLog.objects.filter(
+                user=invited,
+                event_type=SecurityAuditLog.EventType.ACCOUNT_ACTIVATED,
+            ).exists()
+        )
+
+        # 2. Trava anti-lockout: superusuário não consegue desativar a própria conta
+        self.client.force_login(self.admin_user)
+        self_toggle = self.client.post(
+            reverse("users:toggle_active", args=[self.admin_user.pk]),
+            follow=True,
+        )
+        self.assertEqual(self_toggle.status_code, status.HTTP_200_OK)
+        self.admin_user.refresh_from_db()
+        self.assertTrue(self.admin_user.is_active)
+
+        # Consegue inativar outro usuário normalmente
+        other_toggle = self.client.post(
+            reverse("users:toggle_active", args=[invited.pk]),
+            follow=True,
+        )
+        self.assertEqual(other_toggle.status_code, status.HTTP_200_OK)
+        invited.refresh_from_db()
+        self.assertFalse(invited.is_active)

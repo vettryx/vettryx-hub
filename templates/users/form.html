@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-6">
+  <div class="flex items-center justify-between">
+    <h2 class="text-xl font-bold">{{ title }}</h2>
+    <a href="{{ return_url }}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-ghost">&larr; Voltar</a>
+  </div>
+
+  <form method="post" class="space-y-5 rounded-2xl p-6 shadow-sm ui-card">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="rounded-xl px-4 py-3 text-xs ui-badge-danger">
+        {% for error in form.non_field_errors %}
+          <p>{{ error }}</p>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {% for field in form %}
+        {% if field.field.widget.input_type == 'checkbox' %}
+          <label class="flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-sm ui-card-subtle sm:col-span-2">
+            {{ field }}
+            <span class="font-medium">{{ field.label }}</span>
+            {% for error in field.errors %}
+              <span class="text-xs ui-text-danger">{{ error }}</span>
+            {% endfor %}
+          </label>
+        {% else %}
+          <div class="{% if field.name == 'activation_mode' %}sm:col-span-2{% endif %}">
+            <label for="{{ field.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+              {{ field.label }}
+            </label>
+            {{ field }}
+            {% for error in field.errors %}
+              <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+    <div class="flex justify-end gap-3 pt-2">
+      <a href="{{ return_url }}" class="rounded-xl px-4 py-2.5 text-sm font-medium ui-btn-ghost">Cancelar</a>
+      <button type="submit" class="rounded-xl px-6 py-2.5 text-sm ui-btn-primary">
+        {% if is_create %}Criar Usuário{% else %}Salvar Alterações{% endif %}
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}
