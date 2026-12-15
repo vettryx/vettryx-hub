@@ -509,6 +509,12 @@ class ReleasePublishCIAPITests(TempMediaMixin, APITestCase):
                     "version": "1.0.0",
                     "changelog": "- Pacote republicado com hotfix",
                     "overwrite": "true",
+                    "repository_url": "https://github.com/vettryx/vettryx-wp-core",
+                    "tech_stack": '{"language": "PHP 8.3", "framework": "WordPress 6.7"}',
+                    "dependencies_health": (
+                        '[{"name": "monolog/monolog", "current": "3.5.0", '
+                        '"latest": "3.7.0", "outdated": true}]'
+                    ),
                     "package_file": SimpleUploadedFile("vettryx-wp-core-1.0.0.zip", v1_new_bytes),
                 },
                 format="multipart",
@@ -518,6 +524,11 @@ class ReleasePublishCIAPITests(TempMediaMixin, APITestCase):
             self.assertEqual(resp_overwrite.data["sha256"], expected_new_hash)
             self.assertEqual(resp_overwrite.data["file_size"], len(v1_new_bytes))
             self.assertEqual(Release.objects.count(), 1)
+            self.module.refresh_from_db()
+            self.assertEqual(self.module.repository_url, "https://github.com/vettryx/vettryx-wp-core")
+            self.assertEqual(self.module.tech_stack["language"], "PHP 8.3")
+            self.assertEqual(self.module.outdated_libraries_count, 1)
+            self.assertIsNotNone(self.module.metadata_synced_at)
             rel = Release.objects.get()
             self.assertEqual(rel.sha256, expected_new_hash)
             self.assertIn("hotfix", rel.changelog)

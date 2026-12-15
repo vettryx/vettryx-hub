@@ -24,7 +24,7 @@
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {% for field in form %}
         <div
-          class="{% if field.name == 'name' or field.name == 'notes' or field.name == 'parent_core' %}sm:col-span-2{% endif %}"
+          class="{% if field.name == 'name' or field.name == 'notes' or field.name == 'parent_core' or field.name == 'repository_url' or field.name == 'depends_on' %}sm:col-span-2{% endif %}"
           data-field-wrapper="{{ field.name }}"
         >
           <label for="{{ field.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
@@ -34,6 +34,10 @@
           {% if field.name == 'parent_core' %}
             <p class="mt-1 text-xs ui-text-muted">
               Obrigatório para Addons/Extensões (filtrado pela plataforma selecionada). Deixe vazio para módulos Core.
+            </p>
+          {% elif field.name == 'depends_on' %}
+            <p class="mt-1 text-xs ui-text-muted">
+              Opcional: selecione módulos da mesma plataforma dos quais este módulo depende (Ctrl/Cmd para múltipla seleção).
             </p>
           {% endif %}
           {% for error in field.errors %}

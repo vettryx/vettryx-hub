@@ -147,6 +147,66 @@ jobs:
           echo "zip_path=${ZIP_PATH}" >> "${GITHUB_OUTPUT}"
           ls -lh "${ZIP_PATH}"
 
+      - name: Coletar stack e saúde de dependências (Python / PHP / Node)
+        id: intel
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+
+          tech_stack = {}
+          deps_health = []
+
+          if Path("pyproject.toml").is_file():
+              tech_stack["language"] = "Python"
+              tech_stack["framework"] = "Django / VETTRYX OS"
+              try:
+                  proc = subprocess.run(
+                      ["poetry", "show", "--outdated", "--format=json"],
+                      capture_output=True,
+                      text=True,
+                      timeout=45,
+                      check=False,
+                  )
+                  if proc.returncode == 0 and proc.stdout.strip():
+                      items = json.loads(proc.stdout)
+                      for item in items if isinstance(items, list) else []:
+                          deps_health.append({
+                              "name": item.get("name", ""),
+                              "current": item.get("version", ""),
+                              "latest": item.get("latest", ""),
+                              "outdated": True,
+                          })
+              except Exception:
+                  pass
+          elif Path("composer.json").is_file():
+              tech_stack["language"] = "PHP"
+              tech_stack["framework"] = "WordPress / Composer"
+              try:
+                  cdata = json.loads(Path("composer.json").read_text(encoding="utf-8"))
+                  for pkg, ver in (cdata.get("require") or {}).items():
+                      if pkg == "php" or pkg.startswith("ext-"):
+                          continue
+                      deps_health.append({"name": pkg, "current": str(ver), "latest": str(ver), "outdated": False})
+              except Exception:
+                  pass
+          elif Path("package.json").is_file():
+              tech_stack["language"] = "JavaScript / TypeScript"
+              tech_stack["framework"] = "Node.js"
+              try:
+                  pdata = json.loads(Path("package.json").read_text(encoding="utf-8"))
+                  for pkg, ver in (pdata.get("dependencies") or {}).items():
+                      deps_health.append({"name": pkg, "current": str(ver), "latest": str(ver), "outdated": False})
+              except Exception:
+                  pass
+
+          Path("/tmp/tech_stack.json").write_text(json.dumps(tech_stack), encoding="utf-8")
+          Path("/tmp/dependencies_health.json").write_text(json.dumps(deps_health), encoding="utf-8")
+          PY
+
       - name: Publicar pacote no VETTRYX Hub
         env:
           VETTRYX_HUB_URL: ${{ secrets.VETTRYX_HUB_URL }}
@@ -161,6 +221,9 @@ jobs:
 
           HUB_URL="${VETTRYX_HUB_URL%/}"
           CHANGELOG_TEXT="$(cat /tmp/release_changelog.txt)"
+          TECH_STACK_JSON="$(cat /tmp/tech_stack.json)"
+          DEPS_HEALTH_JSON="$(cat /tmp/dependencies_health.json)"
+          REPO_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
 
           curl -f -sS -X POST "${HUB_URL}/api/v1/releases/publish/" \
             -H "Authorization: Bearer ${VETTRYX_CI_PUBLISH_TOKEN}" \
@@ -169,6 +232,9 @@ jobs:
             -F "channel=${CHANNEL}" \
             -F "min_platform_version=${MIN_PLATFORM_VERSION}" \
             -F "changelog=${CHANGELOG_TEXT}" \
+            -F "repository_url=${REPO_URL}" \
+            -F "tech_stack=${TECH_STACK_JSON}" \
+            -F "dependencies_health=${DEPS_HEALTH_JSON}" \
             -F "is_active=true" \
             -F "package_file=@${ZIP_PATH}"
           echo ""

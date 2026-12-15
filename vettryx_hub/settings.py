@@ -352,8 +352,9 @@ AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_TEMPLATE = None  # Usa o padrão do Django ou define um template seu depois
 AXES_LOCKOUT_PARAMETERS = ["username", "ip_address"]
 
-# --- TOKEN CI/CD DE PUBLICAÇÃO AUTOMÁTICA DE RELEASES ---
+# --- TOKEN CI/CD DE PUBLICAÇÃO AUTOMÁTICA DE RELEASES & GITHUB SYNC ---
 VETTRYX_CI_PUBLISH_TOKEN = os.getenv("VETTRYX_CI_PUBLISH_TOKEN", "").strip()
+GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip()
 
 # --- CONFIGURAÇÕES DO DJANGO REST FRAMEWORK (API) ---
 REST_FRAMEWORK = {

@@ -30,8 +30,9 @@ from django.utils import timezone
 from django.views import View
 from licenses.models import LicenseModulePermission
 from modules.models import Module
+from modules.services import apply_module_metadata, parse_json_payload
 from rest_framework import status
-from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -242,10 +243,30 @@ class ReleasePublishAPIView(APIView):
     authentication_classes = [CIPublishTokenAuthentication]
     permission_classes = [HasCIPublishTokenPermission]
     throttle_classes = [ReleasesPublishRateThrottle]
-    parser_classes = [MultiPartParser, FormParser]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     @staticmethod
-    def _validate_payload(request):
+    def _validate_optional_metadata(data):
+        tech_stack, stack_err = parse_json_payload(data.get("tech_stack"), dict)
+        if stack_err:
+            return None, f"Campo 'tech_stack' inválido: {stack_err}"
+
+        deps_health, health_err = parse_json_payload(data.get("dependencies_health"), list)
+        if health_err:
+            return None, f"Campo 'dependencies_health' inválido: {health_err}"
+
+        repo_url = data.get("repository_url")
+        return (
+            {
+                "repository_url": str(repo_url).strip() if repo_url else None,
+                "tech_stack": tech_stack,
+                "dependencies_health": deps_health,
+            },
+            None,
+        )
+
+    @classmethod
+    def _validate_payload(cls, request):
         data = request.data
         module_slug = (data.get("module_slug") or "").strip().lower()
         version = (data.get("version") or "").strip()
@@ -274,6 +295,10 @@ class ReleasePublishAPIView(APIView):
         if error is not None:
             return None, error
 
+        meta, meta_err = cls._validate_optional_metadata(data)
+        if meta_err is not None:
+            return None, meta_err
+
         changelog = data.get("changelog")
         if changelog is None:
             changelog = data.get("release_notes", "")
@@ -289,6 +314,7 @@ class ReleasePublishAPIView(APIView):
                 "is_active": _parse_bool_flag(data.get("is_active"), default=True),
                 "is_mandatory": _parse_bool_flag(data.get("is_mandatory"), default=False),
                 "overwrite": _parse_bool_flag(data.get("overwrite"), default=False),
+                **meta,
             },
             None,
         )
@@ -343,6 +369,13 @@ class ReleasePublishAPIView(APIView):
                 idle=False,
             )
             http_status = status.HTTP_201_CREATED
+
+        apply_module_metadata(
+            module,
+            repository_url=parsed["repository_url"],
+            tech_stack=parsed["tech_stack"],
+            dependencies_health=parsed["dependencies_health"],
+        )
 
         return Response(
             {

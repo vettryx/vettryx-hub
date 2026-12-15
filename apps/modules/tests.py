@@ -7,11 +7,17 @@ Caminho: apps/modules/tests.py
 Suíte de testes para regras do catálogo de módulos.
 """
 
+import json
+import tempfile
+from unittest.mock import MagicMock, patch
+
 from common.models import AuxModuleType, AuxPlatform
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.urls import reverse
+from releases.models import Release
 from rest_framework import status
 
 from modules.forms import ModuleForm
@@ -173,3 +179,187 @@ class ModuleModelTests(TestCase):
         form_resp = self.client.get(reverse("modules:create"))
         self.assertEqual(form_resp.status_code, status.HTTP_200_OK)
         self.assertContains(form_resp, "vettryxModuleForm")
+
+    def test_dependency_graph_validation_and_properties(self):
+        addon_a = Module.objects.create(
+            name="WP Cache Pro",
+            platform=self.platform_wp,
+            module_type=self.addon_type,
+            parent_core=self.wp_core,
+            slug="wp-cache-pro",
+            dependencies_health=[
+                {"name": "monolog/monolog", "current": "3.5.0", "latest": "3.7.0", "outdated": True},
+                {"name": "psr/log", "current": "3.0.0", "latest": "3.0.0", "outdated": False},
+            ],
+        )
+        addon_b = Module.objects.create(
+            name="WP Speed",
+            platform=self.platform_wp,
+            module_type=self.addon_type,
+            parent_core=self.wp_core,
+            slug="wp-speed",
+        )
+        self.assertEqual(addon_a.outdated_libraries_count, 1)
+        self.assertEqual(addon_a.monitored_libraries_count, 2)
+
+        # Dependência na mesma plataforma é válida
+        addon_b.depends_on.add(addon_a)
+        addon_b.full_clean()
+
+        # Auto-dependência deve falhar
+        addon_a.depends_on.add(addon_a)
+        with self.assertRaises(ValidationError) as ctx_self:
+            addon_a.full_clean()
+        self.assertIn("depends_on", ctx_self.exception.message_dict)
+        addon_a.depends_on.clear()
+
+        # Dependência de outra plataforma deve falhar
+        addon_a.depends_on.add(self.os_core)
+        with self.assertRaises(ValidationError) as ctx_cross:
+            addon_a.full_clean()
+        self.assertIn("depends_on", ctx_cross.exception.message_dict)
+        addon_a.depends_on.clear()
+
+        # latest_release ordena corretamente por SemVer (1.10.0 > 1.2.0)
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                Release.objects.create(
+                    module=self.wp_core,
+                    version="1.2.0",
+                    is_published=True,
+                    package_file=SimpleUploadedFile("wp-1.2.0.zip", b"v12"),
+                )
+                r_latest = Release.objects.create(
+                    module=self.wp_core,
+                    version="1.10.0",
+                    is_published=True,
+                    package_file=SimpleUploadedFile("wp-1.10.0.zip", b"v110"),
+                )
+                self.assertEqual(self.wp_core.latest_release.pk, r_latest.pk)
+
+    def test_module_detail_overview_and_github_sync_endpoint(self):
+        user = User.objects.create_user(username="mod_overview_staff", is_staff=True)
+        self.client.force_login(user)
+
+        self.wp_core.repository_url = "https://github.com/vettryx/vettryx-wp-core"
+        self.wp_core.tech_stack = {"language": "PHP 8.3", "framework": "WordPress 6.6"}
+        self.wp_core.dependencies_health = [
+            {"name": "guzzlehttp/guzzle", "current": "7.8.0", "latest": "7.9.2", "outdated": True}
+        ]
+        self.wp_core.save()
+
+        addon = Module.objects.create(
+            name="WP Analytics",
+            platform=self.platform_wp,
+            module_type=self.addon_type,
+            parent_core=self.wp_core,
+            slug="wp-analytics",
+        )
+        addon.depends_on.add(self.wp_core)
+
+        detail_resp = self.client.get(reverse("modules:detail", args=[self.wp_core.pk]))
+        self.assertEqual(detail_resp.status_code, status.HTTP_200_OK)
+        self.assertContains(detail_resp, "VETTRYX WP Core")
+        self.assertContains(detail_resp, "PHP 8.3")
+        self.assertContains(detail_resp, "guzzlehttp/guzzle")
+        self.assertContains(detail_resp, "WP Analytics")
+
+        # POST /modules/<pk>/sync-github/ mockando GitHub API + zipball
+        mock_repo = MagicMock(status_code=200)
+        mock_repo.json.return_value = {
+            "html_url": "https://github.com/vettryx/vettryx-wp-core",
+            "description": "Plugin core oficial da VETTRYX Tech",
+            "language": "PHP",
+        }
+        mock_release = MagicMock(status_code=200)
+        mock_release.json.return_value = {
+            "tag_name": "v2.1.0",
+            "body": "- Suporte ao PHP 8.3",
+            "prerelease": False,
+            "draft": False,
+            "assets": [],
+            "zipball_url": "https://api.github.com/repos/vettryx/vettryx-wp-core/zipball/v2.1.0",
+        }
+        mock_zip = MagicMock(status_code=200, content=b"PK\x03\x04github-release-v2.1.0")
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with (
+                override_settings(MEDIA_ROOT=tmp_media),
+                patch(
+                    "modules.services.requests.get",
+                    side_effect=[mock_repo, mock_release, mock_zip],
+                ),
+            ):
+                sync_resp = self.client.post(
+                    reverse("modules:sync_github", args=[self.wp_core.pk]),
+                    follow=True,
+                )
+
+        self.assertEqual(sync_resp.status_code, status.HTTP_200_OK)
+        self.wp_core.refresh_from_db()
+        self.assertIsNotNone(self.wp_core.metadata_synced_at)
+        self.assertTrue(Release.objects.filter(module=self.wp_core, version="2.1.0").exists())
+
+    def test_module_metadata_sync_api_endpoint(self):
+        ci_token = f"ci-meta-{self.wp_core.pk}-token"
+        addon = Module.objects.create(
+            name="WP Forms",
+            platform=self.platform_wp,
+            module_type=self.addon_type,
+            parent_core=self.wp_core,
+            slug="wp-forms",
+        )
+        url = reverse("modules_api:api_sync_metadata")
+
+        with override_settings(VETTRYX_CI_PUBLISH_TOKEN=ci_token):
+            # Sem token -> 401/403
+            unauth_resp = self.client.post(
+                url,
+                data=json.dumps({"module_slug": addon.slug}),
+                content_type="application/json",
+            )
+            self.assertIn(
+                unauth_resp.status_code,
+                (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN),
+            )
+
+            # Payload válido com token CI/CD -> 200
+            ok_resp = self.client.post(
+                url,
+                data=json.dumps(
+                    {
+                        "module_slug": addon.slug,
+                        "repository_url": "https://github.com/vettryx/wp-forms",
+                        "tech_stack": {"language": "PHP 8.3", "framework": "WordPress 6.7"},
+                        "dependencies_health": [
+                            {
+                                "name": "symfony/mailer",
+                                "current": "7.0.0",
+                                "latest": "7.2.0",
+                                "outdated": True,
+                            }
+                        ],
+                        "depends_on": [self.wp_core.slug],
+                    }
+                ),
+                content_type="application/json",
+                HTTP_AUTHORIZATION=f"Bearer {ci_token}",
+            )
+            self.assertEqual(ok_resp.status_code, status.HTTP_200_OK)
+            addon.refresh_from_db()
+            self.assertEqual(addon.repository_url, "https://github.com/vettryx/wp-forms")
+            self.assertEqual(addon.tech_stack["language"], "PHP 8.3")
+            self.assertEqual(addon.outdated_libraries_count, 1)
+            self.assertEqual(
+                list(addon.depends_on.values_list("slug", flat=True)), [self.wp_core.slug]
+            )
+            self.assertIsNotNone(addon.metadata_synced_at)
+
+            # Dependência cross-platform -> 400
+            cross_resp = self.client.post(
+                url,
+                data=json.dumps({"module_slug": addon.slug, "depends_on": [self.os_core.slug]}),
+                content_type="application/json",
+                HTTP_AUTHORIZATION=f"Bearer {ci_token}",
+            )
+            self.assertEqual(cross_resp.status_code, status.HTTP_400_BAD_REQUEST)

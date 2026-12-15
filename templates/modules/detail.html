@@ -1,0 +1,354 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="space-y-6" x-data="vettryxTabs" data-default-tab="overview">
+  <!-- Cabeçalho & Ações -->
+  <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div class="min-w-0 space-y-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-2xl font-bold">{{ object.name }}</h2>
+          <span class="rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold ui-badge-info">
+            {{ object.slug }}
+          </span>
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-info">
+            {{ object.platform.name }}
+          </span>
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {% if object.is_core %}ui-badge-active{% else %}ui-badge-muted{% endif %}">
+            {{ object.module_type.name }}
+          </span>
+          {% if object.idle %}
+            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Inativo</span>
+          {% else %}
+            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Ativo</span>
+          {% endif %}
+        </div>
+
+        {% if object.notes %}
+          <p class="max-w-3xl text-sm ui-text-muted">{{ object.notes }}</p>
+        {% endif %}
+
+        <div class="flex flex-wrap items-center gap-4 text-xs ui-text-muted">
+          {% if object.parent_core %}
+            <span>
+              Core Pai:
+              <a href="{% url 'modules:detail' object.parent_core_id %}" class="font-semibold hover:underline ui-text-secondary">
+                {{ object.parent_core.name }}
+              </a>
+            </span>
+          {% endif %}
+          {% if object.repository_url %}
+            <a
+              href="{{ object.repository_url }}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1 font-semibold hover:underline ui-text-secondary"
+            >
+              <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+              </svg>
+              <span>{{ object.repository_url }}</span>
+            </a>
+          {% endif %}
+          <span>
+            Última sincronização técnica:
+            <strong class="font-mono ui-text">
+              {{ object.metadata_synced_at|date:"d/m/Y H:i"|default:"Ainda não sincronizado" }}
+            </strong>
+          </span>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <a href="{{ return_url }}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-ghost">&larr; Voltar</a>
+        <a href="{% url 'modules:update' object.pk %}" class="rounded-xl px-3.5 py-2 text-xs font-semibold ui-btn-secondary">Editar</a>
+        <form method="post" action="{% url 'modules:sync_github' object.pk %}" class="inline">
+          {% csrf_token %}
+          <button type="submit" class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-primary">
+            Sincronizar GitHub
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- KPIs Rápidos do Módulo -->
+    <div class="grid grid-cols-2 gap-3 pt-2 sm:grid-cols-4 ui-border-t">
+      <div class="rounded-xl p-3.5 ui-card-subtle">
+        <p class="text-[11px] font-semibold uppercase tracking-wider ui-text-muted">Última Versão</p>
+        <p class="mt-1 font-mono text-lg font-extrabold ui-text-accent">
+          {% if latest_release %}v{{ latest_release.version }}{% else %}Sem release{% endif %}
+        </p>
+      </div>
+      <div class="rounded-xl p-3.5 ui-card-subtle">
+        <p class="text-[11px] font-semibold uppercase tracking-wider ui-text-muted">Licenças Ativas</p>
+        <p class="mt-1 text-lg font-extrabold ui-text-secondary">{{ active_licenses_count }}</p>
+      </div>
+      <div class="rounded-xl p-3.5 ui-card-subtle">
+        <p class="text-[11px] font-semibold uppercase tracking-wider ui-text-muted">Bibliotecas Monitoradas</p>
+        <p class="mt-1 text-lg font-extrabold">{{ monitored_count }}</p>
+      </div>
+      <div class="rounded-xl p-3.5 ui-card-subtle">
+        <p class="text-[11px] font-semibold uppercase tracking-wider ui-text-muted">Desatualizadas</p>
+        <p class="mt-1 text-lg font-extrabold {% if outdated_count > 0 %}ui-text-warning{% else %}ui-text-accent{% endif %}">
+          {{ outdated_count }}
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Navegação por Abas -->
+  <div class="flex flex-wrap gap-2">
+    <button
+      type="button"
+      @click="select('overview')"
+      class="rounded-xl px-4 py-2 text-xs font-semibold transition"
+      :class="isActive('overview') ? 'ui-btn-primary' : 'ui-btn-ghost'"
+    >
+      Grafo de Dependências
+    </button>
+    <button
+      type="button"
+      @click="select('stack')"
+      class="rounded-xl px-4 py-2 text-xs font-semibold transition"
+      :class="isActive('stack') ? 'ui-btn-primary' : 'ui-btn-ghost'"
+    >
+      Stack &amp; Bibliotecas ({{ monitored_count }})
+    </button>
+    <button
+      type="button"
+      @click="select('releases')"
+      class="rounded-xl px-4 py-2 text-xs font-semibold transition"
+      :class="isActive('releases') ? 'ui-btn-primary' : 'ui-btn-ghost'"
+    >
+      Releases &amp; Histórico ({{ ordered_releases|length }})
+    </button>
+  </div>
+
+  <!-- Aba 1: Grafo de Dependências -->
+  <div x-show="isActive('overview')" class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <!-- Depende de -->
+    <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
+      <div>
+        <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Depende de</h3>
+        <p class="text-xs ui-text-muted">Core base e módulos exigidos para o funcionamento deste módulo.</p>
+      </div>
+
+      <ul class="space-y-2.5 text-sm">
+        {% if object.parent_core %}
+          <li class="flex items-center justify-between gap-3 rounded-xl px-4 py-3 ui-card-subtle">
+            <div>
+              <a href="{% url 'modules:detail' object.parent_core_id %}" class="font-semibold hover:underline ui-text-secondary">
+                {{ object.parent_core.name }}
+              </a>
+              <p class="font-mono text-xs ui-text-muted">{{ object.parent_core.slug }}</p>
+            </div>
+            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Core Pai</span>
+          </li>
+        {% endif %}
+
+        {% for dep in dependencies_list %}
+          <li class="flex items-center justify-between gap-3 rounded-xl px-4 py-3 ui-card-subtle">
+            <div>
+              <a href="{% url 'modules:detail' dep.pk %}" class="font-semibold hover:underline ui-text-secondary">
+                {{ dep.name }}
+              </a>
+              <p class="font-mono text-xs ui-text-muted">{{ dep.slug }} &middot; {{ dep.platform.name }}</p>
+            </div>
+            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-info">Dependência</span>
+          </li>
+        {% empty %}
+          {% if not object.parent_core %}
+            <li class="rounded-xl px-4 py-4 text-xs ui-card-subtle ui-text-muted">
+              Este módulo não possui dependências cadastradas.
+            </li>
+          {% endif %}
+        {% endfor %}
+      </ul>
+    </div>
+
+    <!-- Dependentes (Quem depende deste módulo) -->
+    <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
+      <div>
+        <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Dependentes</h3>
+        <p class="text-xs ui-text-muted">Addons filhos e módulos que dependem diretamente deste módulo.</p>
+      </div>
+
+      <ul class="space-y-2.5 text-sm">
+        {% for addon in dependents_addons %}
+          <li class="flex items-center justify-between gap-3 rounded-xl px-4 py-3 ui-card-subtle">
+            <div>
+              <a href="{% url 'modules:detail' addon.pk %}" class="font-semibold hover:underline ui-text-secondary">
+                {{ addon.name }}
+              </a>
+              <p class="font-mono text-xs ui-text-muted">{{ addon.slug }} &middot; {{ addon.module_type.name }}</p>
+            </div>
+            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Addon Filho</span>
+          </li>
+        {% endfor %}
+
+        {% for req_mod in dependents_required_by %}
+          <li class="flex items-center justify-between gap-3 rounded-xl px-4 py-3 ui-card-subtle">
+            <div>
+              <a href="{% url 'modules:detail' req_mod.pk %}" class="font-semibold hover:underline ui-text-secondary">
+                {{ req_mod.name }}
+              </a>
+              <p class="font-mono text-xs ui-text-muted">{{ req_mod.slug }} &middot; {{ req_mod.platform.name }}</p>
+            </div>
+            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-info">Dependente</span>
+          </li>
+        {% endfor %}
+
+        {% if not dependents_addons and not dependents_required_by %}
+          <li class="rounded-xl px-4 py-4 text-xs ui-card-subtle ui-text-muted">
+            Nenhum outro módulo depende deste módulo até o momento.
+          </li>
+        {% endif %}
+      </ul>
+    </div>
+  </div>
+
+  <!-- Aba 2: Stack & Saúde das Bibliotecas -->
+  <div x-cloak x-show="isActive('stack')" class="space-y-6">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div class="rounded-2xl p-5 shadow-sm ui-card">
+        <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Linguagem</p>
+        <p class="mt-1.5 text-lg font-bold">{{ tech_stack.language|default:"Não informada" }}</p>
+      </div>
+      <div class="rounded-2xl p-5 shadow-sm ui-card">
+        <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Framework / Ecossistema</p>
+        <p class="mt-1.5 text-lg font-bold">{{ tech_stack.framework|default:"Não informado" }}</p>
+      </div>
+      <div class="rounded-2xl p-5 shadow-sm ui-card">
+        <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Dependências Monitoradas</p>
+        <p class="mt-1.5 text-lg font-bold">
+          {{ monitored_count }}
+          {% if outdated_count > 0 %}
+            <span class="ml-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">
+              {{ outdated_count }} desatualizada{% if outdated_count != 1 %}s{% endif %}
+            </span>
+          {% else %}
+            <span class="ml-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Em dia</span>
+          {% endif %}
+        </p>
+      </div>
+    </div>
+
+    {% if tech_stack.summary %}
+      <div class="rounded-2xl p-5 shadow-sm ui-card text-sm ui-text-muted">
+        <strong class="ui-text">Resumo Técnico:</strong> {{ tech_stack.summary }}
+      </div>
+    {% endif %}
+
+    <div class="rounded-2xl shadow-sm ui-card overflow-hidden">
+      <div class="px-5 py-4 ui-border-b">
+        <h3 class="text-base font-bold">Auditoria de Bibliotecas</h3>
+        <p class="text-xs ui-text-muted">Pacotes reportados pelo CI/CD na última sincronização técnica.</p>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-left text-sm">
+          <thead class="text-xs uppercase tracking-wider ui-table-head">
+            <tr>
+              <th class="px-5 py-3">Pacote</th>
+              <th class="px-5 py-3">Versão em Uso</th>
+              <th class="px-5 py-3">Última Disponível</th>
+              <th class="px-5 py-3">Status</th>
+            </tr>
+          </thead>
+          <tbody class="ui-divide">
+            {% for lib in dependencies_health %}
+              <tr>
+                <td class="px-5 py-3 font-mono text-xs font-semibold">{{ lib.name }}</td>
+                <td class="px-5 py-3 font-mono text-xs">{{ lib.current|default:"—" }}</td>
+                <td class="px-5 py-3 font-mono text-xs">{{ lib.latest|default:"—" }}</td>
+                <td class="px-5 py-3">
+                  {% if lib.outdated %}
+                    <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">Desatualizada</span>
+                  {% else %}
+                    <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Atualizada</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="4" class="px-5 py-8 text-center text-sm ui-text-muted">
+                  Nenhuma auditoria de bibliotecas recebida ainda. Envie via CI/CD (`POST /api/v1/modules/sync-metadata/` ou `publish-release.yml`).
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Aba 3: Controle de Versões, Histórico & Release Notes -->
+  <div x-cloak x-show="isActive('releases')" class="space-y-4">
+    <div class="flex items-center justify-between">
+      <div>
+        <h3 class="text-base font-bold">Linha do Tempo de Releases</h3>
+        <p class="text-xs ui-text-muted">Ordenada por SemVer da versão mais recente para a mais antiga.</p>
+      </div>
+      <a href="{% url 'releases_web:create' %}" class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-secondary">
+        + Publicar Nova Release
+      </a>
+    </div>
+
+    {% for rel in ordered_releases %}
+      <div class="rounded-2xl p-5 shadow-sm ui-card {% if latest_release and rel.pk == latest_release.pk %}ui-changelog-card-current{% endif %} space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-mono text-base font-extrabold">v{{ rel.version }}</span>
+            {% if latest_release and rel.pk == latest_release.pk %}
+              <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Atual</span>
+            {% endif %}
+            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase {% if rel.channel == 'stable' %}ui-badge-active{% elif rel.channel == 'rc' %}ui-badge-warning{% else %}ui-badge-info{% endif %}">
+              {{ rel.channel }}
+            </span>
+            {% if not rel.is_published %}
+              <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Rascunho</span>
+            {% endif %}
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 text-xs ui-text-muted">
+            <span>{{ rel.published_at|date:"d/m/Y H:i"|default:rel.created_at|date:"d/m/Y H:i" }}</span>
+            <span>&middot;</span>
+            <span><strong>{{ rel.download_count }}</strong> download{% if rel.download_count != 1 %}s{% endif %}</span>
+            <a href="{% url 'releases_web:detail' rel.pk %}" class="font-semibold hover:underline ui-text-secondary">
+              Ver Release &rarr;
+            </a>
+          </div>
+        </div>
+
+        {% if rel.changelog %}
+          <div class="whitespace-pre-line rounded-xl p-3.5 text-xs leading-relaxed ui-card-subtle">
+            {{ rel.changelog }}
+          </div>
+        {% endif %}
+
+        {% if rel.sha256 %}
+          <div
+            class="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-xs ui-card-subtle"
+            x-data="vettryxCopyBox"
+            data-copy-text="{{ rel.sha256 }}"
+          >
+            <div class="min-w-0 truncate font-mono">
+              <span class="ui-text-muted">SHA-256:</span> {{ rel.sha256 }}
+            </div>
+            <button
+              type="button"
+              @click="copy()"
+              class="shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold ui-btn-ghost"
+              x-text="copied ? 'Copiado!' : 'Copiar SHA-256'"
+            >
+              Copiar SHA-256
+            </button>
+          </div>
+        {% endif %}
+      </div>
+    {% empty %}
+      <div class="rounded-2xl p-8 text-center text-sm ui-card ui-text-muted">
+        Nenhuma release cadastrada para este módulo ainda.
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

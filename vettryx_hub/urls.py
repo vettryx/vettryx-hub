@@ -42,6 +42,7 @@ urlpatterns = [
     path("api/v1/licenses/", include("licenses.api_urls")),
     path("api/v1/telemetry/", include("telemetry.api_urls")),
     path("api/v1/releases/", include("releases.api_urls")),
+    path("api/v1/modules/", include("modules.api_urls")),
     # --- Roteamento Web Próprio (White-Label UI) ---
     path("", include("common.urls")),
     path("users/", include("security.users_urls")),

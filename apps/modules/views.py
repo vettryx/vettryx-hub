@@ -1,28 +1,42 @@
 """
 ==============================================================================
-Módulo: Visualizações Web de Módulos (Modules Views)
+Módulo: Visualizações Web e API de Módulos (Modules Views)
 Caminho: apps/modules/views.py
 ==============================================================================
 """
 
 import json
 
+from common.api_security import CIPublishTokenAuthentication, HasCIPublishTokenPermission
 from common.models import AuxModuleType, AuxPlatform
+from common.throttling import ReleasesPublishRateThrottle
 from common.views import (
     CommonCreateView,
     CommonDeleteView,
+    CommonDetailView,
     CommonListView,
     CommonUpdateView,
     StaffRequiredMixin,
 )
 from django.contrib import messages
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.views import View
+from licenses.models import LicenseModulePermission
+from releases.models import parse_semver
+from rest_framework import status
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from modules.forms import ModuleForm
 from modules.models import Module
+from modules.services import (
+    apply_module_metadata,
+    parse_json_payload,
+    sync_module_from_github,
+)
 
 
 class ModuleHierarchyContextMixin:
@@ -89,6 +103,7 @@ class ModuleListView(CommonListView):
             super()
             .get_queryset()
             .select_related("platform", "module_type", "parent_core")
+            .prefetch_related("releases")
         )
 
     def get_context_data(self, **kwargs):
@@ -101,6 +116,164 @@ class ModuleListView(CommonListView):
             .order_by("platform__name", "name")
         )
         return context
+
+
+class ModuleDetailView(CommonDetailView):
+    """Overview técnico completo do módulo: grafo, stack/bibliotecas e histórico de releases."""
+
+    model = Module
+    template_name = "modules/detail.html"
+    active_menu = "modules"
+    return_url = reverse_lazy("modules:list")
+
+    def get_queryset(self):
+        return Module.objects.select_related(
+            "platform",
+            "module_type",
+            "parent_core",
+            "parent_core__platform",
+        ).prefetch_related(
+            "depends_on__platform",
+            "depends_on__module_type",
+            "required_by__platform",
+            "required_by__module_type",
+            "addons__platform",
+            "addons__module_type",
+            "releases",
+        )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        mod: Module = self.object
+        releases_qs = mod.releases.annotate(download_count=Count("download_logs"))
+        ordered_releases = sorted(
+            releases_qs,
+            key=lambda rel: parse_semver(rel.version),
+            reverse=True,
+        )
+        latest_rel = mod.latest_release
+        active_licenses_count = LicenseModulePermission.objects.filter(
+            module=mod,
+            is_enabled=True,
+            idle=False,
+            license__idle=False,
+            license__client__idle=False,
+        ).count()
+
+        context.update(
+            {
+                "title": mod.name,
+                "latest_release": latest_rel,
+                "ordered_releases": ordered_releases,
+                "dependencies_list": mod.depends_on.filter(idle=False).select_related(
+                    "platform", "module_type"
+                ),
+                "dependents_addons": mod.addons.filter(idle=False).select_related(
+                    "platform", "module_type"
+                ),
+                "dependents_required_by": mod.required_by.filter(idle=False).select_related(
+                    "platform", "module_type"
+                ),
+                "tech_stack": mod.tech_stack if isinstance(mod.tech_stack, dict) else {},
+                "dependencies_health": (
+                    mod.dependencies_health if isinstance(mod.dependencies_health, list) else []
+                ),
+                "outdated_count": mod.outdated_libraries_count,
+                "monitored_count": mod.monitored_libraries_count,
+                "active_licenses_count": active_licenses_count,
+            }
+        )
+        return context
+
+
+class ModuleSyncGitHubView(StaffRequiredMixin, View):
+    """Sincroniza metadados e última release do módulo diretamente via API do GitHub."""
+
+    def post(self, request, pk, *args, **kwargs):
+        module = get_object_or_404(Module, pk=pk)
+        result = sync_module_from_github(module)
+        if result["ok"]:
+            messages.success(request, result["message"])
+        else:
+            messages.error(request, result["message"])
+        return redirect("modules:detail", pk=module.pk)
+
+
+class ModuleMetadataSyncAPIView(APIView):
+    """
+    Endpoint CI/CD: POST /api/v1/modules/sync-metadata/
+    Autenticado por `VETTRYX_CI_PUBLISH_TOKEN` (Bearer).
+    Atualiza `repository_url`, `tech_stack`, `dependencies_health` e `depends_on` (slugs).
+    """
+
+    authentication_classes = [CIPublishTokenAuthentication]
+    permission_classes = [HasCIPublishTokenPermission]
+    throttle_classes = [ReleasesPublishRateThrottle]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    @staticmethod
+    def _parse_metadata_fields(data):
+        tech_stack, stack_err = parse_json_payload(data.get("tech_stack"), dict)
+        if stack_err:
+            return None, f"Campo 'tech_stack' inválido: {stack_err}"
+
+        deps_health, health_err = parse_json_payload(data.get("dependencies_health"), list)
+        if health_err:
+            return None, f"Campo 'dependencies_health' inválido: {health_err}"
+
+        depends_on_slugs, deps_err = parse_json_payload(data.get("depends_on"), list)
+        if deps_err:
+            return None, f"Campo 'depends_on' inválido: {deps_err}"
+
+        repo_url = data.get("repository_url")
+        return (
+            {
+                "repository_url": str(repo_url) if repo_url is not None else None,
+                "tech_stack": tech_stack,
+                "dependencies_health": deps_health,
+                "depends_on_slugs": depends_on_slugs,
+            },
+            None,
+        )
+
+    def post(self, request, *args, **kwargs):
+        data = request.data
+        module_slug = str(data.get("module_slug") or "").strip().lower()
+        if not module_slug:
+            return Response(
+                {"detail": "O campo 'module_slug' é obrigatório."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        module = Module.objects.filter(slug=module_slug, idle=False).first()
+        if module is None:
+            return Response(
+                {"detail": f"Módulo '{module_slug}' não encontrado ou inativo."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        parsed, parse_err = self._parse_metadata_fields(data)
+        if parse_err:
+            return Response({"detail": parse_err}, status=status.HTTP_400_BAD_REQUEST)
+
+        _, apply_err = apply_module_metadata(module, **parsed)
+        if apply_err:
+            return Response({"detail": apply_err}, status=status.HTTP_400_BAD_REQUEST)
+
+        module.refresh_from_db()
+        return Response(
+            {
+                "status": "ok",
+                "module_slug": module.slug,
+                "repository_url": module.repository_url,
+                "tech_stack": module.tech_stack,
+                "dependencies_health": module.dependencies_health,
+                "outdated_libraries_count": module.outdated_libraries_count,
+                "depends_on": list(module.depends_on.values_list("slug", flat=True)),
+                "metadata_synced_at": module.metadata_synced_at,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class ModuleCreateView(ModuleHierarchyContextMixin, CommonCreateView):
