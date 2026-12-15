@@ -9,6 +9,7 @@ roteamento pós-login, RBAC (`owner` vs `member`), gestão de acessos pelo Staff
 e bloqueio durante Setup Wizard.
 """
 
+import re
 import shutil
 import tempfile
 import uuid
@@ -17,6 +18,7 @@ from pathlib import Path
 from clients.models import Client, ClientContact
 from common.models import AuxContactType, AuxModuleType, AuxPlatform
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -25,6 +27,7 @@ from licenses.models import License, LicenseModulePermission
 from modules.models import Module
 from releases.models import Release
 from rest_framework import status
+from security.models import SecurityAuditLog
 
 from portal.models import ClientUser
 
@@ -258,13 +261,16 @@ class PortalIsolationAndRBACTests(TestCase):
         self.license_a.refresh_from_db()
         self.assertEqual(self.license_a.api_key, key_before_member)
 
-    def test_staff_manages_client_portal_users_create_and_toggle(self):
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_staff_manages_client_portal_users_zero_knowledge_and_toggle(self):
         self.client.force_login(self.staff_user)
-        secret = f"Portal#User{uuid.uuid4().hex[:8]}"
 
         create_url = reverse("clients:portal_user_create", args=[self.client_b.pk])
-        self.assertEqual(self.client.get(create_url).status_code, status.HTTP_200_OK)
+        get_form = self.client.get(create_url)
+        self.assertEqual(get_form.status_code, status.HTTP_200_OK)
+        self.assertNotContains(get_form, 'name="password"')
 
+        # 1. Modo invite_link (Zero-Knowledge)
         create_resp = self.client.post(
             create_url,
             data={
@@ -272,21 +278,78 @@ class PortalIsolationAndRBACTests(TestCase):
                 "email": "beta@empresa.com.br",
                 "first_name": "Responsável Beta",
                 "role": ClientUser.Role.OWNER,
-                "password": secret,
-                "password_confirm": secret,
+                "activation_mode": "invite_link",
             },
             follow=True,
         )
         self.assertEqual(create_resp.status_code, status.HTTP_200_OK)
         self.assertContains(create_resp, "novo_cliente_beta")
+        self.assertContains(create_resp, "/account/activate/")
 
         new_user = User.objects.get(username="novo_cliente_beta")
         self.assertFalse(new_user.is_staff)
         self.assertFalse(new_user.is_superuser)
+        self.assertFalse(new_user.has_usable_password())
         access = ClientUser.objects.get(user=new_user, client=self.client_b)
         self.assertFalse(access.idle)
+        self.assertTrue(
+            SecurityAuditLog.objects.filter(
+                user=new_user,
+                event_type=SecurityAuditLog.EventType.ACCOUNT_INVITE_SENT,
+            ).exists()
+        )
 
-        # Toggle inativação pelo staff
+        # Ativação pública do cliente pelo link do e-mail
+        match = re.search(r"/account/activate/([^/\s]+)/([^/\s]+)/", mail.outbox[0].body)
+        self.assertIsNotNone(match)
+        activate_url = reverse(
+            "security:account_activate",
+            kwargs={"uidb64": match.group(1), "token": match.group(2)},
+        )
+        self.client.logout()
+        strong_pwd = f"Portal#PCI9{uuid.uuid4().hex[:6]}!"
+        act_resp = self.client.post(
+            activate_url,
+            data={"new_password1": strong_pwd, "new_password2": strong_pwd},
+        )
+        self.assertRedirects(act_resp, reverse("two_factor:profile"), fetch_redirect_response=False)
+        new_user.refresh_from_db()
+        self.assertTrue(new_user.check_password(strong_pwd))
+
+        # 2. Modo temp_password (16 chars PCI DSS + força troca no 1º login)
+        self.client.force_login(self.staff_user)
+        temp_resp = self.client.post(
+            create_url,
+            data={
+                "username": "contingencia_beta",
+                "email": "contingencia@empresa.com.br",
+                "first_name": "Contingência",
+                "role": ClientUser.Role.MEMBER,
+                "activation_mode": "temp_password",
+            },
+            follow=True,
+        )
+        self.assertEqual(temp_resp.status_code, status.HTTP_200_OK)
+        temp_user = User.objects.get(username="contingencia_beta")
+        self.assertTrue(temp_user.security_state.must_change_password)
+        self.assertTrue(
+            SecurityAuditLog.objects.filter(
+                user=temp_user,
+                event_type=SecurityAuditLog.EventType.TEMP_PASSWORD_ISSUED,
+            ).exists()
+        )
+
+        # Força troca no 1º login via ForcePasswordChangeMiddleware
+        self.client.force_login(temp_user)
+        portal_blocked = self.client.get(reverse("portal:dashboard"))
+        self.assertRedirects(
+            portal_blocked,
+            reverse("security:password_change"),
+            fetch_redirect_response=False,
+        )
+
+        # 3. Toggle inativação pelo staff
+        self.client.force_login(self.staff_user)
         toggle_url = reverse(
             "clients:portal_user_toggle",
             args=[self.client_b.pk, access.pk],

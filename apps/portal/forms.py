@@ -7,7 +7,7 @@ Caminho: apps/portal/forms.py
 
 from django import forms
 from django.contrib.auth import get_user_model
-from django.contrib.auth.password_validation import validate_password
+from security.forms import ONBOARDING_MODE_CHOICES
 
 from portal.models import ClientUser
 
@@ -16,7 +16,10 @@ INPUT_CLASSES = "w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
 
 
 class ClientPortalUserCreateForm(forms.Form):
-    """Formulário staff para criar um acesso de cliente ao Portal (`/portal/`)."""
+    """
+    Formulário staff Zero-Knowledge para criar um acesso de cliente ao Portal (`/portal/`).
+    Sem campos manuais de senha: usa Link Único de Ativação (24h) ou Senha Temporária PCI DSS.
+    """
 
     username = forms.CharField(
         label="Usuário de Acesso",
@@ -44,17 +47,11 @@ class ClientPortalUserCreateForm(forms.Form):
         initial=ClientUser.Role.OWNER,
         widget=forms.Select(attrs={"class": INPUT_CLASSES}),
     )
-    password = forms.CharField(
-        label="Senha Inicial",
-        widget=forms.PasswordInput(
-            attrs={"class": INPUT_CLASSES, "autocomplete": "new-password", "placeholder": "Mínimo 8 caracteres"}
-        ),
-    )
-    password_confirm = forms.CharField(
-        label="Confirmar Senha",
-        widget=forms.PasswordInput(
-            attrs={"class": INPUT_CLASSES, "autocomplete": "new-password", "placeholder": "Repita a senha"}
-        ),
+    activation_mode = forms.ChoiceField(
+        label="Modo de Ativação",
+        choices=ONBOARDING_MODE_CHOICES,
+        initial="invite_link",
+        widget=forms.Select(attrs={"class": INPUT_CLASSES}),
     )
 
     def clean_username(self):
@@ -62,20 +59,3 @@ class ClientPortalUserCreateForm(forms.Form):
         if User.objects.filter(username__iexact=username).exists():
             raise forms.ValidationError("Já existe um usuário cadastrado com este nome de login.")
         return username
-
-    def clean(self):
-        cleaned = super().clean()
-        password = cleaned.get("password")
-        password_confirm = cleaned.get("password_confirm")
-
-        if password and password_confirm and password != password_confirm:
-            self.add_error("password_confirm", "As senhas informadas não conferem.")
-            return cleaned
-
-        if password:
-            try:
-                validate_password(password)
-            except forms.ValidationError as exc:
-                self.add_error("password", exc)
-
-        return cleaned

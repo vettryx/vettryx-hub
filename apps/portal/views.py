@@ -25,6 +25,7 @@ from django.views.generic import DetailView, FormView, TemplateView
 from licenses.models import License
 from modules.models import Module
 from releases.models import Release, parse_semver
+from security.services import issue_account_invite, issue_temporary_password
 from two_factor.utils import default_device
 
 from portal.forms import ClientPortalUserCreateForm
@@ -315,12 +316,13 @@ class ClientPortalUserCreateView(StaffRequiredMixin, FormView):
         return context
 
     def form_valid(self, form):
+        mode = form.cleaned_data["activation_mode"]
+
         with transaction.atomic():
             user = User.objects.create_user(
                 username=form.cleaned_data["username"],
-                email=form.cleaned_data["email"],
-                password=form.cleaned_data["password"],
-                first_name=form.cleaned_data.get("first_name", "").strip(),
+                email=form.cleaned_data["email"].strip().lower(),
+                first_name=(form.cleaned_data.get("first_name") or "").strip(),
                 is_staff=False,
                 is_superuser=False,
                 is_active=True,
@@ -331,10 +333,37 @@ class ClientPortalUserCreateView(StaffRequiredMixin, FormView):
                 role=form.cleaned_data["role"],
             )
 
-        messages.success(
-            self.request,
-            f"Acesso ao portal criado para '{user.username}' com sucesso!",
-        )
+            if mode == "temp_password":
+                temp_password, _ = issue_temporary_password(
+                    user,
+                    request=self.request,
+                    actor=self.request.user,
+                )
+                self.request.session["portal_onboarding_flash"] = {
+                    "mode": "temp_password",
+                    "username": user.username,
+                    "value": temp_password,
+                }
+                messages.success(
+                    self.request,
+                    f"Acesso ao portal criado para '{user.username}' com senha temporária PCI DSS (troca obrigatória no 1º login).",
+                )
+            else:
+                activation_url, _ = issue_account_invite(
+                    user,
+                    request=self.request,
+                    actor=self.request.user,
+                )
+                self.request.session["portal_onboarding_flash"] = {
+                    "mode": "invite_link",
+                    "username": user.username,
+                    "value": activation_url,
+                }
+                messages.success(
+                    self.request,
+                    f"Acesso ao portal criado para '{user.username}'! Link de ativação Zero-Knowledge (24h) gerado.",
+                )
+
         return redirect("clients:detail", pk=self.target_client.pk)
 
 
