@@ -23,6 +23,50 @@ ALLOWED_NOTE_CATEGORIES = (
 
 PLATFORM_RELEASES: list[dict[str, Any]] = [
     {
+        "version": "0.15.0",
+        "title": "Correção do Autocomplete de Endereço, Titular PF & Suporte a Clientes Internacionais",
+        "channel": "pre-release",
+        "released_at": "2026-12-15",
+        "summary": (
+            "Corrige definitivamente o preenchimento do autocomplete de endereço com enriquecimento "
+            "oficial de CEP/bairro via ViaCEP, adiciona suporte completo a clientes do exterior "
+            "(Tax ID, Postal Code, País e estados internacionais) e inclui sincronização automática "
+            "de Representante Legal para Pessoa Física."
+        ),
+        "notes": [
+            {
+                "category": "Correção",
+                "text": (
+                    "Autocomplete de endereço corrigido: resultados do Nominatim no Brasil sem CEP ou bairro "
+                    "agora são enriquecidos automaticamente via ViaCEP por logradouro, eliminando valores "
+                    "inválidos como 00000-000 e preenchendo todos os campos de endereço com confiabilidade."
+                ),
+            },
+            {
+                "category": "Novidade",
+                "text": (
+                    "Suporte completo a Clientes do Exterior (is_international + country): adaptação automática "
+                    "de rótulos e máscaras (Tax ID / EIN / NIF / VAT, Postal Code / ZIP, Estado/Província livre, "
+                    "telefone internacional, ocultação de campos fiscais BR e busca de endereço global)."
+                ),
+            },
+            {
+                "category": "Novidade",
+                "text": (
+                    "Checkbox 'Mesmos dados de Dados Cadastrais & Fiscais (Pessoa Física)' no Representante Legal, "
+                    "espelhando automaticamente nome, CPF, e-mail e telefone do titular PF no front-end e no backend."
+                ),
+            },
+            {
+                "category": "Melhoria",
+                "text": (
+                    "Badge 'Exterior' + País na listagem e nos detalhes de clientes, preservando documentos "
+                    "internacionais sem aplicar pontuação brasileira."
+                ),
+            },
+        ],
+    },
+    {
         "version": "0.14.0",
         "title": "Sidebar Fixa, Endereço Bidirecional Corrigido, Contatos Dinâmicos & Máscaras Automáticas",
         "channel": "pre-release",

@@ -120,6 +120,13 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 - [x] Criar motor global de máscaras automáticas (`static/js/input-masks.js`), normalização nos formulários e template filters (`format_document`, `format_phone`, `format_cep`) nas listagens e detalhes
 - [x] Adicionar suíte completa de testes automatizados e atualizar changelog (`0.14.0`)
 
+### `v0.15.0` — Correção do Autocomplete de Endereço, Titular PF & Suporte a Clientes Internacionais (Concluída)
+
+- [x] Corrigir definitivamente busca bidirecional de endereço (enriquecimento oficial via ViaCEP por logradouro quando Nominatim omitir CEP/bairro, bloqueio de `00000-000`, suporte a busca internacional e preenchimento confiável no front-end)
+- [x] Adicionar suporte completo a clientes do exterior (`is_international`, `country`, ampliação de `state`/`cep`/`cpf_cnpj`/`legal_rep_cpf`, migration, labels/máscaras dinâmicas e badges nas listagens/detalhes)
+- [x] Adicionar opção "Mesmos dados do titular (Pessoa Física)" (`legal_rep_same_as_client`) com sincronização reativa no front-end e espelhamento garantido no backend
+- [x] Adicionar suíte completa de testes automatizados e atualizar changelog (`0.15.0`)
+
 ### `v1.0.0` — Lançamento Oficial (Produção)
 
 - [ ] Congelar contratos v1 da API e publicar primeira release oficial de produção
