@@ -149,12 +149,26 @@
           <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
           <span x-show="sidebarOpen || mobileOpen" class="truncate">Segurança (2FA)</span>
         </a>
+
+        <a
+          href="{% url 'common:changelog' %}"
+          class="flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 ui-nav-link {% if active_menu == 'changelog' %}ui-nav-link-active{% endif %}"
+          title="Novidades da Plataforma"
+        >
+          <span class="flex items-center gap-3 min-w-0">
+            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+            <span x-show="sidebarOpen || mobileOpen" class="truncate">Novidades</span>
+          </span>
+          {% if has_unseen_release %}
+            <span data-unseen-dot x-show="sidebarOpen || mobileOpen" class="ui-pulse-dot shrink-0" aria-label="Novidades não lidas"></span>
+          {% endif %}
+        </a>
       </nav>
 
       <!-- Rodapé Sidebar -->
       <div class="px-4 py-3 text-xs opacity-70 ui-sidebar-footer">
-        <span x-show="sidebarOpen || mobileOpen">VETTRYX Hub • v0.7.0</span>
-        <span x-show="!sidebarOpen && !mobileOpen" class="block text-center">v0.7</span>
+        <span x-show="sidebarOpen || mobileOpen">VETTRYX Hub • v{{ platform_version }}</span>
+        <span x-show="!sidebarOpen && !mobileOpen" class="block text-center">v{{ platform_version }}</span>
       </div>
     </aside>
 
@@ -207,6 +221,17 @@
             </a>
           {% endif %}
 
+          <a
+            href="{% url 'common:changelog' %}"
+            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 font-mono text-xs font-semibold ui-btn-ghost"
+            title="Novidades da versão v{{ platform_version }}"
+          >
+            {% if has_unseen_release %}
+              <span data-unseen-dot class="ui-pulse-dot" aria-label="Novidades não lidas"></span>
+            {% endif %}
+            <span>v{{ platform_version }}</span>
+          </a>
+
           <span class="hidden md:inline-block text-xs font-medium ui-text-muted">
             {{ user.get_username }}
           </span>
@@ -248,6 +273,7 @@
     </div>
   </div>
 
+  {% include "includes/whats_new_modal.html" %}
   {% block extra_js %}{% endblock %}
 </body>
 </html>

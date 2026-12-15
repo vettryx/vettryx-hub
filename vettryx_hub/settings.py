@@ -108,6 +108,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "common.context_processors.brand_theme",
+                "common.context_processors.platform_changelog",
             ],
             # "libraries": {
             #    "custom_filters": "templatetags.custom_filters",

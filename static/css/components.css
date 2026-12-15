@@ -442,3 +442,47 @@
 .bg-brand-semantic-secondary { background-color: var(--brand-secondary); }
 .bg-brand-semantic-surface { background-color: var(--brand-surface); }
 .bg-brand-semantic-muted { background-color: var(--brand-muted); }
+
+/* ============================================================================
+ * Changelog da Plataforma & Pop-up "Novidades da Atualização"
+ * ============================================================================ */
+@keyframes ui-pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-accent) 70%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--brand-accent) 0%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-accent) 0%, transparent);
+  }
+}
+
+.ui-pulse-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background-color: var(--brand-accent);
+  animation: ui-pulse-ring 2s infinite;
+}
+
+.ui-changelog-card-current {
+  border-color: color-mix(in srgb, var(--brand-accent) 55%, var(--ui-border));
+}
+
+.ui-changelog-prerelease-banner {
+  background-color: color-mix(in srgb, var(--brand-secondary) 10%, var(--ui-card));
+  border: 1px solid color-mix(in srgb, var(--brand-secondary) 35%, var(--ui-border));
+}
+
+.ui-badge-security {
+  background-color: color-mix(in srgb, var(--brand-primary) 22%, var(--brand-secondary) 18%);
+  color: var(--brand-secondary);
+  border: 1px solid color-mix(in srgb, var(--brand-secondary) 40%, transparent);
+}
+
+.ui-modal-backdrop {
+  background-color: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(4px);
+}

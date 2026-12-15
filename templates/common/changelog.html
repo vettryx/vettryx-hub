@@ -1,0 +1,110 @@
+{% extends base_template %}
+{% block content %}
+<div class="mx-auto max-w-4xl space-y-6">
+  <!-- Cabeçalho -->
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-2.5">
+        <h2 class="text-2xl font-bold tracking-tight">Novidades</h2>
+        <span class="rounded-full px-2.5 py-0.5 font-mono text-xs font-bold ui-badge-active">
+          v{{ current_version }}
+        </span>
+      </div>
+      <p class="mt-1 text-sm ui-text-muted">
+        Acompanhe novidades, melhorias e correções da plataforma VETTRYX Hub.
+      </p>
+    </div>
+
+    <div x-data="vettryxWhatsNewTrigger">
+      <button
+        type="button"
+        @click="openModal()"
+        class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold ui-btn-secondary"
+      >
+        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+        </svg>
+        <span>Ver pop-up da versão atual</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Banner de Canal de Pré-lançamento (0.x.x) -->
+  {% if platform_channel == 'pre-release' %}
+    <div class="flex items-start gap-3.5 rounded-2xl p-5 ui-changelog-prerelease-banner">
+      <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ui-badge-info">
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+      </span>
+      <div class="space-y-1 text-sm">
+        <p class="font-bold">Canal de Pré-lançamento (Série 0.x.x)</p>
+        <p class="text-xs leading-relaxed ui-text-muted">
+          Esta instalação está executando o ciclo evolutivo <code>0.x.x</code> da plataforma VETTRYX Hub,
+          com entregas incrementais contínuas até a consolidação da release oficial <code>v1.0.0</code>.
+        </p>
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Linha do Tempo das Versões -->
+  <div class="space-y-5">
+    {% for rel in releases %}
+      <article class="rounded-2xl p-6 shadow-sm ui-card {% if rel.version == current_version %}ui-changelog-card-current{% endif %} space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-full px-3 py-1 font-mono text-xs font-bold {% if rel.version == current_version %}ui-badge-active{% else %}ui-badge-muted{% endif %}">
+              v{{ rel.version }}
+            </span>
+            {% if rel.version == current_version %}
+              <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ui-badge-active">
+                Atual
+              </span>
+            {% endif %}
+            {% if rel.channel == 'pre-release' %}
+              <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold ui-badge-info">
+                Pré-lançamento
+              </span>
+            {% else %}
+              <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold ui-badge-active">
+                Estável
+              </span>
+            {% endif %}
+          </div>
+
+          <time class="font-mono text-xs ui-text-muted" datetime="{{ rel.released_at }}">
+            {% if rel.released_at_date %}
+              {{ rel.released_at_date|date:"d/m/Y" }}
+            {% else %}
+              {{ rel.released_at }}
+            {% endif %}
+          </time>
+        </div>
+
+        <div>
+          <h3 class="text-lg font-bold">{{ rel.title }}</h3>
+          <p class="mt-1 text-sm leading-relaxed ui-text-muted">{{ rel.summary }}</p>
+        </div>
+
+        <div class="space-y-2.5 border-t border-[var(--ui-border)] pt-4">
+          <h4 class="text-xs font-bold uppercase tracking-wider ui-text-muted">
+            Notas de atualização
+          </h4>
+          <ul class="space-y-2">
+            {% for note in rel.notes %}
+              <li class="flex items-start gap-2.5 text-sm">
+                <span
+                  class="mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold {% if note.category == 'Novidade' %}ui-badge-active{% elif note.category == 'Melhoria' %}ui-badge-info{% elif note.category == 'Correção' %}ui-badge-warning{% else %}ui-badge-security{% endif %}"
+                >
+                  {{ note.category }}
+                </span>
+                <span class="leading-relaxed">{{ note.text }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

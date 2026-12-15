@@ -530,5 +530,69 @@
         }
       },
     }));
+
+    // Modal "Novidades da Atualização" (What's New) + Ack via POST /changelog/ack/
+    function getCookieValue(name) {
+      const cookies = document.cookie ? document.cookie.split(";") : [];
+      for (const raw of cookies) {
+        const trimmed = raw.trim();
+        if (trimmed.startsWith(`${name}=`)) {
+          return decodeURIComponent(trimmed.slice(name.length + 1));
+        }
+      }
+      return "";
+    }
+
+    Alpine.data("vettryxWhatsNewModal", () => ({
+      open: false,
+      submitting: false,
+      acknowledged: false,
+      ackUrl: "",
+      init() {
+        const d = this.$el.dataset;
+        this.ackUrl = d.ackUrl || "";
+        this.open = d.autoOpen === "true";
+      },
+      openManual() {
+        this.open = true;
+      },
+      closeWithoutAck() {
+        this.open = false;
+      },
+      async acknowledge() {
+        if (this.submitting) return;
+        if (!this.ackUrl || this.acknowledged) {
+          this.open = false;
+          return;
+        }
+        this.submitting = true;
+        try {
+          await fetch(this.ackUrl, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+              "X-CSRFToken": getCookieValue("csrftoken"),
+              "X-Requested-With": "XMLHttpRequest",
+            },
+          });
+          this.acknowledged = true;
+          document.querySelectorAll("[data-unseen-dot]").forEach((dot) => {
+            dot.classList.add("hidden");
+          });
+        } catch {
+          // Fecha suavemente mesmo se houver falha transitória de rede
+        } finally {
+          this.submitting = false;
+          this.open = false;
+        }
+      },
+    }));
+
+    // Gatilho na página /changelog/ para reabrir o pop-up da versão atual
+    Alpine.data("vettryxWhatsNewTrigger", () => ({
+      openModal() {
+        window.dispatchEvent(new CustomEvent("vettryx-open-whats-new"));
+      },
+    }));
   });
 })();

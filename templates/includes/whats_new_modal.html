@@ -1,0 +1,102 @@
+{% if user.is_authenticated and latest_platform_release %}
+<div
+  x-data="vettryxWhatsNewModal"
+  data-auto-open="{% if show_whats_new_modal %}true{% else %}false{% endif %}"
+  data-ack-url="{% url 'common:changelog_ack' %}"
+  @vettryx-open-whats-new.window="openManual()"
+  @keydown.escape.window="if (open) acknowledge()"
+>
+  <div
+    x-cloak
+    x-show="open"
+    x-transition.opacity
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 ui-modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="whats-new-modal-title"
+  >
+    <div
+      @click.away="acknowledge()"
+      x-transition.scale.origin.center
+      class="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl shadow-2xl ui-card"
+    >
+      <!-- Cabeçalho -->
+      <div class="flex items-start justify-between gap-4 border-b border-[var(--ui-border)] px-6 py-5">
+        <div class="flex items-start gap-3">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ui-brand-mark">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+            </svg>
+          </span>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="rounded-full px-2.5 py-0.5 font-mono text-xs font-bold ui-badge-active">
+                v{{ latest_platform_release.version }}
+              </span>
+              <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider ui-badge-info">
+                Novidades da Atualização
+              </span>
+            </div>
+            <h2 id="whats-new-modal-title" class="mt-2 text-lg font-bold leading-snug">
+              {{ latest_platform_release.title }}
+            </h2>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          @click="acknowledge()"
+          class="rounded-lg p-1.5 text-sm ui-btn-ghost"
+          aria-label="Fechar novidades"
+        >
+          &times;
+        </button>
+      </div>
+
+      <!-- Conteúdo -->
+      <div class="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+        <p class="text-sm leading-relaxed ui-text-muted">
+          {{ latest_platform_release.summary }}
+        </p>
+
+        <div class="space-y-2.5">
+          <h3 class="text-xs font-bold uppercase tracking-wider ui-text-muted">
+            O que mudou nesta versão
+          </h3>
+          <ul class="space-y-2.5">
+            {% for note in latest_platform_release.notes %}
+              <li class="flex items-start gap-2.5 rounded-xl p-3 text-sm ui-card-subtle">
+                <span
+                  class="mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold {% if note.category == 'Novidade' %}ui-badge-active{% elif note.category == 'Melhoria' %}ui-badge-info{% elif note.category == 'Correção' %}ui-badge-warning{% else %}ui-badge-security{% endif %}"
+                >
+                  {{ note.category }}
+                </span>
+                <span class="leading-relaxed">{{ note.text }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+
+      <!-- Rodapé -->
+      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ui-border)] px-6 py-4">
+        <a
+          href="{% url 'common:changelog' %}"
+          class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-ghost"
+        >
+          Histórico completo
+        </a>
+        <button
+          type="button"
+          @click="acknowledge()"
+          :disabled="submitting"
+          class="rounded-xl px-5 py-2 text-sm shadow-sm ui-btn-primary disabled:opacity-60"
+          x-text="submitting ? 'Salvando...' : 'Entendi'"
+        >
+          Entendi
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}

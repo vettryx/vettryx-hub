@@ -10,13 +10,13 @@ principal e da tela de personalização White-Label (BrandTheme).
 """
 
 import json
-from datetime import timedelta
+from datetime import date, timedelta
 
 from clients.models import Client
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Q
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -38,9 +38,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from telemetry.models import TelemetryLog
 
+from common.changelog_data import get_current_version, get_platform_releases
 from common.color_engine import render_theme_css
 from common.forms import BrandThemeForm
-from common.models import BrandTheme
+from common.models import BrandTheme, mark_version_as_seen
 
 MIN_RECORDS_PER_PAGE = 5
 MAX_RECORDS_PER_PAGE = 100
@@ -448,3 +449,62 @@ class ThemePaletteAPIView(APIView):
                 "semantic_scales": tokens["semantic_scales"],
             }
         )
+
+
+class ChangelogListView(LoginRequiredMixin, TemplateView):
+    """
+    Página `/changelog/` exibindo o histórico completo de versões da plataforma.
+    Marca automaticamente a versão atual como lida ao ser acessada.
+    """
+
+    template_name = "common/changelog.html"
+
+    def get(self, request, *args, **kwargs):
+        mark_version_as_seen(request.user)
+        return super().get(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        releases = get_platform_releases()
+        for rel in releases:
+            try:
+                rel["released_at_date"] = date.fromisoformat(rel["released_at"])
+            except ValueError:
+                rel["released_at_date"] = None
+
+        current_version = get_current_version()
+        platform_channel = releases[0]["channel"] if releases else "pre-release"
+
+        base_template = "base.html"
+        if not self.request.user.is_staff:
+            portal_profile = (
+                ClientUser.objects.select_related("client")
+                .filter(user=self.request.user, idle=False, client__idle=False)
+                .first()
+            )
+            if portal_profile is not None:
+                base_template = "portal/base_portal.html"
+                context["portal_profile"] = portal_profile
+                context["portal_client"] = portal_profile.client
+
+        context.update(
+            {
+                "title": "Novidades",
+                "active_menu": "changelog",
+                "base_template": base_template,
+                "releases": releases,
+                "current_version": current_version,
+                "platform_channel": platform_channel,
+                "has_unseen_release": False,
+                "show_whats_new_modal": False,
+            }
+        )
+        return context
+
+
+class ChangelogAckAPIView(LoginRequiredMixin, View):
+    """Endpoint `POST /changelog/ack/` que confirma leitura da versão corrente."""
+
+    def post(self, request, *args, **kwargs):
+        state = mark_version_as_seen(request.user)
+        return JsonResponse({"status": "ok", "version": state.last_seen_version})
