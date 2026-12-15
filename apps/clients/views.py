@@ -31,13 +31,15 @@ from clients.forms import ClientContactFormSet, ClientForm
 from clients.models import CEP_LENGTH, Client, ClientContact
 
 ADDRESS_API_TIMEOUT_SECONDS = 5
+VIACEP_ENRICH_TIMEOUT_SECONDS = 4
 ADDRESS_SEARCH_MIN_CHARS = 3
 ADDRESS_SEARCH_MAX_RESULTS = 6
 UF_LENGTH = 2
 ISO_BR_STATE_CODE_LEN = 5
 HTTP_OK = 200
 HTTP_NOT_FOUND = 404
-NOMINATIM_USER_AGENT = "VETTRYX-Hub/0.14.0"
+INVALID_ZERO_CEP = "00000000"
+NOMINATIM_USER_AGENT = "VETTRYX-Hub/0.15.0"
 
 BRAZIL_STATE_TO_UF = {
     "acre": "AC",
@@ -71,8 +73,16 @@ BRAZIL_STATE_TO_UF = {
 
 
 def _format_cep(raw: str) -> str:
-    digits = re.sub(r"[^0-9]", "", raw or "")
-    if len(digits) == CEP_LENGTH:
+    text = str(raw or "").strip()
+    if not text:
+        return ""
+    # Extrai o primeiro CEP brasileiro válido mesmo quando Nominatim retorna intervalos (ex.: 30620-000:30620-999)
+    match = re.search(r"\b(\d{5})-?(\d{3})\b", text)
+    if match:
+        digits = f"{match.group(1)}{match.group(2)}"
+    else:
+        digits = re.sub(r"\D", "", text)
+    if len(digits) == CEP_LENGTH and digits != INVALID_ZERO_CEP:
         return f"{digits[:5]}-{digits[5:]}"
     return ""
 
@@ -98,16 +108,24 @@ def _resolve_uf_from_nominatim(address: dict) -> str:
     return ""
 
 
-def _build_address_label(street: str, neighborhood: str, city: str, state: str, cep: str) -> str:
+def _build_address_label(item: dict, *, include_country: bool = False) -> str:
+    street = item.get("street", "")
+    neighborhood = item.get("neighborhood", "")
+    city = item.get("city", "")
+    state = item.get("state", "")
+    cep = item.get("cep", "")
+    country = item.get("country", "") if include_country else ""
+
     city_uf = f"{city}/{state}" if city and state else (city or state)
-    location_parts = [part for part in (neighborhood, city_uf) if part]
+    location_parts = [part for part in (neighborhood, city_uf, country) if part]
     location_text = ", ".join(location_parts)
     if street and location_text:
         base = f"{street} — {location_text}"
     else:
         base = street or location_text
     if cep:
-        return f"{base} (CEP {cep})" if base else f"CEP {cep}"
+        prefix = "CEP " if not country or country.lower() == "brasil" else ""
+        return f"{base} ({prefix}{cep})" if base else f"{prefix}{cep}"
     return base
 
 
@@ -134,6 +152,7 @@ def _lookup_cep_viacep(digits: str) -> tuple[str, dict | None]:
         "neighborhood": (data.get("bairro") or "").strip(),
         "city": (data.get("localidade") or "").strip(),
         "state": (data.get("uf") or "").strip().upper()[:2],
+        "country": "Brasil",
     }
 
 
@@ -160,17 +179,26 @@ def _lookup_cep_brasilapi(digits: str) -> tuple[str, dict | None]:
         "neighborhood": (data.get("neighborhood") or "").strip(),
         "city": (data.get("city") or "").strip(),
         "state": (data.get("state") or "").strip().upper()[:2],
+        "country": "Brasil",
     }
 
 
-def _search_viacep_street(state: str, city: str, query: str) -> list[dict]:
+def _search_viacep_street(
+    state: str,
+    city: str,
+    query: str,
+    *,
+    timeout: int = ADDRESS_API_TIMEOUT_SECONDS,
+) -> list[dict]:
     results: list[dict] = []
+    if len(state) != UF_LENGTH or len(city.strip()) < ADDRESS_SEARCH_MIN_CHARS or len(query.strip()) < ADDRESS_SEARCH_MIN_CHARS:
+        return []
     try:
         url = (
             f"https://viacep.com.br/ws/{quote(state)}/{quote(city)}/"
             f"{quote(query)}/json/"
         )
-        resp = requests.get(url, timeout=ADDRESS_API_TIMEOUT_SECONDS)
+        resp = requests.get(url, timeout=timeout)
         if resp.status_code != HTTP_OK:
             return []
         data = resp.json()
@@ -190,16 +218,16 @@ def _search_viacep_street(state: str, city: str, query: str) -> list[dict]:
         cep_val = _format_cep(item.get("cep") or "")
         if not street and not cep_val:
             continue
-        results.append(
-            {
-                "label": _build_address_label(street, neighborhood, city_val, state_val, cep_val),
-                "cep": cep_val,
-                "street": street,
-                "neighborhood": neighborhood,
-                "city": city_val,
-                "state": state_val,
-            }
-        )
+        entry = {
+            "cep": cep_val,
+            "street": street,
+            "neighborhood": neighborhood,
+            "city": city_val,
+            "state": state_val,
+            "country": "Brasil",
+        }
+        entry["label"] = _build_address_label(entry)
+        results.append(entry)
     return results
 
 
@@ -223,7 +251,7 @@ def _enrich_address_by_cep(
     complementa os campos faltantes automaticamente via ViaCEP/BrasilAPI.
     """
     digits = re.sub(r"\D", "", cep_val or "")
-    if len(digits) != CEP_LENGTH or (street and neighborhood and city and state):
+    if len(digits) != CEP_LENGTH or digits == INVALID_ZERO_CEP or (street and neighborhood and city and state):
         return cep_val, street, neighborhood, city, state
 
     status_code, enriched = _lookup_cep_with_fallback(digits)
@@ -239,25 +267,136 @@ def _enrich_address_by_cep(
     )
 
 
-def _search_nominatim_address(query: str, *, city: str = "", state: str = "") -> list[dict]:
-    results: list[dict] = []
-    search_parts = [query]
-    if city:
-        search_parts.append(city)
-    if state:
-        search_parts.append(state)
-    full_query = ", ".join(search_parts)
+def _enrich_brazil_address_via_viacep_street(
+    state: str,
+    city: str,
+    street: str,
+    *,
+    cep_val: str,
+    neighborhood: str,
+) -> tuple[str, str, str]:
+    """
+    Quando um resultado do Nominatim no Brasil vem sem CEP ou sem bairro, consulta
+    o ViaCEP por logradouro ({state}/{city}/{street}) para obter CEP oficial e bairro.
+    """
+    if (cep_val and neighborhood) or not (state and city and street):
+        return cep_val, street, neighborhood
+
+    matches = _search_viacep_street(
+        state,
+        city,
+        street,
+        timeout=VIACEP_ENRICH_TIMEOUT_SECONDS,
+    )
+    if not matches:
+        return cep_val, street, neighborhood
+
+    chosen = None
+    norm_neigh = _normalize_ascii_lower(neighborhood)
+    if norm_neigh:
+        for cand in matches:
+            if _normalize_ascii_lower(cand.get("neighborhood") or "") == norm_neigh and cand.get("cep"):
+                chosen = cand
+                break
+    if chosen is None:
+        chosen = next((cand for cand in matches if cand.get("cep")), matches[0])
+
+    return (
+        cep_val or chosen.get("cep", ""),
+        street or chosen.get("street", ""),
+        neighborhood or chosen.get("neighborhood", ""),
+    )
+
+
+def _parse_nominatim_item(item: dict, *, international: bool) -> dict | None:
+    if not isinstance(item, dict):
+        return None
+    address = item.get("address") if isinstance(item.get("address"), dict) else {}
+    street = (
+        address.get("road")
+        or address.get("street")
+        or address.get("pedestrian")
+        or address.get("footway")
+        or address.get("square")
+        or address.get("residential")
+        or (item.get("display_name") or "").split(",")[0]
+        or ""
+    ).strip()
+    neighborhood = (
+        address.get("suburb")
+        or address.get("neighbourhood")
+        or address.get("quarter")
+        or address.get("city_district")
+        or ""
+    ).strip()
+    city_val = (
+        address.get("city")
+        or address.get("town")
+        or address.get("village")
+        or address.get("municipality")
+        or ""
+    ).strip()
+
+    if international:
+        state_val = (
+            address.get("state") or address.get("region") or address.get("county") or ""
+        ).strip()
+        cep_val = (address.get("postcode") or "").strip()
+        if cep_val in {"00000-000", INVALID_ZERO_CEP}:
+            cep_val = ""
+        country_val = (address.get("country") or "").strip()
+    else:
+        state_val = _resolve_uf_from_nominatim(address)
+        cep_val = _format_cep(address.get("postcode") or "")
+        country_val = "Brasil"
+        cep_val, street, neighborhood, city_val, state_val = _enrich_address_by_cep(
+            cep_val, street, neighborhood, city_val, state_val
+        )
+        if (not cep_val or not neighborhood) and len(state_val) == UF_LENGTH and city_val and street:
+            cep_val, street, neighborhood = _enrich_brazil_address_via_viacep_street(
+                state_val,
+                city_val,
+                street,
+                cep_val=cep_val,
+                neighborhood=neighborhood,
+            )
+
+    if not street and not city_val:
+        return None
+
+    entry = {
+        "cep": cep_val,
+        "street": street,
+        "neighborhood": neighborhood,
+        "city": city_val,
+        "state": state_val,
+        "country": country_val,
+    }
+    entry["label"] = _build_address_label(entry, include_country=international)
+    return entry
+
+
+def _search_nominatim_address(
+    query: str,
+    *,
+    city: str = "",
+    state: str = "",
+    international: bool = False,
+) -> list[dict]:
+    search_parts = [part for part in (query, city, state) if part]
+    params = {
+        "format": "json",
+        "addressdetails": "1",
+        "limit": str(ADDRESS_SEARCH_MAX_RESULTS),
+        "q": ", ".join(search_parts),
+    }
+    if not international:
+        params["countrycodes"] = "br"
 
     try:
         resp = requests.get(
             "https://nominatim.openstreetmap.org/search",
-            params={
-                "format": "json",
-                "addressdetails": "1",
-                "countrycodes": "br",
-                "limit": str(ADDRESS_SEARCH_MAX_RESULTS),
-                "q": full_query,
-            },
+            params=params,
             headers={"User-Agent": NOMINATIM_USER_AGENT},
             timeout=ADDRESS_API_TIMEOUT_SECONDS,
         )
@@ -270,53 +409,11 @@ def _search_nominatim_address(query: str, *, city: str = "", state: str = "") ->
     if not isinstance(data, list):
         return []
 
+    results: list[dict] = []
     for item in data:
-        if not isinstance(item, dict):
-            continue
-        address = item.get("address") if isinstance(item.get("address"), dict) else {}
-        street = (
-            address.get("road")
-            or address.get("street")
-            or address.get("pedestrian")
-            or address.get("footway")
-            or address.get("square")
-            or address.get("residential")
-            or (item.get("display_name") or "").split(",")[0]
-            or ""
-        ).strip()
-        neighborhood = (
-            address.get("suburb")
-            or address.get("neighbourhood")
-            or address.get("quarter")
-            or address.get("city_district")
-            or ""
-        ).strip()
-        city_val = (
-            address.get("city")
-            or address.get("town")
-            or address.get("village")
-            or address.get("municipality")
-            or ""
-        ).strip()
-        state_val = _resolve_uf_from_nominatim(address)
-        cep_val = _format_cep(address.get("postcode") or "")
-
-        cep_val, street, neighborhood, city_val, state_val = _enrich_address_by_cep(
-            cep_val, street, neighborhood, city_val, state_val
-        )
-
-        if not street and not city_val:
-            continue
-        results.append(
-            {
-                "label": _build_address_label(street, neighborhood, city_val, state_val, cep_val),
-                "cep": cep_val,
-                "street": street,
-                "neighborhood": neighborhood,
-                "city": city_val,
-                "state": state_val,
-            }
-        )
+        parsed = _parse_nominatim_item(item, international=international)
+        if parsed is not None:
+            results.append(parsed)
     return results
 
 
@@ -473,7 +570,7 @@ class ClientCepLookupView(StaffRequiredMixin, View):
 
     def get(self, request, cep, *args, **kwargs):
         digits = re.sub(r"\D", "", cep or "")
-        if len(digits) != CEP_LENGTH:
+        if len(digits) != CEP_LENGTH or digits == INVALID_ZERO_CEP:
             return JsonResponse({"detail": "CEP inválido. Informe 8 dígitos numéricos."}, status=400)
 
         status_code, payload = _lookup_cep_with_fallback(digits)
@@ -490,13 +587,19 @@ class ClientCepLookupView(StaffRequiredMixin, View):
 class ClientAddressSearchView(StaffRequiredMixin, View):
     """
     Endpoint interno autenticado `GET /clients/api/address-search/` para autocomplete
-    bidirecional de endereço (ViaCEP por logradouro + Nominatim/OpenStreetMap).
+    bidirecional de endereço (ViaCEP + Nominatim/OpenStreetMap, Brasil e Internacional).
     """
 
     def get(self, request, *args, **kwargs):
         query = (request.GET.get("q") or "").strip()
         city = (request.GET.get("city") or "").strip()
-        state = (request.GET.get("state") or "").strip().upper()[:2]
+        raw_state = (request.GET.get("state") or "").strip()
+        international = (request.GET.get("international") or "").strip().lower() in (
+            "1",
+            "true",
+            "yes",
+        )
+        state = raw_state if international else raw_state.upper()[:2]
 
         if len(query) < ADDRESS_SEARCH_MIN_CHARS:
             return JsonResponse({"results": []})
@@ -520,11 +623,23 @@ class ClientAddressSearchView(StaffRequiredMixin, View):
                 seen_keys.add(dedupe_key)
                 combined.append(item)
 
-        if len(state) == UF_LENGTH and state.isalpha() and len(city) >= ADDRESS_SEARCH_MIN_CHARS:
+        if (
+            not international
+            and len(state) == UF_LENGTH
+            and state.isalpha()
+            and len(city) >= ADDRESS_SEARCH_MIN_CHARS
+        ):
             _append_unique(_search_viacep_street(state, city, query))
 
         if len(combined) < ADDRESS_SEARCH_MAX_RESULTS:
-            _append_unique(_search_nominatim_address(query, city=city, state=state))
+            _append_unique(
+                _search_nominatim_address(
+                    query,
+                    city=city,
+                    state=state,
+                    international=international,
+                )
+            )
 
         return JsonResponse({"results": combined})
 
