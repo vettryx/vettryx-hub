@@ -105,6 +105,13 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 - [x] Refatorar "Novo Acesso ao Portal" para Onboarding Zero-Knowledge (`invite_link` e `temp_password` forte de 16 caracteres)
 - [x] Adicionar suíte completa de testes automatizados e atualizar changelog (`0.12.0`)
 
+### `v0.13.0` — Perfil Completo, Endereço Inteligente Bidirecional & Ações Instantâneas (Concluída)
+
+- [x] Corrigir carregamento inicial de `UserProfileForm` e expandir `UserSecurityState` (`avatar`, `job_title`, `phone`) com upload/remoção de foto, avatar na topbar, sessões ativas e revogação de outras sessões
+- [x] Blindar `/clients/api/cep/<cep>/` com fallback automático ViaCEP → BrasilAPI e criar autocomplete bidirecional `/clients/api/address-search/` (ViaCEP + Nominatim/OSM) integrado ao formulário de clientes
+- [x] Modernizar Contatos Adicionais removendo checkbox `DELETE`, implementando exclusão instantânea com modal de confirmação (`POST /clients/<id>/contacts/<id>/delete/`) e adição dinâmica (`+ Adicionar Contato`)
+- [x] Adicionar suíte completa de testes automatizados e atualizar changelog (`0.13.0`)
+
 ### `v1.0.0` — Lançamento Oficial (Produção)
 
 - [ ] Congelar contratos v1 da API e publicar primeira release oficial de produção

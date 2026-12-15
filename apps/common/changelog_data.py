@@ -23,6 +23,49 @@ ALLOWED_NOTE_CATEGORIES = (
 
 PLATFORM_RELEASES: list[dict[str, Any]] = [
     {
+        "version": "0.13.0",
+        "title": "Perfil Completo, Endereço Inteligente Bidirecional & Ações Instantâneas",
+        "channel": "pre-release",
+        "released_at": "2026-12-15",
+        "summary": (
+            "Evolui a tela Meu Perfil com foto de avatar, dados profissionais e gestão de sessões ativas, "
+            "introduz busca bidirecional inteligente de endereço (CEP e logradouro com fallback automático) "
+            "e moderniza os Contatos Adicionais com adição dinâmica e remoção instantânea via modal."
+        ),
+        "notes": [
+            {
+                "category": "Novidade",
+                "text": (
+                    "Meu Perfil completo (/account/profile/) com upload/preview e remoção instantânea de foto "
+                    "de perfil, avatar na topbar, cargo, telefone/WhatsApp, histórico de eventos de segurança "
+                    "e gestão de sessões ativas com encerramento remoto de outros dispositivos."
+                ),
+            },
+            {
+                "category": "Correção",
+                "text": (
+                    "Corrigido o carregamento automático dos campos atuais da conta (nome, sobrenome, usuário "
+                    "e e-mail) ao abrir a página Meu Perfil."
+                ),
+            },
+            {
+                "category": "Novidade",
+                "text": (
+                    "Endereço Inteligente Bidirecional no cadastro de clientes: busca automática de CEP ao "
+                    "completar 8 dígitos (ViaCEP com fallback BrasilAPI) e autocomplete ao digitar o logradouro "
+                    "(ViaCEP + OpenStreetMap/Nominatim) preenchendo CEP e demais campos automaticamente."
+                ),
+            },
+            {
+                "category": "Melhoria",
+                "text": (
+                    "Contatos Adicionais modernizados sem checkbox de exclusão: botão '+ Adicionar Contato' "
+                    "dinâmico e remoção instantânea de contatos salvos com modal de confirmação estilizado."
+                ),
+            },
+        ],
+    },
+    {
         "version": "0.12.0",
         "title": "Gestão de Usuários, Ficha Cadastral Completa & Onboarding Zero-Knowledge",
         "channel": "pre-release",
