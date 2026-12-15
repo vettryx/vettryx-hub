@@ -15,7 +15,7 @@
     hx-target="#list-results"
     hx-trigger="submit, change from:select, keyup changed delay:350ms from:input[name='q']"
     hx-push-url="true"
-    class="grid grid-cols-1 gap-3 rounded-2xl p-4 ui-card sm:grid-cols-4"
+    class="grid grid-cols-1 gap-3 rounded-2xl p-4 ui-card sm:grid-cols-2 lg:grid-cols-5"
   >
     <input
       type="text"
@@ -34,6 +34,12 @@
       <option value="">Todos os tipos</option>
       {% for mtype in module_types %}
         <option value="{{ mtype.pk }}" {% if request.GET.module_type == mtype.pk|stringformat:'s' %}selected{% endif %}>{{ mtype.name }}</option>
+      {% endfor %}
+    </select>
+    <select name="parent_core" class="rounded-xl px-3 py-2 text-sm ui-input">
+      <option value="">Todos os Cores Pai</option>
+      {% for core in core_modules %}
+        <option value="{{ core.pk }}" {% if request.GET.parent_core == core.pk|stringformat:'s' %}selected{% endif %}>{{ core.name }}</option>
       {% endfor %}
     </select>
     <select name="idle" class="rounded-xl px-3 py-2 text-sm ui-input">

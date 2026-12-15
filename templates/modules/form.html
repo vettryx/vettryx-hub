@@ -6,15 +6,36 @@
     <a href="{{ return_url }}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-ghost">&larr; Voltar</a>
   </div>
 
-  <form method="post" class="space-y-5 rounded-2xl p-6 shadow-sm ui-card">
+  <form
+    method="post"
+    class="space-y-5 rounded-2xl p-6 shadow-sm ui-card"
+    x-data="vettryxModuleForm"
+    data-core-type-ids="{{ core_type_ids_json }}"
+    data-core-modules="{{ core_modules_json }}"
+  >
     {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="rounded-xl p-3.5 text-xs ui-badge-danger">
+        {% for error in form.non_field_errors %}
+          <p>{{ error }}</p>
+        {% endfor %}
+      </div>
+    {% endif %}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {% for field in form %}
-        <div class="{% if field.name == 'name' or field.name == 'notes' %}sm:col-span-2{% endif %}">
+        <div
+          class="{% if field.name == 'name' or field.name == 'notes' or field.name == 'parent_core' %}sm:col-span-2{% endif %}"
+          data-field-wrapper="{{ field.name }}"
+        >
           <label for="{{ field.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
             {{ field.label }}
           </label>
           {{ field }}
+          {% if field.name == 'parent_core' %}
+            <p class="mt-1 text-xs ui-text-muted">
+              Obrigatório para Addons/Extensões (filtrado pela plataforma selecionada). Deixe vazio para módulos Core.
+            </p>
+          {% endif %}
           {% for error in field.errors %}
             <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
           {% endfor %}
