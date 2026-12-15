@@ -73,6 +73,7 @@ INSTALLED_APPS = [
     "telemetry",
     "releases",
     "installer",
+    "portal",
 ]
 
 # --- CONFIGURAÇÃO DE MIDDLEWARE ---
@@ -197,7 +198,7 @@ AUTHENTICATION_BACKENDS = [
 
 # --- CONFIGURAÇÃO DE LOGIN E REDIRECT (2FA) ---
 LOGIN_URL = "two_factor:login"
-LOGIN_REDIRECT_URL = "common:dashboard"
+LOGIN_REDIRECT_URL = "common:post_login_redirect"
 LOGOUT_REDIRECT_URL = "two_factor:login"
 
 # --- CONFIGURAÇÃO DE INTERNACIONALIZAÇÃO ---
