@@ -9,6 +9,7 @@ obrigatória de ordenação e suporte nativo a HTMX/AJAX, além do Dashboard
 principal e da tela de personalização White-Label (BrandTheme).
 """
 
+import json
 from datetime import timedelta
 
 from clients.models import Client
@@ -32,8 +33,12 @@ from licenses.models import License
 from modules.models import Module
 from portal.models import ClientUser
 from releases.models import Release
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
 from telemetry.models import TelemetryLog
 
+from common.color_engine import render_theme_css
 from common.forms import BrandThemeForm
 from common.models import BrandTheme
 
@@ -363,6 +368,13 @@ class BrandThemeUpdateView(StaffRequiredMixin, UpdateView):
         context = super().get_context_data(**kwargs)
         context["title"] = "Personalização & White-Label"
         context["active_menu"] = "theme_settings"
+        raw_palette = context["form"]["palette_json"].value()
+        if not raw_palette:
+            raw_palette = json.dumps(
+                self.object.get_effective_palette(),
+                ensure_ascii=False,
+            )
+        context["initial_palette_json"] = raw_palette
         return context
 
     def form_valid(self, form):
@@ -401,21 +413,38 @@ class PostLoginRedirectView(LoginRequiredMixin, View):
 
 class ThemeCSSView(View):
     """
-    Endpoint público `/theme.css` que serve dinamicamente os Design Tokens
-    do BrandTheme ativo sem exigir autenticação (usado inclusive em `/login/`).
+    Endpoint público `/theme.css` que serve dinamicamente os Design Tokens,
+    escalas tonais estilo Office e classes `.bg-brand-c{idx}` do BrandTheme ativo.
     """
 
     def get(self, request, *args, **kwargs):
         theme = BrandTheme.get_active()
-        css_content = (
-            ":root {\n"
-            f"  --brand-primary: {theme.primary_color};\n"
-            f"  --brand-accent: {theme.accent_color};\n"
-            f"  --brand-secondary: {theme.secondary_color};\n"
-            f"  --brand-surface: {theme.surface_color};\n"
-            f"  --brand-muted: {theme.muted_color};\n"
-            "}\n"
-        )
+        css_content = render_theme_css(theme.get_effective_palette())
         response = HttpResponse(css_content, content_type="text/css; charset=utf-8")
         response["Cache-Control"] = "no-cache"
         return response
+
+
+class ThemePaletteAPIView(APIView):
+    """
+    Endpoint público `GET /api/v1/theme/` retornando a paleta dinâmica, suas
+    5 variações tonais por cor e os tokens semânticos para consumo por
+    front-ends e instâncias VETTRYX OS.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = []
+
+    def get(self, request, *args, **kwargs):
+        theme = BrandTheme.get_active()
+        tokens = theme.get_theme_tokens()
+        return Response(
+            {
+                "brand_name": theme.brand_name,
+                "default_mode": theme.default_mode,
+                "palette": tokens["palette"],
+                "semantic_tokens": tokens["semantic_tokens"],
+                "semantic_scales": tokens["semantic_scales"],
+            }
+        )

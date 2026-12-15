@@ -17,6 +17,7 @@ urlpatterns = [
     path("", views.DashboardView.as_view(), name="dashboard"),
     path("post-login/", views.PostLoginRedirectView.as_view(), name="post_login_redirect"),
     path("theme.css", views.ThemeCSSView.as_view(), name="theme_css"),
+    path("api/v1/theme/", views.ThemePaletteAPIView.as_view(), name="api_theme"),
     path("settings/theme/", views.BrandThemeUpdateView.as_view(), name="theme_settings"),
     path("settings/theme/reset/", views.BrandThemeResetView.as_view(), name="theme_reset"),
 ]

@@ -222,3 +222,223 @@
   border-radius: 0.75rem;
   display: inline-block;
 }
+
+/* ============================================================================
+ * Matriz Tonal Estilo Office & Swatches Dinâmicos (/settings/theme/)
+ * ============================================================================ */
+.ui-palette-matrix {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 0.75rem;
+}
+
+.ui-swatch-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.ui-swatch-base {
+  width: 100%;
+  min-height: 3.5rem;
+  border-radius: 0.625rem;
+  padding: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--ui-border) 85%, transparent);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.ui-swatch-stack {
+  display: flex;
+  flex-direction: column;
+  border-radius: 0.625rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ui-border) 85%, transparent);
+}
+
+.ui-swatch-variation {
+  width: 100%;
+  padding: 0.45rem 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  cursor: pointer;
+  transition: transform 120ms ease, filter 120ms ease;
+}
+
+.ui-swatch-base:hover,
+.ui-swatch-variation:hover {
+  filter: brightness(1.04);
+  transform: scale(1.02);
+  position: relative;
+  z-index: 2;
+}
+
+.ui-swatch-ink-dark {
+  color: #0f172a;
+}
+
+.ui-swatch-ink-light {
+  color: #f8fafc;
+}
+
+.ui-swatch-dot {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--ui-border);
+  flex-shrink: 0;
+}
+
+/* Classes dinâmicas de cor (slots 1..20 + 5 variações tonais cada, via CSS Vars) */
+.bg-brand-c1 { background-color: var(--brand-color-1); }
+.bg-brand-c1-v1 { background-color: var(--brand-color-1-100); }
+.bg-brand-c1-v2 { background-color: var(--brand-color-1-200); }
+.bg-brand-c1-v3 { background-color: var(--brand-color-1-300); }
+.bg-brand-c1-v4 { background-color: var(--brand-color-1-500); }
+.bg-brand-c1-v5 { background-color: var(--brand-color-1-700); }
+
+.bg-brand-c2 { background-color: var(--brand-color-2); }
+.bg-brand-c2-v1 { background-color: var(--brand-color-2-100); }
+.bg-brand-c2-v2 { background-color: var(--brand-color-2-200); }
+.bg-brand-c2-v3 { background-color: var(--brand-color-2-300); }
+.bg-brand-c2-v4 { background-color: var(--brand-color-2-500); }
+.bg-brand-c2-v5 { background-color: var(--brand-color-2-700); }
+
+.bg-brand-c3 { background-color: var(--brand-color-3); }
+.bg-brand-c3-v1 { background-color: var(--brand-color-3-100); }
+.bg-brand-c3-v2 { background-color: var(--brand-color-3-200); }
+.bg-brand-c3-v3 { background-color: var(--brand-color-3-300); }
+.bg-brand-c3-v4 { background-color: var(--brand-color-3-500); }
+.bg-brand-c3-v5 { background-color: var(--brand-color-3-700); }
+
+.bg-brand-c4 { background-color: var(--brand-color-4); }
+.bg-brand-c4-v1 { background-color: var(--brand-color-4-100); }
+.bg-brand-c4-v2 { background-color: var(--brand-color-4-200); }
+.bg-brand-c4-v3 { background-color: var(--brand-color-4-300); }
+.bg-brand-c4-v4 { background-color: var(--brand-color-4-500); }
+.bg-brand-c4-v5 { background-color: var(--brand-color-4-700); }
+
+.bg-brand-c5 { background-color: var(--brand-color-5); }
+.bg-brand-c5-v1 { background-color: var(--brand-color-5-100); }
+.bg-brand-c5-v2 { background-color: var(--brand-color-5-200); }
+.bg-brand-c5-v3 { background-color: var(--brand-color-5-300); }
+.bg-brand-c5-v4 { background-color: var(--brand-color-5-500); }
+.bg-brand-c5-v5 { background-color: var(--brand-color-5-700); }
+
+.bg-brand-c6 { background-color: var(--brand-color-6); }
+.bg-brand-c6-v1 { background-color: var(--brand-color-6-100); }
+.bg-brand-c6-v2 { background-color: var(--brand-color-6-200); }
+.bg-brand-c6-v3 { background-color: var(--brand-color-6-300); }
+.bg-brand-c6-v4 { background-color: var(--brand-color-6-500); }
+.bg-brand-c6-v5 { background-color: var(--brand-color-6-700); }
+
+.bg-brand-c7 { background-color: var(--brand-color-7); }
+.bg-brand-c7-v1 { background-color: var(--brand-color-7-100); }
+.bg-brand-c7-v2 { background-color: var(--brand-color-7-200); }
+.bg-brand-c7-v3 { background-color: var(--brand-color-7-300); }
+.bg-brand-c7-v4 { background-color: var(--brand-color-7-500); }
+.bg-brand-c7-v5 { background-color: var(--brand-color-7-700); }
+
+.bg-brand-c8 { background-color: var(--brand-color-8); }
+.bg-brand-c8-v1 { background-color: var(--brand-color-8-100); }
+.bg-brand-c8-v2 { background-color: var(--brand-color-8-200); }
+.bg-brand-c8-v3 { background-color: var(--brand-color-8-300); }
+.bg-brand-c8-v4 { background-color: var(--brand-color-8-500); }
+.bg-brand-c8-v5 { background-color: var(--brand-color-8-700); }
+
+.bg-brand-c9 { background-color: var(--brand-color-9); }
+.bg-brand-c9-v1 { background-color: var(--brand-color-9-100); }
+.bg-brand-c9-v2 { background-color: var(--brand-color-9-200); }
+.bg-brand-c9-v3 { background-color: var(--brand-color-9-300); }
+.bg-brand-c9-v4 { background-color: var(--brand-color-9-500); }
+.bg-brand-c9-v5 { background-color: var(--brand-color-9-700); }
+
+.bg-brand-c10 { background-color: var(--brand-color-10); }
+.bg-brand-c10-v1 { background-color: var(--brand-color-10-100); }
+.bg-brand-c10-v2 { background-color: var(--brand-color-10-200); }
+.bg-brand-c10-v3 { background-color: var(--brand-color-10-300); }
+.bg-brand-c10-v4 { background-color: var(--brand-color-10-500); }
+.bg-brand-c10-v5 { background-color: var(--brand-color-10-700); }
+
+.bg-brand-c11 { background-color: var(--brand-color-11); }
+.bg-brand-c11-v1 { background-color: var(--brand-color-11-100); }
+.bg-brand-c11-v2 { background-color: var(--brand-color-11-200); }
+.bg-brand-c11-v3 { background-color: var(--brand-color-11-300); }
+.bg-brand-c11-v4 { background-color: var(--brand-color-11-500); }
+.bg-brand-c11-v5 { background-color: var(--brand-color-11-700); }
+
+.bg-brand-c12 { background-color: var(--brand-color-12); }
+.bg-brand-c12-v1 { background-color: var(--brand-color-12-100); }
+.bg-brand-c12-v2 { background-color: var(--brand-color-12-200); }
+.bg-brand-c12-v3 { background-color: var(--brand-color-12-300); }
+.bg-brand-c12-v4 { background-color: var(--brand-color-12-500); }
+.bg-brand-c12-v5 { background-color: var(--brand-color-12-700); }
+
+.bg-brand-c13 { background-color: var(--brand-color-13); }
+.bg-brand-c13-v1 { background-color: var(--brand-color-13-100); }
+.bg-brand-c13-v2 { background-color: var(--brand-color-13-200); }
+.bg-brand-c13-v3 { background-color: var(--brand-color-13-300); }
+.bg-brand-c13-v4 { background-color: var(--brand-color-13-500); }
+.bg-brand-c13-v5 { background-color: var(--brand-color-13-700); }
+
+.bg-brand-c14 { background-color: var(--brand-color-14); }
+.bg-brand-c14-v1 { background-color: var(--brand-color-14-100); }
+.bg-brand-c14-v2 { background-color: var(--brand-color-14-200); }
+.bg-brand-c14-v3 { background-color: var(--brand-color-14-300); }
+.bg-brand-c14-v4 { background-color: var(--brand-color-14-500); }
+.bg-brand-c14-v5 { background-color: var(--brand-color-14-700); }
+
+.bg-brand-c15 { background-color: var(--brand-color-15); }
+.bg-brand-c15-v1 { background-color: var(--brand-color-15-100); }
+.bg-brand-c15-v2 { background-color: var(--brand-color-15-200); }
+.bg-brand-c15-v3 { background-color: var(--brand-color-15-300); }
+.bg-brand-c15-v4 { background-color: var(--brand-color-15-500); }
+.bg-brand-c15-v5 { background-color: var(--brand-color-15-700); }
+
+.bg-brand-c16 { background-color: var(--brand-color-16); }
+.bg-brand-c16-v1 { background-color: var(--brand-color-16-100); }
+.bg-brand-c16-v2 { background-color: var(--brand-color-16-200); }
+.bg-brand-c16-v3 { background-color: var(--brand-color-16-300); }
+.bg-brand-c16-v4 { background-color: var(--brand-color-16-500); }
+.bg-brand-c16-v5 { background-color: var(--brand-color-16-700); }
+
+.bg-brand-c17 { background-color: var(--brand-color-17); }
+.bg-brand-c17-v1 { background-color: var(--brand-color-17-100); }
+.bg-brand-c17-v2 { background-color: var(--brand-color-17-200); }
+.bg-brand-c17-v3 { background-color: var(--brand-color-17-300); }
+.bg-brand-c17-v4 { background-color: var(--brand-color-17-500); }
+.bg-brand-c17-v5 { background-color: var(--brand-color-17-700); }
+
+.bg-brand-c18 { background-color: var(--brand-color-18); }
+.bg-brand-c18-v1 { background-color: var(--brand-color-18-100); }
+.bg-brand-c18-v2 { background-color: var(--brand-color-18-200); }
+.bg-brand-c18-v3 { background-color: var(--brand-color-18-300); }
+.bg-brand-c18-v4 { background-color: var(--brand-color-18-500); }
+.bg-brand-c18-v5 { background-color: var(--brand-color-18-700); }
+
+.bg-brand-c19 { background-color: var(--brand-color-19); }
+.bg-brand-c19-v1 { background-color: var(--brand-color-19-100); }
+.bg-brand-c19-v2 { background-color: var(--brand-color-19-200); }
+.bg-brand-c19-v3 { background-color: var(--brand-color-19-300); }
+.bg-brand-c19-v4 { background-color: var(--brand-color-19-500); }
+.bg-brand-c19-v5 { background-color: var(--brand-color-19-700); }
+
+.bg-brand-c20 { background-color: var(--brand-color-20); }
+.bg-brand-c20-v1 { background-color: var(--brand-color-20-100); }
+.bg-brand-c20-v2 { background-color: var(--brand-color-20-200); }
+.bg-brand-c20-v3 { background-color: var(--brand-color-20-300); }
+.bg-brand-c20-v4 { background-color: var(--brand-color-20-500); }
+.bg-brand-c20-v5 { background-color: var(--brand-color-20-700); }
+
+.bg-brand-semantic-primary { background-color: var(--brand-primary); }
+.bg-brand-semantic-accent { background-color: var(--brand-accent); }
+.bg-brand-semantic-secondary { background-color: var(--brand-secondary); }
+.bg-brand-semantic-surface { background-color: var(--brand-surface); }
+.bg-brand-semantic-muted { background-color: var(--brand-muted); }
