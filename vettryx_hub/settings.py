@@ -253,7 +253,7 @@ STORAGES = {
     # 1. Arquivos Estáticos (CSS/JS) - Whitenoise
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"
-        if not DEBUG
+        if not DEBUG and not TESTING
         else "django.contrib.staticfiles.storage.StaticFilesStorage",
     },
     # 2. Arquivos de Mídia (Uploads) - SFTP em produção ou FileSystem local em desenvolvimento
@@ -288,8 +288,9 @@ X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "same-origin"
 
 if not DEBUG:
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
+    if not TESTING:
+        SESSION_COOKIE_SECURE = True
+        CSRF_COOKIE_SECURE = True
     SECURE_SSL_REDIRECT = os.getenv("SECURE_SSL_REDIRECT", "False").lower() in (
         "true",
         "1",
