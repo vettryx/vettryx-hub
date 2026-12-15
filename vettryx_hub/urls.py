@@ -14,6 +14,7 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
 from django.views.generic import RedirectView
+from security.views import HubSecurityProfileView
 from two_factor.urls import urlpatterns as tf_urls
 
 # --- CUSTOMIZAÇÃO GLOBAL DO PAINEL ADMIN ---
@@ -24,6 +25,9 @@ admin.site.index_title = "Painel de Gestão Integrada"
 urlpatterns = [
     # Instalador Gráfico (Zero-Terminal Setup Wizard)
     path("setup/", include("installer.urls")),
+    # Segurança Avançada (Passkeys/WebAuthn, Reset de Senha Blindado e Recuperação com Quarentena)
+    path("account/", include("security.urls")),
+    path("account/two_factor/", HubSecurityProfileView.as_view()),
     # Autenticação Web com 2FA (django-two-factor-auth)
     path("", include(tf_urls)),
     path(
