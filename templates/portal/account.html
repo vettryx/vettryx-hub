@@ -1,0 +1,67 @@
+{% extends "portal/base_portal.html" %}
+{% block content %}
+<div class="mx-auto max-w-4xl space-y-6">
+  <!-- Dados da Empresa -->
+  <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 class="text-lg font-bold">Dados Cadastrais da Empresa</h2>
+        <p class="text-xs ui-text-muted">Informações de cadastro (somente leitura). Para alterações, contate o suporte VETTRYX.</p>
+      </div>
+      <span class="rounded-full px-3 py-1 font-mono text-xs font-semibold ui-badge-info">
+        UID {{ portal_client.uid_formatted }}
+      </span>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 text-sm">
+      <div class="rounded-xl p-3.5 ui-card-subtle">
+        <p class="text-xs uppercase ui-text-muted">Razão Social / Nome</p>
+        <p class="mt-1 font-semibold">{{ portal_client.name }}</p>
+      </div>
+      <div class="rounded-xl p-3.5 ui-card-subtle">
+        <p class="text-xs uppercase ui-text-muted">Nome Fantasia</p>
+        <p class="mt-1 font-medium">{{ portal_client.fantasy_name|default:"—" }}</p>
+      </div>
+      <div class="rounded-xl p-3.5 ui-card-subtle">
+        <p class="text-xs uppercase ui-text-muted">CPF / CNPJ</p>
+        <p class="mt-1 font-mono font-medium">{{ portal_client.cpf_cnpj|default:"—" }}</p>
+      </div>
+    </div>
+
+    <div class="pt-2">
+      <h3 class="mb-2 text-xs font-semibold uppercase tracking-wider ui-text-muted">Contatos Registrados</h3>
+      <ul class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-sm">
+        {% for contact in contacts %}
+          <li class="rounded-xl px-4 py-2.5 ui-card-subtle">
+            <span class="text-xs uppercase ui-text-muted">{{ contact.contact_type.name }}</span>
+            <p class="font-mono font-medium">{{ contact.value }}</p>
+          </li>
+        {% empty %}
+          <li class="text-sm ui-text-muted">Nenhum contato cadastrado.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <!-- Segurança & 2FA -->
+  <div class="rounded-2xl p-6 shadow-sm ui-card flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-2.5">
+        <h3 class="text-base font-bold">Autenticação em Dois Fatores (2FA)</h3>
+        {% if has_2fa %}
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Ativo</span>
+        {% else %}
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">Não Configurado</span>
+        {% endif %}
+      </div>
+      <p class="mt-1 text-xs ui-text-muted">
+        Usuário conectado: <strong>{{ user.get_username }}</strong> ({{ portal_profile.get_role_display }}).
+      </p>
+    </div>
+
+    <a href="{% url 'two_factor:profile' %}" class="rounded-xl px-5 py-2.5 text-sm shadow-sm ui-btn-primary">
+      {% if has_2fa %}Gerenciar 2FA{% else %}Ativar 2FA Agora{% endif %}
+    </a>
+  </div>
+</div>
+{% endblock %}

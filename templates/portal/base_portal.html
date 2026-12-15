@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html
+  lang="pt-br"
+  data-default-mode="{{ brand_theme.default_mode|default:'dark' }}"
+  data-theme="{{ brand_theme.default_mode|default:'dark' }}"
+  class="{% if brand_theme.default_mode == 'dark' %}dark{% endif %}"
+>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block page_title %}{{ title|default:"Portal do Cliente" }}{% endblock %} — {{ brand_theme.brand_name }}</title>
+  {% if brand_theme.favicon %}
+    <link rel="icon" href="{{ brand_theme.favicon.url }}" />
+  {% endif %}
+  {% include "css_includes.html" %}
+  {% block extra_css %}{% endblock %}
+  {% include "js_includes.html" %}
+</head>
+<body
+  class="min-h-screen antialiased"
+  hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+  x-data="vettryxShell"
+>
+  <div class="flex min-h-screen">
+    <!-- Backdrop mobile -->
+    <div
+      x-cloak
+      x-show="mobileOpen"
+      x-transition.opacity
+      @click="mobileOpen = false"
+      class="fixed inset-0 z-30 bg-black/60 lg:hidden"
+    ></div>
+
+    <!-- Sidebar Enxuta do Portal do Cliente -->
+    <aside
+      class="fixed inset-y-0 left-0 z-40 flex flex-col transition-all duration-200 lg:static ui-sidebar"
+      :class="[
+        mobileOpen ? 'translate-x-0 w-64' : '-translate-x-full lg:translate-x-0',
+        sidebarOpen ? 'lg:w-64' : 'lg:w-20'
+      ]"
+    >
+      <div class="flex h-16 items-center justify-between px-4 ui-sidebar-header">
+        <a href="{% url 'portal:dashboard' %}" class="flex items-center gap-3 overflow-hidden">
+          {% if brand_theme.logo_dark %}
+            <img
+              src="{{ brand_theme.logo_dark.url }}"
+              alt="{{ brand_theme.brand_name }}"
+              class="h-8 max-w-[160px] object-contain"
+              x-show="sidebarOpen || mobileOpen"
+            />
+          {% elif brand_theme.logo_light %}
+            <img
+              src="{{ brand_theme.logo_light.url }}"
+              alt="{{ brand_theme.brand_name }}"
+              class="h-8 max-w-[160px] object-contain"
+              x-show="sidebarOpen || mobileOpen"
+            />
+          {% else %}
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-extrabold text-sm ui-brand-mark">V</span>
+            <span x-show="sidebarOpen || mobileOpen" class="truncate text-base font-bold tracking-wide">
+              {{ brand_theme.brand_name }}
+            </span>
+          {% endif %}
+        </a>
+        <button
+          type="button"
+          @click="mobileOpen = false"
+          class="rounded-md p-1.5 lg:hidden hover:opacity-80"
+          aria-label="Fechar menu"
+        >
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <nav class="flex-1 space-y-1 px-3 py-4 text-sm font-medium">
+        <a
+          href="{% url 'portal:dashboard' %}"
+          class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if active_portal_menu == 'dashboard' %}ui-nav-link-active{% endif %}"
+          title="Minhas Licenças"
+        >
+          <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+          <span x-show="sidebarOpen || mobileOpen" class="truncate">Minhas Licenças</span>
+        </a>
+
+        <a
+          href="{% url 'portal:account' %}"
+          class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if active_portal_menu == 'account' %}ui-nav-link-active{% endif %}"
+          title="Minha Conta & 2FA"
+        >
+          <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+          <span x-show="sidebarOpen || mobileOpen" class="truncate">Minha Conta &amp; 2FA</span>
+        </a>
+
+        <a
+          href="{% url 'two_factor:profile' %}"
+          class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if '/account/two_factor' in request.path %}ui-nav-link-active{% endif %}"
+          title="Configurar 2FA"
+        >
+          <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+          <span x-show="sidebarOpen || mobileOpen" class="truncate">Segurança (2FA)</span>
+        </a>
+      </nav>
+
+      <div class="px-4 py-3 text-xs opacity-70 ui-sidebar-footer">
+        <span x-show="sidebarOpen || mobileOpen">Portal do Cliente</span>
+        <span x-show="!sidebarOpen && !mobileOpen" class="block text-center">Portal</span>
+      </div>
+    </aside>
+
+    <!-- Área Principal -->
+    <div class="flex min-w-0 flex-1 flex-col">
+      <header class="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 px-4 sm:px-6 ui-topbar">
+        <div class="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            @click="mobileOpen = !mobileOpen"
+            class="rounded-lg p-2 ui-btn-ghost lg:hidden"
+            aria-label="Abrir menu"
+          >
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <button
+            type="button"
+            @click="sidebarOpen = !sidebarOpen"
+            class="hidden rounded-lg p-2 ui-btn-ghost lg:inline-flex"
+            aria-label="Recolher menu lateral"
+          >
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h10M4 18h16"/></svg>
+          </button>
+          <h1 class="truncate text-lg font-bold tracking-tight">{% block header_title %}{{ title|default:"Portal do Cliente" }}{% endblock %}</h1>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            @click="toggleTheme()"
+            class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium ui-btn-ghost"
+            :title="darkMode ? 'Alternar para Modo Claro' : 'Alternar para Modo Escuro'"
+          >
+            <svg x-show="darkMode" x-cloak class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            <svg x-show="!darkMode" x-cloak class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+            <span class="hidden sm:inline" x-text="darkMode ? 'Claro' : 'Escuro'"></span>
+          </button>
+
+          <span class="hidden md:inline-block text-xs font-medium ui-text-muted">
+            {{ user.get_username }}
+          </span>
+
+          <form method="post" action="{% url 'logout' %}" class="inline">
+            {% csrf_token %}
+            <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium ui-btn-ghost">
+              Sair
+            </button>
+          </form>
+        </div>
+      </header>
+
+      {% if messages %}
+        <div class="fixed right-4 top-20 z-50 flex w-full max-w-sm flex-col gap-2">
+          {% for message in messages %}
+            <div
+              x-data="vettryxToast"
+              x-show="show"
+              x-transition
+              class="flex items-start justify-between gap-3 rounded-xl px-4 py-3 text-sm shadow-lg ui-card {% if message.tags == 'error' %}ui-badge-danger{% elif message.tags == 'warning' %}ui-badge-warning{% else %}ui-badge-active{% endif %}"
+              role="alert"
+            >
+              <span>{{ message }}</span>
+              <button type="button" @click="show = false" class="opacity-70 hover:opacity-100">&times;</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <main class="flex-1 p-4 sm:p-6 lg:p-8">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

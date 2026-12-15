@@ -101,5 +101,64 @@
       </ul>
     </div>
   </div>
+
+  <!-- Acessos ao Portal do Cliente -->
+  <div class="rounded-2xl p-6 ui-card space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h3 class="text-base font-bold">Usuários do Portal do Cliente</h3>
+        <p class="text-xs ui-text-muted">Contas não-staff com acesso isolado às licenças desta empresa em <code>/portal/</code>.</p>
+      </div>
+      <a href="{% url 'clients:portal_user_create' object.pk %}" class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-primary">
+        + Novo Acesso ao Portal
+      </a>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-left text-sm">
+        <thead class="text-xs uppercase tracking-wider ui-table-head">
+          <tr>
+            <th class="px-4 py-2.5">Usuário</th>
+            <th class="px-4 py-2.5">E-mail</th>
+            <th class="px-4 py-2.5">Papel</th>
+            <th class="px-4 py-2.5">Status</th>
+            <th class="px-4 py-2.5 text-right">Ações</th>
+          </tr>
+        </thead>
+        <tbody class="ui-divide">
+          {% for access in object.portal_users.all %}
+            <tr>
+              <td class="px-4 py-3 font-semibold">{{ access.user.username }}</td>
+              <td class="px-4 py-3 text-xs ui-text-muted">{{ access.user.email|default:"—" }}</td>
+              <td class="px-4 py-3 text-xs">
+                <span class="rounded-full px-2.5 py-0.5 font-semibold ui-badge-info">{{ access.get_role_display }}</span>
+              </td>
+              <td class="px-4 py-3 text-xs">
+                {% if access.idle %}
+                  <span class="rounded-full px-2.5 py-0.5 font-semibold ui-badge-muted">Inativo</span>
+                {% else %}
+                  <span class="rounded-full px-2.5 py-0.5 font-semibold ui-badge-active">Ativo</span>
+                {% endif %}
+              </td>
+              <td class="px-4 py-3 text-right">
+                <form method="post" action="{% url 'clients:portal_user_toggle' object.pk access.pk %}" class="inline">
+                  {% csrf_token %}
+                  <button type="submit" class="rounded-lg px-3 py-1 text-xs font-semibold ui-btn-ghost">
+                    {% if access.idle %}Reativar{% else %}Inativar{% endif %}
+                  </button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="5" class="px-4 py-6 text-center text-sm ui-text-muted">
+                Nenhum acesso ao Portal cadastrado para este cliente.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
 </div>
 {% endblock %}

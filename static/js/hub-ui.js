@@ -73,6 +73,32 @@
       },
     }));
 
+    // Campo de segredo mascarado com revelar/ocultar e cópia (ex.: API Key no Portal)
+    Alpine.data("vettryxSecretBox", () => ({
+      secret: "",
+      revealed: false,
+      copied: false,
+      init() {
+        this.secret = this.$el.dataset.secret || "";
+      },
+      get displayValue() {
+        if (this.revealed) return this.secret;
+        return "••••••••-••••-••••-••••-••••••••••••";
+      },
+      toggleReveal() {
+        this.revealed = !this.revealed;
+      },
+      copy() {
+        if (!this.secret || !navigator.clipboard) return;
+        navigator.clipboard.writeText(this.secret).then(() => {
+          this.copied = true;
+          window.setTimeout(() => {
+            this.copied = false;
+          }, 2200);
+        });
+      },
+    }));
+
     // Abas genéricas (ex.: Card "Conectar Aplicação" no detalhe de licença)
     Alpine.data("vettryxTabs", () => ({
       activeTab: "",

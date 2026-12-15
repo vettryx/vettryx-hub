@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends user.is_staff|yesno:"base.html,portal/base_portal.html" %}
 {% load two_factor_tags %}
 {% block header_title %}Segurança da Conta (2FA){% endblock %}
 {% block content %}

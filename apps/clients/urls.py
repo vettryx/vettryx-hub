@@ -6,6 +6,7 @@ Caminho: apps/clients/urls.py
 """
 
 from django.urls import path
+from portal import views as portal_views
 
 from . import views
 
@@ -18,4 +19,14 @@ urlpatterns = [
     path("<int:pk>/edit/", views.ClientUpdateView.as_view(), name="update"),
     path("<int:pk>/toggle-idle/", views.ClientToggleIdleView.as_view(), name="toggle_idle"),
     path("<int:pk>/delete/", views.ClientDeleteView.as_view(), name="delete"),
+    path(
+        "<int:pk>/portal-users/new/",
+        portal_views.ClientPortalUserCreateView.as_view(),
+        name="portal_user_create",
+    ),
+    path(
+        "<int:pk>/portal-users/<int:access_pk>/toggle/",
+        portal_views.ClientPortalUserToggleIdleView.as_view(),
+        name="portal_user_toggle",
+    ),
 ]
