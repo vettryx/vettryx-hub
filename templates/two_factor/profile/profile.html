@@ -1,8 +1,27 @@
 {% extends user.is_staff|yesno:"base.html,portal/base_portal.html" %}
 {% load two_factor_tags %}
-{% block header_title %}Segurança da Conta (2FA){% endblock %}
+{% block header_title %}Segurança da Conta (2FA &amp; Passkeys){% endblock %}
 {% block content %}
-<div class="mx-auto max-w-3xl space-y-6">
+<div class="mx-auto max-w-4xl space-y-6">
+  {% if active_recovery_request %}
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-5 ui-badge-danger">
+      <div class="text-sm">
+        <p class="font-bold">Alerta: Recuperação de 2FA/Chaves em andamento</p>
+        <p class="mt-0.5 text-xs">
+          Existe uma solicitação ativa ({{ active_recovery_request.get_status_display }}).
+          Se você não reconhece esta ação, cancele imediatamente.
+        </p>
+      </div>
+      <form method="post" action="{% url 'security:recovery_cancel' active_recovery_request.action_token %}">
+        {% csrf_token %}
+        <button type="submit" class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-danger">
+          Cancelar Recuperação Agora
+        </button>
+      </form>
+    </div>
+  {% endif %}
+
+  <!-- Bloco 1: Autenticação em Dois Fatores (TOTP) -->
   <div class="rounded-2xl p-6 sm:p-8 shadow-sm ui-card space-y-5">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
@@ -53,6 +72,125 @@
         </a>
       </div>
     {% endif %}
+  </div>
+
+  <!-- Bloco 2: Chaves de Acesso (Passkeys / WebAuthn) -->
+  <div
+    class="rounded-2xl p-6 sm:p-8 shadow-sm ui-card space-y-5"
+    x-data="vettryxPasskeyRegister"
+    data-options-url="{% url 'security:passkey_register_options' %}"
+    data-verify-url="{% url 'security:passkey_register_verify' %}"
+  >
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-xl font-bold">Chaves de Acesso (Passkeys)</h2>
+        <p class="mt-1 text-xs ui-text-muted">
+          Entre sem senha usando biometria, Bitwarden, iCloud Keychain, Windows Hello ou chave FIDO2.
+        </p>
+      </div>
+      <span class="rounded-full px-3 py-1 text-xs font-semibold ui-badge-info">
+        {{ passkeys|length }} cadastrada(s)
+      </span>
+    </div>
+
+    <div class="flex flex-col gap-3 rounded-xl p-4 ui-card-subtle sm:flex-row sm:items-end">
+      <div class="flex-1">
+        <label for="passkey-name-input" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          Nome da Nova Chave
+        </label>
+        <input
+          id="passkey-name-input"
+          type="text"
+          x-model="keyName"
+          maxlength="100"
+          placeholder="Ex.: Bitwarden, iPhone, Notebook Dell..."
+          class="w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
+        />
+      </div>
+      <button
+        type="button"
+        @click="register()"
+        :disabled="!supported || loading"
+        class="rounded-xl px-5 py-2.5 text-sm shadow-sm ui-btn-primary disabled:opacity-50"
+        x-text="loading ? 'Aguardando chave...' : '+ Cadastrar Chave de Acesso'"
+      >
+        + Cadastrar Chave de Acesso
+      </button>
+    </div>
+
+    <p x-cloak x-show="!supported" class="rounded-xl px-4 py-2.5 text-xs ui-badge-warning">
+      Este navegador não oferece suporte à API WebAuthn (Passkeys).
+    </p>
+    <p x-cloak x-show="errorMessage" x-text="errorMessage" class="rounded-xl px-4 py-2.5 text-xs ui-badge-danger"></p>
+    <p x-cloak x-show="successMessage" x-text="successMessage" class="rounded-xl px-4 py-2.5 text-xs ui-badge-active"></p>
+
+    <div class="space-y-2.5">
+      {% for key in passkeys %}
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 ui-card-subtle">
+          <div class="min-w-0">
+            <p class="truncate text-sm font-bold">{{ key.name }}</p>
+            <p class="mt-0.5 text-xs ui-text-muted">
+              Cadastrada em {{ key.created_at|date:"d/m/Y H:i" }}
+              • Último uso: {{ key.last_used_at|date:"d/m/Y H:i"|default:"Ainda não usada" }}
+              • Assinaturas: {{ key.sign_count }}
+            </p>
+          </div>
+          <form
+            method="post"
+            action="{% url 'security:passkey_delete' key.pk %}"
+            data-confirm="Remover a chave de acesso '{{ key.name }}'? Ela não poderá mais ser usada para login."
+          >
+            {% csrf_token %}
+            <button type="submit" class="rounded-xl px-3.5 py-1.5 text-xs font-semibold ui-btn-danger">
+              Remover
+            </button>
+          </form>
+        </div>
+      {% empty %}
+        <p class="text-sm ui-text-muted">Nenhuma Chave de Acesso cadastrada até o momento.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Bloco 3: Atividade Recente de Segurança -->
+  <div class="rounded-2xl p-6 sm:p-8 shadow-sm ui-card space-y-4">
+    <div>
+      <h2 class="text-lg font-bold">Atividade Recente de Segurança</h2>
+      <p class="mt-1 text-xs ui-text-muted">Últimos 10 eventos críticos registrados para a sua conta.</p>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-left text-xs">
+        <thead class="uppercase tracking-wider ui-table-head">
+          <tr>
+            <th class="px-3 py-2.5">Data / Hora</th>
+            <th class="px-3 py-2.5">Evento</th>
+            <th class="px-3 py-2.5">IP</th>
+            <th class="px-3 py-2.5">Detalhes</th>
+          </tr>
+        </thead>
+        <tbody class="ui-divide">
+          {% for log in security_audit_logs %}
+            <tr>
+              <td class="px-3 py-2.5 font-mono whitespace-nowrap">{{ log.created_at|date:"d/m/Y H:i:s" }}</td>
+              <td class="px-3 py-2.5 whitespace-nowrap">
+                <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold ui-badge-info">
+                  {{ log.get_event_type_display }}
+                </span>
+              </td>
+              <td class="px-3 py-2.5 font-mono whitespace-nowrap">{{ log.ip_address|default:"—" }}</td>
+              <td class="px-3 py-2.5">{{ log.description }}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="4" class="px-3 py-6 text-center ui-text-muted">
+                Nenhum evento de segurança registrado recentemente.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
 </div>
 {% endblock %}

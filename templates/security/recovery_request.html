@@ -1,0 +1,46 @@
+{% extends "two_factor/_base.html" %}
+{% block title %}Recuperar Acesso 2FA / Chave{% endblock %}
+{% block content %}
+<div class="space-y-5">
+  <div>
+    <h2 class="text-lg font-bold">Perdi minha chave ou autenticador</h2>
+    <p class="mt-1 text-xs leading-relaxed ui-text-muted">
+      Para sua proteção, a remoção de 2FA/Passkeys exige validação da senha atual, código enviado ao seu e-mail
+      e uma <strong>quarentena de segurança</strong> antes da liberação.
+    </p>
+  </div>
+
+  <form method="post" class="space-y-4">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="rounded-xl px-4 py-3 text-xs ui-badge-danger">
+        {% for error in form.non_field_errors %}
+          <p>{{ error }}</p>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% for field in form %}
+      <div>
+        <label for="{{ field.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          {{ field.label }}
+        </label>
+        {{ field }}
+        {% for error in field.errors %}
+          <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
+        {% endfor %}
+      </div>
+    {% endfor %}
+
+    <button type="submit" class="w-full rounded-xl px-4 py-2.5 text-sm shadow-sm ui-btn-primary">
+      Enviar código de verificação
+    </button>
+  </form>
+
+  <div class="pt-3 text-center text-xs ui-border-t">
+    <a href="{% url 'two_factor:login' %}" class="font-medium hover:underline ui-text-secondary">
+      &larr; Voltar para o login
+    </a>
+  </div>
+</div>
+{% endblock %}

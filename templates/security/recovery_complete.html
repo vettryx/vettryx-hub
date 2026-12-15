@@ -1,0 +1,42 @@
+{% extends "two_factor/_base.html" %}
+{% block title %}Concluir Recuperação de Conta{% endblock %}
+{% block content %}
+<div class="space-y-5">
+  <h2 class="text-lg font-bold">Conclusão da Recuperação de Segurança</h2>
+
+  {% if can_complete %}
+    <div class="rounded-xl p-4 text-xs leading-relaxed ui-card-subtle">
+      O prazo de quarentena terminou sem cancelamento. Ao confirmar abaixo, seus dispositivos 2FA e Passkeys antigos serão removidos
+      e você será redirecionado para configurar imediatamente uma nova proteção.
+    </div>
+
+    <form method="post" class="space-y-3">
+      {% csrf_token %}
+      <button type="submit" class="w-full rounded-xl px-4 py-2.5 text-sm shadow-sm ui-btn-primary">
+        Remover Dispositivos Antigos e Reconfigurar
+      </button>
+    </form>
+  {% elif recovery_req.status == 'pending_cooldown' %}
+    <div class="rounded-xl p-4 text-xs leading-relaxed ui-badge-warning space-y-2">
+      <p class="font-bold">Quarentena ainda em andamento</p>
+      <p>
+        Por segurança, a conclusão permanece bloqueada até
+        <strong class="font-mono">{{ recovery_req.unlocks_at|date:"d/m/Y H:i" }}</strong>.
+      </p>
+    </div>
+    <a
+      href="{% url 'security:recovery_cancel' recovery_req.action_token %}"
+      class="block w-full rounded-xl px-4 py-2 text-center text-xs font-semibold ui-btn-danger"
+    >
+      Cancelar Solicitação
+    </a>
+  {% else %}
+    <div class="rounded-xl p-4 text-xs ui-badge-muted">
+      Esta solicitação está com status <strong>{{ recovery_req.get_status_display }}</strong> e não pode mais ser concluída.
+    </div>
+    <a href="{% url 'two_factor:login' %}" class="inline-flex rounded-xl px-5 py-2.5 text-sm ui-btn-primary">
+      Voltar para o login
+    </a>
+  {% endif %}
+</div>
+{% endblock %}

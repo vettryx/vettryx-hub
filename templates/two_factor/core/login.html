@@ -75,6 +75,40 @@
     </div>
   </form>
 
+  {% if wizard.steps.current == 'auth' %}
+    <!-- Login via Chave de Acesso (Passkey / WebAuthn) -->
+    <div
+      class="space-y-2.5 pt-4 ui-border-t"
+      x-data="vettryxPasskeyLogin"
+      data-options-url="{% url 'security:passkey_login_options' %}"
+      data-verify-url="{% url 'security:passkey_login_verify' %}"
+    >
+      <button
+        type="button"
+        @click="loginWithPasskey()"
+        :disabled="!supported || loading"
+        class="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold ui-btn-secondary disabled:opacity-50"
+      >
+        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+        </svg>
+        <span x-text="loading ? 'Aguardando autenticador...' : 'Entrar com Chave de Acesso (Passkey)'">
+          Entrar com Chave de Acesso (Passkey)
+        </span>
+      </button>
+      <p x-cloak x-show="errorMessage" x-text="errorMessage" class="rounded-xl px-3 py-2 text-xs ui-badge-danger"></p>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs">
+      <a href="{% url 'security:password_reset' %}" class="font-medium hover:underline ui-text-secondary">
+        Esqueci minha senha
+      </a>
+      <a href="{% url 'security:recovery_request' %}" class="font-medium hover:underline ui-text-muted">
+        Perdi minha chave ou autenticador
+      </a>
+    </div>
+  {% endif %}
+
   {% if backup_tokens %}
     <div class="pt-4 ui-border-t">
       <form method="post" class="space-y-2">
@@ -89,6 +123,14 @@
           Usar Código de Backup
         </button>
       </form>
+    </div>
+  {% endif %}
+
+  {% if wizard.steps.current == 'token' or wizard.steps.current == 'backup' %}
+    <div class="pt-3 text-center text-xs">
+      <a href="{% url 'security:recovery_request' %}" class="font-medium hover:underline ui-text-muted">
+        Perdi minha chave ou autenticador
+      </a>
     </div>
   {% endif %}
 </div>

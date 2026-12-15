@@ -1,0 +1,38 @@
+{% extends "two_factor/_base.html" %}
+{% block title %}Quarentena de Segurança Iniciada{% endblock %}
+{% block content %}
+<div class="space-y-5">
+  <div class="flex items-center gap-3">
+    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ui-badge-warning">
+      <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+      </svg>
+    </span>
+    <div>
+      <h2 class="text-lg font-bold">Quarentena de Segurança Ativa</h2>
+      <p class="text-xs ui-text-muted">Prazo de proteção: {{ cooldown_hours }} horas</p>
+    </div>
+  </div>
+
+  <div class="rounded-xl p-4 text-xs leading-relaxed ui-card-subtle space-y-2">
+    <p>
+      Código validado com sucesso. Por segurança, seus dispositivos 2FA e Passkeys só poderão ser removidos a partir de:
+    </p>
+    <p class="font-mono text-sm font-bold">
+      {{ recovery_req.unlocks_at|date:"d/m/Y H:i" }}
+    </p>
+    <p class="ui-text-muted">
+      Enviamos um alerta urgente para o seu e-mail contendo o link de cancelamento imediato e o link de conclusão pós-quarentena.
+    </p>
+  </div>
+
+  <div class="flex flex-col gap-2">
+    <a href="{{ complete_url }}" class="w-full rounded-xl px-4 py-2.5 text-center text-xs font-semibold ui-btn-secondary">
+      Acompanhar Liberação
+    </a>
+    <a href="{{ cancel_url }}" class="w-full rounded-xl px-4 py-2 text-center text-xs font-semibold ui-btn-danger">
+      Não fui eu — Cancelar Recuperação
+    </a>
+  </div>
+</div>
+{% endblock %}
