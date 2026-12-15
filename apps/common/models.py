@@ -12,8 +12,17 @@ outros aplicativos dentro do VETTRYX Hub.
 import re
 import unicodedata
 
+from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import OperationalError, ProgrammingError, models
+
+from common.color_engine import (
+    DEFAULT_VETTRYX_PALETTE,
+    build_theme_tokens,
+    get_default_palette,
+    normalize_hex,
+    validate_palette,
+)
 
 HEX_COLOR_VALIDATOR = RegexValidator(
     regex=r"^#[0-9A-Fa-f]{6}$",
@@ -257,6 +266,11 @@ class BrandTheme(NoteBase):
         validators=[HEX_COLOR_VALIDATOR],
         verbose_name="Cor Neutra (Muted)",
     )
+    palette = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name="Paleta de Cores",
+    )
     default_mode = models.CharField(
         max_length=10,
         choices=ThemeMode.choices,
@@ -295,17 +309,18 @@ class BrandTheme(NoteBase):
         return f"{self.brand_name} ({status_label})"
 
     def save(self, *args, **kwargs):
-        color_fields = (
-            "primary_color",
-            "accent_color",
-            "secondary_color",
-            "surface_color",
-            "muted_color",
-        )
-        for field_name in color_fields:
-            value = getattr(self, field_name, "")
-            if value:
-                setattr(self, field_name, value.strip().upper())
+        if not self.palette:
+            self.palette = self._palette_from_legacy_fields()
+        else:
+            self.palette = validate_palette(self.palette)
+
+        tokens = build_theme_tokens(self.palette)
+        semantic = tokens["semantic_tokens"]
+        self.primary_color = semantic["primary"]
+        self.accent_color = semantic["accent"]
+        self.secondary_color = semantic["secondary"]
+        self.surface_color = semantic["surface"]
+        self.muted_color = semantic["muted"]
 
         super().save(*args, **kwargs)
 
@@ -313,6 +328,47 @@ class BrandTheme(NoteBase):
             BrandTheme.objects.exclude(pk=self.pk).filter(is_active=True).update(
                 is_active=False
             )
+
+    def clean(self):
+        super().clean()
+        try:
+            self.palette = validate_palette(self.palette)
+        except ValueError as exc:
+            raise ValidationError({"palette": str(exc)}) from None
+
+    def _palette_from_legacy_fields(self) -> list[dict[str, str]]:
+        """Constrói paleta de 5 cores a partir dos campos legados do registro."""
+        legacy_map = (
+            ("Primária", "primary", self.primary_color or DEFAULT_BRAND_THEME["primary_color"]),
+            ("Destaque", "accent", self.accent_color or DEFAULT_BRAND_THEME["accent_color"]),
+            (
+                "Secundária",
+                "secondary",
+                self.secondary_color or DEFAULT_BRAND_THEME["secondary_color"],
+            ),
+            ("Superfície", "surface", self.surface_color or DEFAULT_BRAND_THEME["surface_color"]),
+            ("Neutra", "muted", self.muted_color or DEFAULT_BRAND_THEME["muted_color"]),
+        )
+        return [
+            {"name": name, "role": role, "hex": normalize_hex(hex_val)}
+            for name, role, hex_val in legacy_map
+        ]
+
+    def get_effective_palette(self) -> list[dict[str, str]]:
+        """Retorna a paleta normalizada ativa (ou derivada dos campos legados/padrão)."""
+        if self.palette:
+            try:
+                return validate_palette(self.palette)
+            except ValueError:
+                pass
+        try:
+            return self._palette_from_legacy_fields()
+        except ValueError:
+            return get_default_palette()
+
+    def get_theme_tokens(self) -> dict:
+        """Retorna toda a árvore de tokens CSS e variações Office para este tema."""
+        return build_theme_tokens(self.get_effective_palette())
 
     @classmethod
     def get_active(cls) -> BrandTheme:
@@ -326,12 +382,13 @@ class BrandTheme(NoteBase):
                 return active_theme
         except (OperationalError, ProgrammingError):
             pass
-        return cls(**DEFAULT_BRAND_THEME)
+        return cls(**DEFAULT_BRAND_THEME, palette=get_default_palette())
 
     def reset_to_defaults(self, clear_media: bool = False) -> None:
-        """Restaura as cores, nome e modo padrão da VETTRYX Tech."""
+        """Restaura as cores, paleta, nome e modo padrão da VETTRYX Tech."""
         for key, value in DEFAULT_BRAND_THEME.items():
             setattr(self, key, value)
+        self.palette = get_default_palette()
         if clear_media:
             self.logo_light = None
             self.logo_dark = None
