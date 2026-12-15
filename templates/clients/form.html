@@ -20,7 +20,17 @@
 
     <!-- Bloco 1: Dados Cadastrais & Fiscais -->
     <div class="space-y-4">
-      <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Dados Cadastrais &amp; Fiscais</h3>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Dados Cadastrais &amp; Fiscais</h3>
+        <label
+          for="{{ form.is_international.id_for_label }}"
+          class="inline-flex cursor-pointer items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold ui-card-subtle"
+        >
+          {{ form.is_international }}
+          <span>Cliente do Exterior (Internacional)</span>
+        </label>
+      </div>
+
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div class="sm:col-span-2">
           <label for="{{ form.name.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.name.label }}</label>
@@ -37,21 +47,38 @@
           {{ form.person_type }}
         </div>
         <div>
-          <label for="{{ form.cpf_cnpj.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.cpf_cnpj.label }}</label>
+          <label
+            for="{{ form.cpf_cnpj.id_for_label }}"
+            class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted"
+            x-text="isInternational ? 'Tax ID / EIN / NIF / VAT' : 'CPF/CNPJ'"
+          >
+            {{ form.cpf_cnpj.label }}
+          </label>
           {{ form.cpf_cnpj }}
           {% for error in form.cpf_cnpj.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
         </div>
         <div>
-          <label for="{{ form.rg_ie.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.rg_ie.label }}</label>
+          <label
+            for="{{ form.rg_ie.id_for_label }}"
+            class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted"
+            x-text="isInternational ? 'Registro / ID Local' : 'RG / Inscrição Estadual'"
+          >
+            {{ form.rg_ie.label }}
+          </label>
           {{ form.rg_ie }}
         </div>
-        <div>
+        <div x-show="!isInternational">
           <label for="{{ form.municipal_registration.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.municipal_registration.label }}</label>
           {{ form.municipal_registration }}
         </div>
-        <div>
+        <div x-show="!isInternational">
           <label for="{{ form.tax_regime.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.tax_regime.label }}</label>
           {{ form.tax_regime }}
+        </div>
+        <div x-cloak x-show="isInternational" class="sm:col-span-2">
+          <label for="{{ form.country.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.country.label }}</label>
+          {{ form.country }}
+          {% for error in form.country.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
         </div>
         <div>
           <label for="{{ form.email.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.email.label }}</label>
@@ -79,8 +106,11 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Endereço Completo</h3>
-          <p class="text-xs ui-text-muted">
-            Informe o CEP (preenchimento automático ao completar 8 dígitos) ou digite o logradouro para buscar sugestões com CEP.
+          <p class="text-xs ui-text-muted" x-show="!isInternational">
+            Informe o CEP (preenchimento automático ao completar 8 dígitos) ou digite o logradouro para buscar sugestões com CEP oficial.
+          </p>
+          <p class="text-xs ui-text-muted" x-cloak x-show="isInternational">
+            Digite o endereço no campo Logradouro para pesquisar sugestões internacionais (OpenStreetMap) ou preencha os campos manualmente.
           </p>
         </div>
         <span
@@ -94,12 +124,19 @@
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
         <div class="sm:col-span-2">
-          <label for="{{ form.cep.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.cep.label }}</label>
+          <label
+            for="{{ form.cep.id_for_label }}"
+            class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted"
+            x-text="isInternational ? 'Postal Code / ZIP Code' : 'CEP'"
+          >
+            {{ form.cep.label }}
+          </label>
           <div class="flex gap-2">
             {{ form.cep }}
             <button
               type="button"
               data-cep-search
+              x-show="!isInternational"
               @click="lookupCep(true)"
               :disabled="loadingCep"
               class="shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold ui-btn-secondary disabled:opacity-50"
@@ -108,6 +145,7 @@
               Buscar CEP
             </button>
           </div>
+          {% for error in form.cep.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
         </div>
 
         <div class="relative sm:col-span-3" @click.outside="closeSuggestions()">
@@ -129,7 +167,7 @@
             <template x-for="(item, idx) in suggestions" :key="idx">
               <button
                 type="button"
-                @click="selectSuggestion(item)"
+                @mousedown.prevent="selectSuggestion(item)"
                 class="flex w-full items-start justify-between gap-2 px-3.5 py-2.5 text-left text-xs ui-autocomplete-item"
                 role="option"
               >
@@ -137,7 +175,7 @@
                   <span class="block font-semibold" x-text="item.street || item.label"></span>
                   <span
                     class="block truncate text-[11px] ui-text-muted"
-                    x-text="[item.neighborhood, item.city && item.state ? `${item.city}/${item.state}` : (item.city || item.state)].filter(Boolean).join(', ')"
+                    x-text="[item.neighborhood, item.city && item.state ? `${item.city}/${item.state}` : (item.city || item.state), isInternational ? item.country : ''].filter(Boolean).join(', ')"
                   ></span>
                 </span>
                 <span
@@ -167,7 +205,13 @@
           {{ form.city }}
         </div>
         <div class="sm:col-span-1">
-          <label for="{{ form.state.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.state.label }}</label>
+          <label
+            for="{{ form.state.id_for_label }}"
+            class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted"
+            x-text="isInternational ? 'Estado / Província / Região' : 'UF'"
+          >
+            {{ form.state.label }}
+          </label>
           {{ form.state }}
         </div>
       </div>
@@ -175,15 +219,34 @@
 
     <!-- Bloco 3: Representante Legal / Signatário -->
     <div class="space-y-4 pt-5 ui-border-t">
-      <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Representante Legal / Signatário de Contratos</h3>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Representante Legal / Signatário de Contratos</h3>
+        <label
+          x-cloak
+          x-show="isPersonPF"
+          for="{{ form.legal_rep_same_as_client.id_for_label }}"
+          class="inline-flex cursor-pointer items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold ui-card-subtle"
+        >
+          {{ form.legal_rep_same_as_client }}
+          <span>Mesmos dados de Dados Cadastrais &amp; Fiscais (Pessoa Física)</span>
+        </label>
+      </div>
+
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div class="sm:col-span-2">
           <label for="{{ form.legal_rep_name.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.legal_rep_name.label }}</label>
           {{ form.legal_rep_name }}
         </div>
         <div>
-          <label for="{{ form.legal_rep_cpf.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.legal_rep_cpf.label }}</label>
+          <label
+            for="{{ form.legal_rep_cpf.id_for_label }}"
+            class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted"
+            x-text="isInternational ? 'Documento / Passport / ID do Signatário' : 'CPF do Representante Legal'"
+          >
+            {{ form.legal_rep_cpf.label }}
+          </label>
           {{ form.legal_rep_cpf }}
+          {% for error in form.legal_rep_cpf.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
         </div>
         <div>
           <label for="{{ form.legal_rep_role.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.legal_rep_role.label }}</label>

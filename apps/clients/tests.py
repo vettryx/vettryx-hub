@@ -163,6 +163,7 @@ class ClientWebViewsTests(TestCase):
                 "neighborhood": "Bela Vista",
                 "city": "São Paulo",
                 "state": "SP",
+                "country": "Brasil",
             },
         )
 
@@ -192,12 +193,15 @@ class ClientWebViewsTests(TestCase):
                 "neighborhood": "Milionários",
                 "city": "Belo Horizonte",
                 "state": "MG",
+                "country": "Brasil",
             },
         )
 
-        # CEP inválido (< 8 dígitos) -> 400
+        # CEP inválido (< 8 dígitos ou 00000-000) -> 400
         bad_resp = self.client.get(reverse("clients:api_cep_lookup", args=["123"]))
         self.assertEqual(bad_resp.status_code, status.HTTP_400_BAD_REQUEST)
+        zero_resp = self.client.get(reverse("clients:api_cep_lookup", args=["00000-000"]))
+        self.assertEqual(zero_resp.status_code, status.HTTP_400_BAD_REQUEST)
 
         # CEP inexistente no ViaCEP -> 404
         mock_404 = MagicMock()
@@ -431,3 +435,182 @@ class ClientWebViewsTests(TestCase):
         self.assertEqual(ok_resp.status_code, status.HTTP_200_OK)
         self.assertEqual(ok_resp.json(), {"status": "ok", "id": contact_own.pk})
         self.assertFalse(ClientContact.objects.filter(pk=contact_own.pk).exists())
+
+    def test_address_search_enriches_nominatim_without_cep_via_viacep_and_never_returns_zero_cep(self):
+        search_url = reverse("clients:api_address_search")
+
+        # 1. Nominatim sem CEP e sem bairro -> enriquecido pelo ViaCEP por logradouro
+        mock_nominatim_no_cep = MagicMock()
+        mock_nominatim_no_cep.status_code = 200
+        mock_nominatim_no_cep.json.return_value = [
+            {
+                "display_name": "Rua Olaria, Belo Horizonte, Minas Gerais",
+                "address": {
+                    "road": "Rua Olaria",
+                    "city": "Belo Horizonte",
+                    "state": "Minas Gerais",
+                },
+            }
+        ]
+        mock_viacep_street = MagicMock()
+        mock_viacep_street.status_code = 200
+        mock_viacep_street.json.return_value = [
+            {
+                "cep": "30620-520",
+                "logradouro": "Rua Olaria",
+                "bairro": "Milionários",
+                "localidade": "Belo Horizonte",
+                "uf": "MG",
+            }
+        ]
+        with patch(
+            "clients.views.requests.get",
+            side_effect=[mock_nominatim_no_cep, mock_viacep_street],
+        ) as mock_get:
+            resp = self.client.get(search_url, {"q": "Rua Olaria"})
+
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(mock_get.call_count, 2)
+        self.assertIn("viacep.com.br/ws/MG/", mock_get.call_args_list[1].args[0])
+        item = resp.json()["results"][0]
+        self.assertEqual(item["cep"], "30620-520")
+        self.assertEqual(item["street"], "Rua Olaria")
+        self.assertEqual(item["neighborhood"], "Milionários")
+        self.assertEqual(item["city"], "Belo Horizonte")
+        self.assertEqual(item["state"], "MG")
+        self.assertEqual(item["country"], "Brasil")
+
+        # 2. Nunca retorna "00000-000" quando CEP não existe ou vem zerado
+        mock_zero_cep = MagicMock()
+        mock_zero_cep.status_code = 200
+        mock_zero_cep.json.return_value = [
+            {
+                "display_name": "Rua Sem Cep, Belo Horizonte, Minas Gerais",
+                "address": {
+                    "road": "Rua Sem Cep",
+                    "suburb": "Centro",
+                    "city": "Belo Horizonte",
+                    "state": "Minas Gerais",
+                    "postcode": "00000-000",
+                },
+            }
+        ]
+        mock_viacep_empty = MagicMock()
+        mock_viacep_empty.status_code = 200
+        mock_viacep_empty.json.return_value = []
+        with patch(
+            "clients.views.requests.get",
+            side_effect=[mock_zero_cep, mock_viacep_empty],
+        ):
+            zero_resp = self.client.get(search_url, {"q": "Rua Sem Cep"})
+        self.assertEqual(zero_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(zero_resp.json()["results"][0]["cep"], "")
+
+        # 3. Busca internacional (international=1) consulta globalmente sem ViaCEP
+        mock_intl = MagicMock()
+        mock_intl.status_code = 200
+        mock_intl.json.return_value = [
+            {
+                "display_name": "Ocean Drive, Miami Beach, Florida, 33139, United States",
+                "address": {
+                    "road": "Ocean Drive",
+                    "suburb": "South Beach",
+                    "city": "Miami Beach",
+                    "state": "Florida",
+                    "postcode": "33139",
+                    "country": "United States",
+                },
+            }
+        ]
+        with patch("clients.views.requests.get", return_value=mock_intl) as mock_intl_get:
+            intl_resp = self.client.get(search_url, {"q": "Ocean Drive", "international": "1"})
+        self.assertEqual(intl_resp.status_code, status.HTTP_200_OK)
+        self.assertNotIn("countrycodes", mock_intl_get.call_args.kwargs.get("params", {}))
+        intl_item = intl_resp.json()["results"][0]
+        self.assertEqual(intl_item["state"], "Florida")
+        self.assertEqual(intl_item["cep"], "33139")
+        self.assertEqual(intl_item["country"], "United States")
+
+    def test_pf_client_with_same_as_client_mirrors_legal_representative(self):
+        pf_form = ClientForm(
+            data={
+                "is_international": False,
+                "country": "Brasil",
+                "name": "Maria Oliveira",
+                "person_type": "F",
+                "cpf_cnpj": "123.456.789-01",
+                "email": "maria@exemplo.com.br",
+                "phone": "(31) 99190-4415",
+                "legal_rep_same_as_client": True,
+                "legal_rep_name": "",
+                "legal_rep_cpf": "",
+                "legal_rep_role": "",
+                "legal_rep_email": "",
+                "legal_rep_phone": "",
+                "idle": False,
+            }
+        )
+        self.assertTrue(pf_form.is_valid(), pf_form.errors)
+        client = pf_form.save()
+        self.assertTrue(client.legal_rep_same_as_client)
+        self.assertEqual(client.legal_rep_name, "Maria Oliveira")
+        self.assertEqual(client.legal_rep_cpf, "12345678901")
+        self.assertEqual(client.legal_rep_email, "maria@exemplo.com.br")
+        self.assertEqual(client.legal_rep_phone, "(31) 99190-4415")
+        self.assertEqual(client.legal_rep_role, "Titular / Contratante")
+
+    def test_international_client_saves_foreign_fields_and_renders_badges(self):
+        intl_form = ClientForm(
+            data={
+                "is_international": True,
+                "country": "Estados Unidos",
+                "name": "Acme Global LLC",
+                "fantasy_name": "Acme Global",
+                "person_type": "J",
+                "cpf_cnpj": "US-98-7654321",
+                "phone": "+1 305 555-0199",
+                "cep": "33101",
+                "street": "Biscayne Blvd",
+                "number": "500",
+                "neighborhood": "Downtown",
+                "city": "Miami",
+                "state": "Florida",
+                "legal_rep_name": "John Doe",
+                "legal_rep_cpf": "P-99887766",
+                "legal_rep_role": "Managing Partner",
+                "legal_rep_email": "john@acmeglobal.com",
+                "legal_rep_phone": "+1 305 555-0100",
+                "idle": False,
+            }
+        )
+        self.assertTrue(intl_form.is_valid(), intl_form.errors)
+        intl_client = intl_form.save()
+        self.assertTrue(intl_client.is_international)
+        self.assertEqual(intl_client.country, "Estados Unidos")
+        self.assertEqual(intl_client.cpf_cnpj, "US-98-7654321")
+        self.assertEqual(intl_client.cep, "33101")
+        self.assertEqual(intl_client.state, "Florida")
+        self.assertEqual(intl_client.legal_rep_cpf, "P-99887766")
+
+        ctx = intl_client.get_document_context()
+        self.assertTrue(ctx["is_international"])
+        self.assertEqual(ctx["country"], "Estados Unidos")
+        self.assertEqual(ctx["cpf_cnpj"], "US-98-7654321")
+        self.assertEqual(ctx["address"]["cep"], "33101")
+        self.assertEqual(ctx["address"]["state"], "Florida")
+        self.assertEqual(ctx["address"]["country"], "Estados Unidos")
+        self.assertIn("Estados Unidos", ctx["address"]["full_line"])
+        self.assertEqual(ctx["legal_representative"]["cpf"], "P-99887766")
+
+        # Listagem e detalhe exibem badge "Exterior" + País e documento sem máscara BR
+        list_resp = self.client.get(reverse("clients:list"))
+        self.assertContains(list_resp, "Exterior")
+        self.assertContains(list_resp, "Estados Unidos")
+        self.assertContains(list_resp, "US-98-7654321")
+
+        detail_resp = self.client.get(reverse("clients:detail", args=[intl_client.pk]))
+        self.assertContains(detail_resp, "Exterior")
+        self.assertContains(detail_resp, "Estados Unidos")
+        self.assertContains(detail_resp, "US-98-7654321")
+        self.assertContains(detail_resp, "33101")
+        self.assertContains(detail_resp, "P-99887766")

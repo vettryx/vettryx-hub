@@ -38,6 +38,8 @@ class ClientForm(forms.ModelForm):
     class Meta:
         model = Client
         fields = [
+            "is_international",
+            "country",
             "name",
             "fantasy_name",
             "person_type",
@@ -55,6 +57,7 @@ class ClientForm(forms.ModelForm):
             "neighborhood",
             "city",
             "state",
+            "legal_rep_same_as_client",
             "legal_rep_name",
             "legal_rep_cpf",
             "legal_rep_role",
@@ -64,6 +67,12 @@ class ClientForm(forms.ModelForm):
             "notes",
         ]
         widgets = {
+            "is_international": forms.CheckboxInput(
+                attrs={"class": "h-4 w-4 rounded accent-current"}
+            ),
+            "country": forms.TextInput(
+                attrs={"class": INPUT_CLASSES, "placeholder": "Ex.: Brasil, Estados Unidos, Portugal"}
+            ),
             "name": forms.TextInput(attrs={"class": INPUT_CLASSES}),
             "fantasy_name": forms.TextInput(attrs={"class": INPUT_CLASSES}),
             "person_type": forms.Select(attrs={"class": INPUT_CLASSES}),
@@ -72,8 +81,7 @@ class ClientForm(forms.ModelForm):
                     "class": INPUT_CLASSES,
                     "placeholder": "00.000.000/0000-00",
                     "data-mask": "cpf-cnpj",
-                    "maxlength": 18,
-                    "inputmode": "numeric",
+                    "maxlength": 30,
                 }
             ),
             "rg_ie": forms.TextInput(attrs={"class": INPUT_CLASSES}),
@@ -99,8 +107,7 @@ class ClientForm(forms.ModelForm):
                     "class": INPUT_CLASSES,
                     "placeholder": "00000-000",
                     "data-mask": "cep",
-                    "maxlength": 9,
-                    "inputmode": "numeric",
+                    "maxlength": 20,
                 }
             ),
             "street": forms.TextInput(
@@ -116,11 +123,14 @@ class ClientForm(forms.ModelForm):
             "city": forms.TextInput(attrs={"class": INPUT_CLASSES}),
             "state": forms.TextInput(
                 attrs={
-                    "class": f"{INPUT_CLASSES} uppercase",
+                    "class": INPUT_CLASSES,
                     "data-mask": "uf",
-                    "maxlength": 2,
+                    "maxlength": 100,
                     "placeholder": "MG",
                 }
+            ),
+            "legal_rep_same_as_client": forms.CheckboxInput(
+                attrs={"class": "h-4 w-4 rounded accent-current"}
             ),
             "legal_rep_name": forms.TextInput(attrs={"class": INPUT_CLASSES}),
             "legal_rep_cpf": forms.TextInput(
@@ -128,8 +138,7 @@ class ClientForm(forms.ModelForm):
                     "class": INPUT_CLASSES,
                     "placeholder": "000.000.000-00",
                     "data-mask": "cpf",
-                    "maxlength": 14,
-                    "inputmode": "numeric",
+                    "maxlength": 30,
                 }
             ),
             "legal_rep_role": forms.TextInput(
@@ -149,42 +158,85 @@ class ClientForm(forms.ModelForm):
             "notes": forms.Textarea(attrs={"class": INPUT_CLASSES, "rows": 3}),
         }
 
-    def clean_cpf_cnpj(self):
-        raw = (self.cleaned_data.get("cpf_cnpj") or "").strip()
-        if not raw:
-            return None
-        digits = re.sub(r"\D", "", raw)
-        if len(digits) not in (CPF_LENGTH, CNPJ_LENGTH):
-            raise forms.ValidationError("Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.")
-        return digits
-
-    def clean_cep(self):
-        raw = (self.cleaned_data.get("cep") or "").strip()
-        if not raw:
-            return ""
-        digits = re.sub(r"\D", "", raw)
-        if len(digits) != CEP_LENGTH:
-            raise forms.ValidationError("Informe um CEP válido com 8 dígitos.")
-        return digits
-
-    def clean_state(self):
-        raw = (self.cleaned_data.get("state") or "").strip()
-        return re.sub(r"[^A-Za-z]", "", raw).upper()[:2]
-
-    def clean_legal_rep_cpf(self):
-        raw = (self.cleaned_data.get("legal_rep_cpf") or "").strip()
-        if not raw:
-            return ""
-        digits = re.sub(r"\D", "", raw)
-        if len(digits) != CPF_LENGTH:
-            raise forms.ValidationError("Informe um CPF válido com 11 dígitos.")
-        return digits
-
     def clean_phone(self):
         return _normalize_masked_phone(self.cleaned_data.get("phone") or "")
 
     def clean_legal_rep_phone(self):
         return _normalize_masked_phone(self.cleaned_data.get("legal_rep_phone") or "")
+
+    def _clean_brazilian_fields(
+        self,
+        cleaned: dict,
+        *,
+        person_type: str,
+        same_as_client: bool,
+    ) -> None:
+        raw_doc = (cleaned.get("cpf_cnpj") or "").strip()
+        raw_cep = (cleaned.get("cep") or "").strip()
+        raw_state = (cleaned.get("state") or "").strip()
+        raw_rep_cpf = (cleaned.get("legal_rep_cpf") or "").strip()
+
+        cleaned["country"] = "Brasil"
+        cleaned["cpf_cnpj"] = None
+        if raw_doc:
+            doc_digits = re.sub(r"\D", "", raw_doc)
+            if len(doc_digits) not in (CPF_LENGTH, CNPJ_LENGTH):
+                self.add_error(
+                    "cpf_cnpj",
+                    "Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.",
+                )
+            else:
+                cleaned["cpf_cnpj"] = doc_digits
+
+        cleaned["cep"] = ""
+        if raw_cep:
+            cep_digits = re.sub(r"\D", "", raw_cep)
+            if len(cep_digits) != CEP_LENGTH or cep_digits == "00000000":
+                self.add_error("cep", "Informe um CEP válido com 8 dígitos.")
+            else:
+                cleaned["cep"] = cep_digits
+
+        cleaned["state"] = re.sub(r"[^A-Za-z]", "", raw_state).upper()[:2]
+
+        cleaned["legal_rep_cpf"] = ""
+        if raw_rep_cpf and not (person_type == "F" and same_as_client):
+            rep_digits = re.sub(r"\D", "", raw_rep_cpf)
+            if len(rep_digits) != CPF_LENGTH:
+                self.add_error("legal_rep_cpf", "Informe um CPF válido com 11 dígitos.")
+            else:
+                cleaned["legal_rep_cpf"] = rep_digits
+
+    def clean(self):
+        cleaned = super().clean()
+        is_intl = bool(cleaned.get("is_international"))
+        person_type = cleaned.get("person_type") or "J"
+        same_as_client = bool(cleaned.get("legal_rep_same_as_client"))
+
+        if is_intl:
+            cleaned["cpf_cnpj"] = (cleaned.get("cpf_cnpj") or "").strip() or None
+            cleaned["cep"] = (cleaned.get("cep") or "").strip()
+            cleaned["state"] = (cleaned.get("state") or "").strip()
+            cleaned["legal_rep_cpf"] = (cleaned.get("legal_rep_cpf") or "").strip()
+            cleaned["country"] = (cleaned.get("country") or "").strip()
+        else:
+            self._clean_brazilian_fields(
+                cleaned,
+                person_type=person_type,
+                same_as_client=same_as_client,
+            )
+
+        # Espelhamento garantido no backend para Titular Pessoa Física
+        if person_type == "F" and same_as_client:
+            cleaned["legal_rep_name"] = (cleaned.get("name") or "").strip()
+            cleaned["legal_rep_cpf"] = cleaned.get("cpf_cnpj") or ""
+            cleaned["legal_rep_email"] = (cleaned.get("email") or "").strip()
+            cleaned["legal_rep_phone"] = cleaned.get("phone") or ""
+            if not (cleaned.get("legal_rep_role") or "").strip():
+                cleaned["legal_rep_role"] = "Titular / Contratante"
+        elif person_type != "F":
+            cleaned["legal_rep_same_as_client"] = False
+
+        return cleaned
 
 
 class ClientContactForm(forms.ModelForm):

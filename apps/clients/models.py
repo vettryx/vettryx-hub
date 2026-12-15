@@ -77,8 +77,18 @@ class Client(IdleBase):
         default="J",
         verbose_name="Tipo de Pessoa",
     )
+    is_international = models.BooleanField(
+        default=False,
+        verbose_name="Cliente do Exterior",
+    )
+    country = models.CharField(
+        max_length=100,
+        blank=True,
+        default="Brasil",
+        verbose_name="País",
+    )
     cpf_cnpj = models.CharField(
-        max_length=20,
+        max_length=30,
         blank=True,
         null=True,
         verbose_name="CPF/CNPJ",
@@ -124,7 +134,7 @@ class Client(IdleBase):
 
     # Endereço Completo
     cep = models.CharField(
-        max_length=10,
+        max_length=20,
         blank=True,
         default="",
         verbose_name="CEP",
@@ -160,13 +170,17 @@ class Client(IdleBase):
         verbose_name="Cidade",
     )
     state = models.CharField(
-        max_length=2,
+        max_length=100,
         blank=True,
         default="",
         verbose_name="UF",
     )
 
     # Representante Legal / Signatário de Contratos
+    legal_rep_same_as_client = models.BooleanField(
+        default=False,
+        verbose_name="Signatário idêntico ao titular (PF)",
+    )
     legal_rep_name = models.CharField(
         max_length=255,
         blank=True,
@@ -174,7 +188,7 @@ class Client(IdleBase):
         verbose_name="Nome do Representante Legal",
     )
     legal_rep_cpf = models.CharField(
-        max_length=20,
+        max_length=30,
         blank=True,
         default="",
         verbose_name="CPF do Representante Legal",
@@ -232,36 +246,46 @@ class Client(IdleBase):
             self.uid = (last_client.uid if last_client else 0) + 1
             super().save(*args, **kwargs)
 
-    def _normalize_fields(self):
-        # Garante que os nomes sejam salvos em caixa alta e sem acentos
-        if self.name:
-            normalized = unicodedata.normalize("NFKD", self.name)
-            clean_name = normalized.encode("ASCII", "ignore").decode("utf-8")
-            self.name = clean_name.strip().upper()
+    def _normalize_regional_fields(self):
+        if self.is_international:
+            self.country = (self.country or "").strip()
+            self.cpf_cnpj = (self.cpf_cnpj or "").strip() or None
+            self.cep = (self.cep or "").strip()
+            self.state = (self.state or "").strip()
+            self.legal_rep_cpf = (self.legal_rep_cpf or "").strip()
+            return
 
-        if self.fantasy_name:
-            normalized_fantasy = unicodedata.normalize("NFKD", self.fantasy_name)
-            clean_fantasy = normalized_fantasy.encode("ASCII", "ignore").decode("utf-8")
-            self.fantasy_name = clean_fantasy.strip().upper()
-
-        # Limpeza de CPF/CNPJ (Mantém apenas números)
+        self.country = "Brasil"
         if self.cpf_cnpj:
-            self.cpf_cnpj = re.sub(r"[^0-9]", "", self.cpf_cnpj)
-
-        # Limpeza de RG/IE (Remove pontos, traços e barras)
-        if self.rg_ie:
-            self.rg_ie = re.sub(r"[\.\-\/]", "", self.rg_ie).strip().upper()
-
-        if self.email:
-            self.email = self.email.strip().lower()
-        if self.legal_rep_email:
-            self.legal_rep_email = self.legal_rep_email.strip().lower()
+            self.cpf_cnpj = re.sub(r"[^0-9]", "", self.cpf_cnpj) or None
         if self.cep:
-            self.cep = re.sub(r"[^0-9]", "", self.cep)[:CEP_LENGTH]
+            cleaned_cep = re.sub(r"[^0-9]", "", self.cep)[:CEP_LENGTH]
+            self.cep = "" if cleaned_cep == "00000000" else cleaned_cep
         if self.state:
             self.state = self.state.strip().upper()[:2]
         if self.legal_rep_cpf:
             self.legal_rep_cpf = re.sub(r"[^0-9]", "", self.legal_rep_cpf)
+
+    def _normalize_fields(self):
+        if self.name:
+            normalized = unicodedata.normalize("NFKD", self.name)
+            self.name = normalized.encode("ASCII", "ignore").decode("utf-8").strip().upper()
+        if self.fantasy_name:
+            normalized_fantasy = unicodedata.normalize("NFKD", self.fantasy_name)
+            self.fantasy_name = (
+                normalized_fantasy.encode("ASCII", "ignore").decode("utf-8").strip().upper()
+            )
+
+        self._normalize_regional_fields()
+
+        if self.rg_ie:
+            self.rg_ie = re.sub(r"[\.\-\/]", "", self.rg_ie).strip().upper()
+        if self.email:
+            self.email = self.email.strip().lower()
+        if self.legal_rep_email:
+            self.legal_rep_email = self.legal_rep_email.strip().lower()
+        if self.person_type != "F":
+            self.legal_rep_same_as_client = False
 
     @property
     @admin.display(description="UID", ordering="uid")
@@ -282,6 +306,15 @@ class Client(IdleBase):
         street_part = ", ".join(part for part in (self.street, self.number) if part)
         if self.complement:
             street_part = f"{street_part} ({self.complement})" if street_part else self.complement
+        if self.is_international:
+            city_state = ", ".join(part for part in (self.city, self.state) if part)
+            postal_part = self.cep.strip() if self.cep else ""
+            country_part = self.country.strip() if self.country else ""
+            return " - ".join(
+                part
+                for part in (street_part, self.neighborhood, city_state, postal_part, country_part)
+                if part
+            )
         city_state = "/".join(part for part in (self.city, self.state) if part)
         cep_part = f"CEP {_format_cep(self.cep)}" if self.cep else ""
         return " - ".join(
@@ -290,12 +323,32 @@ class Client(IdleBase):
 
     def get_document_context(self) -> dict:
         """Retorna dicionário pronto para geração futura de contratos e documentos."""
+        country_name = self.country.strip() if self.country else (
+            "" if self.is_international else "Brasil"
+        )
+        doc_display = (
+            (self.cpf_cnpj or "")
+            if self.is_international
+            else _format_brazilian_doc(self.cpf_cnpj or "")
+        )
+        rep_doc_display = (
+            (self.legal_rep_cpf or "")
+            if self.is_international
+            else _format_brazilian_doc(self.legal_rep_cpf)
+        )
+        cep_display = (
+            (self.cep or "")
+            if self.is_international
+            else _format_cep(self.cep)
+        )
         return {
             "uid": self.uid_formatted,
             "name": self.name,
             "fantasy_name": self.fantasy_name or self.name,
             "person_type": self.get_person_type_display(),
-            "cpf_cnpj": _format_brazilian_doc(self.cpf_cnpj or ""),
+            "is_international": self.is_international,
+            "country": country_name,
+            "cpf_cnpj": doc_display,
             "rg_ie": self.rg_ie or "",
             "municipal_registration": self.municipal_registration or "",
             "tax_regime": self.tax_regime or "",
@@ -303,18 +356,20 @@ class Client(IdleBase):
             "phone": self.phone or "",
             "website": self.website or "",
             "address": {
-                "cep": _format_cep(self.cep),
+                "cep": cep_display,
                 "street": self.street or "",
                 "number": self.number or "",
                 "complement": self.complement or "",
                 "neighborhood": self.neighborhood or "",
                 "city": self.city or "",
                 "state": self.state or "",
+                "country": country_name,
                 "full_line": self.full_address,
             },
             "legal_representative": {
+                "same_as_client": self.legal_rep_same_as_client,
                 "name": self.legal_rep_name or "",
-                "cpf": _format_brazilian_doc(self.legal_rep_cpf),
+                "cpf": rep_doc_display,
                 "role": self.legal_rep_role or "",
                 "email": self.legal_rep_email or "",
                 "phone": self.legal_rep_phone or "",

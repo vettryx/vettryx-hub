@@ -110,11 +110,25 @@
     return formatPhoneBr(trimmed, MAX_BR_MOBILE_DIGITS);
   }
 
+  function isFormInternational(el) {
+    const form = el?.closest?.("form");
+    if (!form) return false;
+    const toggle = form.querySelector('input[name="is_international"]');
+    return Boolean(toggle && toggle.checked);
+  }
+
   function resolveMaskKind(input) {
+    const name = (input.getAttribute("name") || "").trim().toLowerCase();
+    if (isFormInternational(input)) {
+      if (name === "phone" || name === "legal_rep_phone") return "phone-intl";
+      if (["cpf_cnpj", "document", "legal_rep_cpf", "cep", "state"].includes(name)) {
+        return "";
+      }
+    }
+
     const explicit = (input.dataset.mask || "").trim().toLowerCase();
     if (explicit) return explicit;
 
-    const name = (input.getAttribute("name") || "").trim().toLowerCase();
     if (name === "cpf_cnpj" || name === "document") return "cpf-cnpj";
     if (name === "legal_rep_cpf") return "cpf";
     if (name === "phone" || name === "legal_rep_phone") return "phone";
@@ -218,6 +232,7 @@
   function syncPersonTypeDocumentInput(personSelect) {
     const form = personSelect.closest("form");
     if (!form) return;
+    if (isFormInternational(personSelect)) return;
     const docInput = form.querySelector(
       '[data-mask="cpf-cnpj"], input[name="cpf_cnpj"], input[name="document"]'
     );
@@ -227,6 +242,92 @@
     docInput.maxLength = isPf ? 14 : 18;
     docInput.placeholder = isPf ? "000.000.000-00" : "00.000.000/0000-00";
     applyMaskToInput(docInput);
+  }
+
+  function syncInternationalMode(formEl, isInternational) {
+    if (!formEl) return;
+    const docInput = formEl.querySelector('input[name="cpf_cnpj"], input[name="document"]');
+    const cepInput = formEl.querySelector('input[name="cep"]');
+    const stateInput = formEl.querySelector('input[name="state"]');
+    const repCpfInput = formEl.querySelector('input[name="legal_rep_cpf"]');
+    const phoneInputs = formEl.querySelectorAll('input[name="phone"], input[name="legal_rep_phone"]');
+
+    if (isInternational) {
+      if (docInput instanceof HTMLInputElement) {
+        delete docInput.dataset.mask;
+        docInput.maxLength = 30;
+        docInput.placeholder = "Ex.: US-98-7654321 / PT123456789";
+        docInput.inputMode = "text";
+      }
+      if (cepInput instanceof HTMLInputElement) {
+        delete cepInput.dataset.mask;
+        cepInput.maxLength = 20;
+        cepInput.placeholder = "Ex.: 33101 / SW1A 1AA";
+        cepInput.inputMode = "text";
+      }
+      if (stateInput instanceof HTMLInputElement) {
+        delete stateInput.dataset.mask;
+        stateInput.maxLength = 100;
+        stateInput.placeholder = "Ex.: Florida / Lisboa";
+        stateInput.classList.remove("uppercase");
+      }
+      if (repCpfInput instanceof HTMLInputElement) {
+        delete repCpfInput.dataset.mask;
+        repCpfInput.maxLength = 30;
+        repCpfInput.placeholder = "Ex.: Passport / ID";
+        repCpfInput.inputMode = "text";
+      }
+      phoneInputs.forEach((el) => {
+        if (el instanceof HTMLInputElement) {
+          el.dataset.mask = "phone-intl";
+          el.maxLength = 22;
+          el.placeholder = "+1 555 123-4567";
+          applyMaskToInput(el);
+        }
+      });
+    } else {
+      if (docInput instanceof HTMLInputElement) {
+        docInput.dataset.mask = "cpf-cnpj";
+        docInput.inputMode = "numeric";
+        const personSelect = formEl.querySelector('select[name="person_type"]');
+        if (personSelect) {
+          syncPersonTypeDocumentInput(personSelect);
+        } else {
+          docInput.maxLength = 18;
+          docInput.placeholder = "00.000.000/0000-00";
+          applyMaskToInput(docInput);
+        }
+      }
+      if (cepInput instanceof HTMLInputElement) {
+        cepInput.dataset.mask = "cep";
+        cepInput.maxLength = 9;
+        cepInput.placeholder = "00000-000";
+        cepInput.inputMode = "numeric";
+        applyMaskToInput(cepInput);
+      }
+      if (stateInput instanceof HTMLInputElement) {
+        stateInput.dataset.mask = "uf";
+        stateInput.maxLength = 2;
+        stateInput.placeholder = "MG";
+        stateInput.classList.add("uppercase");
+        applyMaskToInput(stateInput);
+      }
+      if (repCpfInput instanceof HTMLInputElement) {
+        repCpfInput.dataset.mask = "cpf";
+        repCpfInput.maxLength = 14;
+        repCpfInput.placeholder = "000.000.000-00";
+        repCpfInput.inputMode = "numeric";
+        applyMaskToInput(repCpfInput);
+      }
+      phoneInputs.forEach((el) => {
+        if (el instanceof HTMLInputElement) {
+          el.dataset.mask = "phone";
+          el.maxLength = 22;
+          el.placeholder = "(31) 99999-9999";
+          applyMaskToInput(el);
+        }
+      });
+    }
   }
 
   function bindInput(input) {
@@ -271,6 +372,14 @@
       syncPersonTypeDocumentInput(select);
     });
 
+    // Reage à troca de modo Internacional/Brasil
+    root.querySelectorAll('input[name="is_international"]').forEach((toggle) => {
+      const form = toggle.closest("form");
+      if (form) {
+        syncInternationalMode(form, Boolean(toggle.checked));
+      }
+    });
+
     // Sincroniza máscaras dinâmicas de Contatos Adicionais
     const rows =
       root instanceof HTMLElement && root.matches("[data-contact-row]")
@@ -291,6 +400,7 @@
     applyMasks,
     applyMaskToInput,
     syncContactRowMask,
+    syncInternationalMode,
     formatCpf,
     formatCnpj,
     formatCpfCnpj,

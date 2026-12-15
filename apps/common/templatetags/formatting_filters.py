@@ -29,11 +29,13 @@ INTL_SHORT_GROUP_DIGITS = 4
 
 
 @register.filter(name="format_document")
-def format_document(value) -> str:
-    """Formata CPF (000.000.000-00) ou CNPJ (00.000.000/0000-00)."""
+def format_document(value, is_international: bool = False) -> str:
+    """Formata CPF (000.000.000-00) ou CNPJ (00.000.000/0000-00); preserva documentos internacionais."""
     if not value:
         return ""
     raw = str(value).strip()
+    if is_international or re.search(r"[A-Za-z]", raw):
+        return raw
     digits = re.sub(r"\D", "", raw)
     if len(digits) == CPF_DIGITS:
         return f"{digits[:3]}.{digits[3:6]}.{digits[6:9]}-{digits[9:]}"
@@ -43,13 +45,15 @@ def format_document(value) -> str:
 
 
 @register.filter(name="format_cep")
-def format_cep(value) -> str:
-    """Formata CEP brasileiro no padrão 00000-000."""
+def format_cep(value, is_international: bool = False) -> str:
+    """Formata CEP brasileiro no padrão 00000-000; preserva códigos postais internacionais."""
     if not value:
         return ""
     raw = str(value).strip()
+    if is_international or re.search(r"[A-Za-z]", raw):
+        return raw
     digits = re.sub(r"\D", "", raw)
-    if len(digits) == CEP_DIGITS:
+    if len(digits) == CEP_DIGITS and digits != "00000000":
         return f"{digits[:5]}-{digits[5:]}"
     return raw
 

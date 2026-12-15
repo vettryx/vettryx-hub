@@ -72,25 +72,39 @@
         <p class="mt-1 text-sm font-medium">{{ object.fantasy_name|default:"—" }}</p>
       </div>
       <div>
-        <p class="text-xs uppercase ui-text-muted">Tipo de Pessoa</p>
-        <p class="mt-1 text-sm font-medium">{{ object.get_person_type_display }}</p>
+        <p class="text-xs uppercase ui-text-muted">Tipo / Origem</p>
+        <p class="mt-1 flex flex-wrap items-center gap-1.5 text-sm font-medium">
+          <span>{{ object.get_person_type_display }}</span>
+          {% if object.is_international %}
+            <span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ui-badge-info">
+              Exterior{% if object.country %} &middot; {{ object.country }}{% endif %}
+            </span>
+          {% endif %}
+        </p>
       </div>
       <div>
-        <p class="text-xs uppercase ui-text-muted">CPF / CNPJ</p>
-        <p class="mt-1 font-mono text-sm font-medium">{{ object.cpf_cnpj|format_document|default:"—" }}</p>
+        <p class="text-xs uppercase ui-text-muted">{% if object.is_international %}Tax ID / EIN / NIF / VAT{% else %}CPF / CNPJ{% endif %}</p>
+        <p class="mt-1 font-mono text-sm font-medium">{{ object.cpf_cnpj|format_document:object.is_international|default:"—" }}</p>
       </div>
       <div>
-        <p class="text-xs uppercase ui-text-muted">RG / IE</p>
+        <p class="text-xs uppercase ui-text-muted">{% if object.is_international %}Registro / ID Local{% else %}RG / IE{% endif %}</p>
         <p class="mt-1 font-mono text-sm font-medium">{{ object.rg_ie|default:"—" }}</p>
       </div>
-      <div>
-        <p class="text-xs uppercase ui-text-muted">Inscrição Municipal</p>
-        <p class="mt-1 font-mono text-sm font-medium">{{ object.municipal_registration|default:"—" }}</p>
-      </div>
-      <div>
-        <p class="text-xs uppercase ui-text-muted">Regime Tributário</p>
-        <p class="mt-1 text-sm font-medium">{{ object.tax_regime|default:"—" }}</p>
-      </div>
+      {% if not object.is_international %}
+        <div>
+          <p class="text-xs uppercase ui-text-muted">Inscrição Municipal</p>
+          <p class="mt-1 font-mono text-sm font-medium">{{ object.municipal_registration|default:"—" }}</p>
+        </div>
+        <div>
+          <p class="text-xs uppercase ui-text-muted">Regime Tributário</p>
+          <p class="mt-1 text-sm font-medium">{{ object.tax_regime|default:"—" }}</p>
+        </div>
+      {% else %}
+        <div>
+          <p class="text-xs uppercase ui-text-muted">País</p>
+          <p class="mt-1 text-sm font-medium">{{ object.country|default:"Exterior" }}</p>
+        </div>
+      {% endif %}
       <div>
         <p class="text-xs uppercase ui-text-muted">E-mail Institucional</p>
         <p class="mt-1 text-sm font-medium">{{ object.email|default:"—" }}</p>
@@ -120,7 +134,10 @@
       {% if object.full_address %}
         <p class="text-sm font-medium leading-relaxed">{{ object.full_address }}</p>
         {% if object.cep %}
-          <p class="text-xs ui-text-muted">CEP: <span class="font-mono ui-text">{{ object.cep|format_cep }}</span></p>
+          <p class="text-xs ui-text-muted">
+            {% if object.is_international %}Postal Code / ZIP:{% else %}CEP:{% endif %}
+            <span class="font-mono ui-text">{{ object.cep|format_cep:object.is_international }}</span>
+          </p>
         {% endif %}
       {% else %}
         <p class="text-sm ui-text-muted">Endereço não informado.</p>
@@ -137,7 +154,7 @@
               <span class="ml-1.5 text-xs ui-text-muted">({{ object.legal_rep_role }})</span>
             {% endif %}
           </div>
-          <div class="text-xs ui-text-muted">CPF: <span class="font-mono ui-text">{{ object.legal_rep_cpf|format_document|default:"—" }}</span></div>
+          <div class="text-xs ui-text-muted">{% if object.is_international %}Documento:{% else %}CPF:{% endif %} <span class="font-mono ui-text">{{ object.legal_rep_cpf|format_document:object.is_international|default:"—" }}</span></div>
           <div class="text-xs ui-text-muted">Tel: <span class="ui-text">{{ object.legal_rep_phone|format_phone|default:"—" }}</span></div>
           <div class="text-xs ui-text-muted sm:col-span-2">E-mail: <span class="ui-text">{{ object.legal_rep_email|default:"—" }}</span></div>
         </div>

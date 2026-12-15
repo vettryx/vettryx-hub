@@ -797,9 +797,19 @@
       },
     }));
 
-    // Formulário de Clientes (/clients/): Endereço Inteligente Bidirecional & Contatos Instantâneos
+    // Formulário de Clientes (/clients/): Endereço Bidirecional, Internacional, Titular PF & Contatos
     function buildClientFormComponent() {
+      const MIRRORED_FIELDS = [
+        ["name", "legal_rep_name"],
+        ["cpf_cnpj", "legal_rep_cpf"],
+        ["email", "legal_rep_email"],
+        ["phone", "legal_rep_phone"],
+      ];
+
       return {
+        isInternational: false,
+        personType: "J",
+        legalRepSameAsClient: false,
         loadingCep: false,
         searchingAddress: false,
         suppressStreetSearch: false,
@@ -826,12 +836,62 @@
         contactToast: "",
         contactToastError: false,
         contactToastTimer: null,
+        get isPersonPF() {
+          return this.personType === "F";
+        },
+        get isLegalRepSynced() {
+          return this.isPersonPF && this.legalRepSameAsClient;
+        },
         init() {
           const d = this.$el.dataset;
           this.cepUrlTemplate = d.cepUrlTemplate || "";
           this.addressSearchUrl = d.addressSearchUrl || "";
           this.contactDeleteUrlTemplate = d.contactDeleteUrlTemplate || "";
           this.formsetPrefix = d.formsetPrefix || "contacts";
+
+          const intlToggle = this.$el.querySelector('input[name="is_international"]');
+          if (intlToggle) {
+            this.isInternational = Boolean(intlToggle.checked);
+            intlToggle.addEventListener("change", () => {
+              this.isInternational = Boolean(intlToggle.checked);
+              this.onInternationalToggle();
+            });
+          }
+
+          const personSelect = this.$el.querySelector('select[name="person_type"]');
+          if (personSelect) {
+            this.personType = personSelect.value || "J";
+            personSelect.addEventListener("change", () => {
+              this.personType = personSelect.value || "J";
+              if (!this.isPersonPF) {
+                this.legalRepSameAsClient = false;
+                const sameBox = this.$el.querySelector('input[name="legal_rep_same_as_client"]');
+                if (sameBox) sameBox.checked = false;
+              }
+              this.applyLegalRepSync();
+            });
+          }
+
+          const sameCheckbox = this.$el.querySelector('input[name="legal_rep_same_as_client"]');
+          if (sameCheckbox) {
+            this.legalRepSameAsClient = Boolean(sameCheckbox.checked) && this.isPersonPF;
+            sameCheckbox.addEventListener("change", () => {
+              this.legalRepSameAsClient = Boolean(sameCheckbox.checked);
+              this.applyLegalRepSync();
+            });
+          }
+
+          MIRRORED_FIELDS.forEach(([srcName]) => {
+            const srcInput = this.$el.querySelector(`[name="${srcName}"]`);
+            if (srcInput) {
+              srcInput.addEventListener("input", () => {
+                if (this.isLegalRepSynced) this.mirrorLegalRepValues();
+              });
+              srcInput.addEventListener("change", () => {
+                if (this.isLegalRepSynced) this.mirrorLegalRepValues();
+              });
+            }
+          });
 
           const cepInput = this.$el.querySelector('[name="cep"]');
           if (cepInput) {
@@ -850,13 +910,76 @@
               this.openDeleteContactModal(row, contactId);
             }
           });
+
+          if (window.VettryxMasks && typeof window.VettryxMasks.syncInternationalMode === "function") {
+            window.VettryxMasks.syncInternationalMode(this.$el, this.isInternational);
+          }
+          this.applyLegalRepSync();
         },
-        setFieldValue(fieldName, value) {
-          if (!value) return;
+        onInternationalToggle() {
+          const countryInput = this.$el.querySelector('[name="country"]');
+          if (countryInput) {
+            if (this.isInternational && countryInput.value.trim().toLowerCase() === "brasil") {
+              countryInput.value = "";
+            } else if (!this.isInternational) {
+              countryInput.value = "Brasil";
+            }
+          }
+          this.closeSuggestions();
+          this.feedback = "";
+          this.feedbackError = false;
+          this.lastLookedUpCep = "";
+
+          if (window.VettryxMasks && typeof window.VettryxMasks.syncInternationalMode === "function") {
+            window.VettryxMasks.syncInternationalMode(this.$el, this.isInternational);
+          }
+          if (this.isLegalRepSynced) {
+            this.mirrorLegalRepValues();
+          }
+        },
+        mirrorLegalRepValues() {
+          MIRRORED_FIELDS.forEach(([srcName, dstName]) => {
+            const src = this.$el.querySelector(`[name="${srcName}"]`);
+            const dst = this.$el.querySelector(`[name="${dstName}"]`);
+            if (src && dst) {
+              dst.value = src.value;
+            }
+          });
+          const roleInput = this.$el.querySelector('[name="legal_rep_role"]');
+          if (roleInput && !roleInput.value.trim()) {
+            roleInput.value = "Titular / Contratante";
+          }
+        },
+        applyLegalRepSync() {
+          const synced = this.isLegalRepSynced;
+          if (synced) {
+            this.mirrorLegalRepValues();
+          }
+          MIRRORED_FIELDS.forEach(([, dstName]) => {
+            const dst = this.$el.querySelector(`[name="${dstName}"]`);
+            if (dst instanceof HTMLInputElement) {
+              dst.readOnly = synced;
+              dst.classList.toggle("ui-input-synced", synced);
+            }
+          });
+        },
+        setFieldValue(fieldName, value, { allowEmpty = false } = {}) {
           const input = this.$el.querySelector(`[name="${fieldName}"]`);
           if (!input) return;
-          input.value = value;
-          input.dispatchEvent(new Event("input", { bubbles: true }));
+          let clean = value == null ? "" : String(value).trim();
+          if (fieldName === "cep" && (clean === "00000-000" || clean === "00000000")) {
+            clean = "";
+          }
+          if (!clean && !allowEmpty) return;
+
+          input.value = clean;
+          if (
+            clean &&
+            window.VettryxMasks &&
+            typeof window.VettryxMasks.applyMaskToInput === "function"
+          ) {
+            window.VettryxMasks.applyMaskToInput(input);
+          }
           input.dispatchEvent(new Event("change", { bubbles: true }));
         },
         showContactToast(message, isError = false) {
@@ -868,34 +991,34 @@
           }, 4500);
         },
         onCepInput() {
-          if (this.suppressCepAutoLookup) return;
+          if (this.suppressCepAutoLookup || this.isInternational) return;
           const cepInput = this.$el.querySelector('[name="cep"]');
           if (!cepInput) return;
           const digits = (cepInput.value || "").replace(/\D/g, "").slice(0, 8);
-          if (digits.length === 8 && digits !== this.lastLookedUpCep) {
+          if (digits.length === 8 && digits !== "00000000" && digits !== this.lastLookedUpCep) {
             this.lookupCep(false);
           } else if (digits.length < 8) {
             this.lastLookedUpCep = "";
           }
         },
         onCepBlur() {
-          if (this.suppressCepAutoLookup) return;
+          if (this.suppressCepAutoLookup || this.isInternational) return;
           const cepInput = this.$el.querySelector('[name="cep"]');
           if (!cepInput) return;
           const digits = (cepInput.value || "").replace(/\D/g, "");
-          if (digits.length === 8 && digits !== this.lastLookedUpCep) {
+          if (digits.length === 8 && digits !== "00000000" && digits !== this.lastLookedUpCep) {
             this.lookupCep(false);
           }
         },
         async lookupCep(force = true) {
-          if (this.loadingCep || !this.cepUrlTemplate) return;
+          if (this.isInternational || this.loadingCep || !this.cepUrlTemplate) return;
           const cepInput = this.$el.querySelector('[name="cep"]');
           if (!cepInput) return;
 
           const digits = (cepInput.value || "").replace(/\D/g, "");
-          if (digits.length !== 8) {
+          if (digits.length !== 8 || digits === "00000000") {
             if (force) {
-              this.feedback = "Informe um CEP com 8 dígitos numéricos.";
+              this.feedback = "Informe um CEP válido com 8 dígitos numéricos.";
               this.feedbackError = true;
             }
             return;
@@ -921,11 +1044,14 @@
             this.suppressStreetSearch = true;
             this.suppressCepAutoLookup = true;
             try {
-              this.setFieldValue("cep", data.cep);
+              this.setFieldValue("cep", data.cep, { allowEmpty: true });
               this.setFieldValue("street", data.street);
               this.setFieldValue("neighborhood", data.neighborhood);
               this.setFieldValue("city", data.city);
               this.setFieldValue("state", data.state);
+              if (data.country) {
+                this.setFieldValue("country", data.country);
+              }
             } finally {
               this.suppressStreetSearch = false;
               this.suppressCepAutoLookup = false;
@@ -974,6 +1100,7 @@
           const params = new URLSearchParams({ q: query });
           if (cityVal) params.set("city", cityVal);
           if (stateVal) params.set("state", stateVal);
+          if (this.isInternational) params.set("international", "1");
 
           try {
             const response = await fetch(`${this.addressSearchUrl}?${params.toString()}`, {
@@ -1003,14 +1130,17 @@
           this.suppressStreetSearch = true;
           this.suppressCepAutoLookup = true;
           try {
-            if (item.cep) {
-              this.lastLookedUpCep = item.cep.replace(/\D/g, "");
-            }
-            this.setFieldValue("cep", item.cep);
+            const cleanCep =
+              item.cep && item.cep !== "00000-000" && item.cep !== "00000000" ? item.cep : "";
+            this.lastLookedUpCep = cleanCep ? cleanCep.replace(/\D/g, "") : "";
+            this.setFieldValue("cep", cleanCep, { allowEmpty: true });
             this.setFieldValue("street", item.street);
             this.setFieldValue("neighborhood", item.neighborhood);
             this.setFieldValue("city", item.city);
             this.setFieldValue("state", item.state);
+            if (item.country) {
+              this.setFieldValue("country", item.country);
+            }
           } finally {
             this.suppressStreetSearch = false;
             this.suppressCepAutoLookup = false;

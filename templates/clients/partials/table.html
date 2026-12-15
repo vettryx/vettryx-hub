@@ -22,13 +22,20 @@
           <tr>
             <td class="px-5 py-3 font-mono text-xs font-semibold">{{ client.uid_formatted }}</td>
             <td class="px-5 py-3">
-              <a href="{% url 'clients:detail' client.pk %}" class="font-semibold hover:underline ui-text-secondary">{{ client.name }}</a>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <a href="{% url 'clients:detail' client.pk %}" class="font-semibold hover:underline ui-text-secondary">{{ client.name }}</a>
+                {% if client.is_international %}
+                  <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ui-badge-info">
+                    Exterior{% if client.country %} &middot; {{ client.country }}{% endif %}
+                  </span>
+                {% endif %}
+              </div>
               {% if client.fantasy_name %}
                 <div class="text-xs ui-text-muted">{{ client.fantasy_name }}</div>
               {% endif %}
             </td>
             <td class="px-5 py-3 text-xs">{{ client.get_person_type_display }}</td>
-            <td class="px-5 py-3 font-mono text-xs">{{ client.cpf_cnpj|format_document|default:"—" }}</td>
+            <td class="px-5 py-3 font-mono text-xs">{{ client.cpf_cnpj|format_document:client.is_international|default:"—" }}</td>
             <td class="px-5 py-3 text-xs font-semibold">{{ client.licenses.all|length }}</td>
             <td class="px-5 py-3">
               {% if client.idle %}

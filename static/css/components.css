@@ -545,3 +545,9 @@
   opacity: 0;
   transform: translateY(-4px) scale(0.98);
 }
+
+.ui-input-synced {
+  opacity: 0.78;
+  cursor: not-allowed;
+  background-color: var(--ui-card-subtle);
+}
