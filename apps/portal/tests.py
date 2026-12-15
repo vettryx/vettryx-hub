@@ -80,19 +80,39 @@ class PortalIsolationAndRBACTests(TestCase):
         )
 
         platform = AuxPlatform.objects.create(name="WordPress")
-        mod_type = AuxModuleType.objects.create(name="Core")
+        platform_saas = AuxPlatform.objects.create(name="SaaS Web")
+        core_type = AuxModuleType.objects.create(name="Core")
+        addon_type = AuxModuleType.objects.create(name="Addon")
         self.mod_contracted = Module.objects.create(
             name="VETTRYX WP Core",
             platform=platform,
-            module_type=mod_type,
+            module_type=core_type,
             slug="vettryx-wp-core",
         )
         self.mod_expansion = Module.objects.create(
             name="VETTRYX Analytics Pro",
             platform=platform,
-            module_type=mod_type,
+            module_type=addon_type,
+            parent_core=self.mod_contracted,
             slug="vettryx-analytics-pro",
         )
+        self.mod_other_core = Module.objects.create(
+            name="VETTRYX OS Core",
+            platform=platform_saas,
+            module_type=core_type,
+            slug="vettryx-os-core",
+        )
+        self.mod_other_platform_addon = Module.objects.create(
+            name="VETTRYX OS Fiscal",
+            platform=platform_saas,
+            module_type=addon_type,
+            parent_core=self.mod_other_core,
+            slug="vettryx-os-fiscal",
+        )
+
+        self.license_a.core_module = self.mod_contracted
+        self.license_a.save(update_fields=["core_module"])
+
         LicenseModulePermission.objects.create(
             license=self.license_a,
             module=self.mod_contracted,
@@ -209,6 +229,8 @@ class PortalIsolationAndRBACTests(TestCase):
         self.assertEqual(detail_resp.status_code, status.HTTP_200_OK)
         self.assertContains(detail_resp, "VETTRYX WP Core")
         self.assertContains(detail_resp, "VETTRYX Analytics Pro")
+        # Vitrine de expansão não pode exibir addons de outro Core/plataforma
+        self.assertNotContains(detail_resp, "VETTRYX OS Fiscal")
         self.assertContains(detail_resp, "Atualização disponível")
         self.assertContains(detail_resp, "Rotacionar API Key")
 

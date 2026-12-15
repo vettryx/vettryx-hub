@@ -11,7 +11,10 @@ Adiciona ações customizadas para gestão do ciclo de vida das chaves de API.
 import uuid
 
 from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
+from django.forms.models import BaseInlineFormSet
 from django.utils.translation import ngettext
+from modules.models import Module
 
 from .models import License, LicenseModulePermission
 
@@ -43,10 +46,75 @@ def generate_new_api_key(modeladmin, request, queryset):
 
 
 # --- CONFIGURAÇÃO VISUAL DO PAINEL ---
+class LicenseModulePermissionInlineFormSet(BaseInlineFormSet):
+    """Valida integridade Core/Addon em conjunto no inline do Django Admin."""
+
+    def _collect_modules(self, license_core):
+        active_modules = []
+        deactivated_core_ids = set()
+
+        for form in self.forms:
+            cleaned = getattr(form, "cleaned_data", None)
+            if not cleaned or cleaned.get("DELETE"):
+                continue
+            module = cleaned.get("module")
+            if module is None:
+                continue
+
+            if license_core is not None and module.pk != license_core.pk:
+                if (
+                    module.parent_core_id != license_core.pk
+                    or module.platform_id != license_core.platform_id
+                ):
+                    raise ValidationError(
+                        f"O módulo '{module.name}' não pertence ao Core Base "
+                        f"'{license_core.name}' configurado nesta licença."
+                    )
+
+            if cleaned.get("is_enabled", False) and not cleaned.get("idle", False):
+                active_modules.append(module)
+            elif module.is_core:
+                deactivated_core_ids.add(module.pk)
+
+        return active_modules, deactivated_core_ids
+
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+
+        license_core = getattr(self.instance, "core_module", None)
+        active_modules, deactivated_core_ids = self._collect_modules(license_core)
+
+        if len({mod.platform_id for mod in active_modules}) > 1:
+            raise ValidationError(
+                "Não é permitido misturar módulos de plataformas diferentes na mesma licença."
+            )
+
+        cores = {
+            mod.pk if mod.is_core else mod.parent_core_id
+            for mod in active_modules
+            if mod.is_core or mod.parent_core_id
+        }
+        if len(cores) > 1:
+            raise ValidationError(
+                "Não é permitido misturar módulos de Cores diferentes na mesma licença."
+            )
+
+        if any(
+            not mod.is_core and mod.parent_core_id in deactivated_core_ids
+            for mod in active_modules
+        ):
+            raise ValidationError(
+                "Não é possível desativar o Core Pai enquanto houver addons filhos ativos."
+            )
+
+
 class LicenseModulePermissionInline(admin.TabularInline):
     """Permite gerenciar as permissões (Feature Toggles) na tela da licença."""
 
     model = LicenseModulePermission
+    formset = LicenseModulePermissionInlineFormSet
     extra = 1
 
 
@@ -57,6 +125,7 @@ class LicenseAdmin(admin.ModelAdmin):
         "uuid",
         "api_key",
         "client",
+        "core_module",
         "site_url",
         "environment",
         "installed_version",
@@ -64,8 +133,23 @@ class LicenseAdmin(admin.ModelAdmin):
         "expiration_date",
         "idle",
     )
-    list_filter = ("idle", "environment", "client")
-    search_fields = ("uuid", "api_key", "site_url", "client__name", "installed_version")
+    list_filter = ("idle", "environment", "core_module", "client")
+    list_select_related = ("client", "core_module")
+    search_fields = (
+        "uuid",
+        "api_key",
+        "site_url",
+        "client__name",
+        "core_module__name",
+        "installed_version",
+    )
     ordering = ("-expiration_date",)
     inlines = [LicenseModulePermissionInline]
     actions = [generate_new_api_key]
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "core_module":
+            kwargs["queryset"] = Module.objects.filter(
+                module_type__name__istartswith="core"
+            ).select_related("platform", "module_type")
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)

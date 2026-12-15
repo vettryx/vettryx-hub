@@ -119,7 +119,7 @@ class PortalDashboardView(PortalClientRequiredMixin, TemplateView):
 
         licenses = list(
             License.objects.filter(client=self.portal_client, idle=False)
-            .select_related("client")
+            .select_related("client", "core_module", "core_module__platform")
             .prefetch_related("permissions__module__platform", "permissions__module__module_type")
             .order_by("site_url")
         )
@@ -169,7 +169,7 @@ class PortalLicenseDetailView(PortalClientRequiredMixin, DetailView):
     def get_queryset(self):
         return (
             License.objects.filter(client=self.portal_client, idle=False)
-            .select_related("client")
+            .select_related("client", "core_module", "core_module__platform")
             .prefetch_related("permissions__module__platform", "permissions__module__module_type")
         )
 
@@ -195,16 +195,33 @@ class PortalLicenseDetailView(PortalClientRequiredMixin, DetailView):
                     }
                 )
 
-        expansion_modules = (
-            Module.objects.filter(idle=False)
-            .exclude(pk__in=enabled_module_ids)
-            .select_related("platform", "module_type")
-            .order_by("platform__name", "name")
-        )
+        if license_obj.core_module_id:
+            expansion_modules = (
+                Module.objects.filter(
+                    idle=False,
+                    parent_core_id=license_obj.core_module_id,
+                )
+                .exclude(pk__in=enabled_module_ids)
+                .select_related("platform", "module_type", "parent_core")
+                .order_by("name")
+            )
+        else:
+            expansion_modules = (
+                Module.objects.filter(idle=False)
+                .exclude(pk__in=enabled_module_ids)
+                .select_related("platform", "module_type")
+                .order_by("platform__name", "name")
+            )
 
         hub_base_url = self.request.build_absolute_uri("/").rstrip("/")
         first_slug = (
-            contracted_modules[0]["module"].slug if contracted_modules else "vettryx-os-core"
+            license_obj.core_module.slug
+            if license_obj.core_module_id
+            else (
+                contracted_modules[0]["module"].slug
+                if contracted_modules
+                else "vettryx-os-core"
+            )
         )
 
         context.update(

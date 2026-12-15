@@ -6,19 +6,69 @@
     <a href="{{ return_url }}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-ghost">&larr; Voltar</a>
   </div>
 
-  <form method="post" class="space-y-5 rounded-2xl p-6 shadow-sm ui-card">
+  <form
+    method="post"
+    class="space-y-5 rounded-2xl p-6 shadow-sm ui-card"
+    x-data="vettryxLicenseForm"
+  >
     {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="rounded-xl p-3.5 text-xs ui-badge-danger">
+        {% for error in form.non_field_errors %}
+          <p>{{ error }}</p>
+        {% endfor %}
+      </div>
+    {% endif %}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {% for field in form %}
-        <div class="{% if field.name == 'site_url' or field.name == 'notes' %}sm:col-span-2{% endif %}">
-          <label for="{{ field.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
-            {{ field.label }}
+        {% if field.name != 'addons' %}
+          <div class="{% if field.name == 'site_url' or field.name == 'notes' or field.name == 'core_module' %}sm:col-span-2{% endif %}">
+            <label for="{{ field.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+              {{ field.label }}
+            </label>
+            {{ field }}
+            {% for error in field.errors %}
+              <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+    <!-- Addons filtrados dinamicamente pelo Core / Sistema Base -->
+    <div class="space-y-3 rounded-xl p-4 ui-card-subtle">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Addons do Core Selecionado</p>
+        <p class="mt-0.5 text-xs ui-text-muted">
+          O Core Base é ativado automaticamente. Selecione os addons filhos desejados para esta licença.
+        </p>
+      </div>
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {% for item in addon_items %}
+          <label
+            data-addon-item
+            data-parent-core-id="{{ item.module.parent_core_id }}"
+            class="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm ui-card"
+          >
+            <input
+              type="checkbox"
+              name="addons"
+              value="{{ item.module.pk }}"
+              {% if item.checked %}checked{% endif %}
+              class="h-4 w-4 rounded"
+            />
+            <span class="min-w-0 truncate">
+              <span class="font-semibold">{{ item.module.name }}</span>
+              <span class="block font-mono text-xs ui-text-muted">{{ item.module.slug }}</span>
+            </span>
           </label>
-          {{ field }}
-          {% for error in field.errors %}
-            <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
-          {% endfor %}
-        </div>
+        {% endfor %}
+      </div>
+      <p data-addons-empty class="text-xs ui-text-muted">
+        Selecione um Core / Sistema Base para exibir os addons compatíveis.
+      </p>
+      {% for error in form.addons.errors %}
+        <p class="text-xs ui-text-danger">{{ error }}</p>
       {% endfor %}
     </div>
 

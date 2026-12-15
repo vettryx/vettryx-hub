@@ -154,5 +154,117 @@
         this.drawerOpen = true;
       },
     }));
+
+    // Formulário de Módulo (/modules/new/ e /modules/<id>/edit/) — Hierarquia Core/Addon
+    Alpine.data("vettryxModuleForm", () => ({
+      coreTypeIds: [],
+      coreModules: [],
+      init() {
+        try {
+          this.coreTypeIds = JSON.parse(this.$el.dataset.coreTypeIds || "[]");
+        } catch {
+          this.coreTypeIds = [];
+        }
+        try {
+          this.coreModules = JSON.parse(this.$el.dataset.coreModules || "[]");
+        } catch {
+          this.coreModules = [];
+        }
+
+        const typeSelect = this.$el.querySelector('[name="module_type"]');
+        const platformSelect = this.$el.querySelector('[name="platform"]');
+        if (typeSelect) typeSelect.addEventListener("change", () => this.sync());
+        if (platformSelect) platformSelect.addEventListener("change", () => this.sync());
+        this.sync();
+      },
+      sync() {
+        const typeSelect = this.$el.querySelector('[name="module_type"]');
+        const platformSelect = this.$el.querySelector('[name="platform"]');
+        const parentSelect = this.$el.querySelector('[name="parent_core"]');
+        const wrapper = this.$el.querySelector('[data-field-wrapper="parent_core"]');
+        if (!parentSelect || !wrapper) return;
+
+        const selectedType = String(typeSelect?.value || "");
+        const selectedPlatform = String(platformSelect?.value || "");
+        const isCore = Boolean(selectedType) && this.coreTypeIds.includes(selectedType);
+
+        if (isCore) {
+          parentSelect.value = "";
+          parentSelect.disabled = true;
+          wrapper.classList.add("hidden");
+          return;
+        }
+
+        parentSelect.disabled = false;
+        wrapper.classList.remove("hidden");
+
+        const currentValue = String(parentSelect.value || "");
+        const filtered = this.coreModules.filter(
+          (item) => !selectedPlatform || item.platform_id === selectedPlatform
+        );
+
+        parentSelect.innerHTML = "";
+        const emptyOpt = document.createElement("option");
+        emptyOpt.value = "";
+        emptyOpt.textContent = filtered.length
+          ? "Selecione o Core Pai..."
+          : "Nenhum Core disponível para esta plataforma";
+        parentSelect.appendChild(emptyOpt);
+
+        let stillValid = false;
+        filtered.forEach((item) => {
+          const opt = document.createElement("option");
+          opt.value = item.id;
+          opt.textContent = item.label;
+          if (item.id === currentValue) {
+            opt.selected = true;
+            stillValid = true;
+          }
+          parentSelect.appendChild(opt);
+        });
+
+        if (!stillValid) {
+          parentSelect.value = "";
+        }
+      },
+    }));
+
+    // Formulário de Licença (/licenses/new/ e /licenses/<uuid>/edit/) — Addons por Core Base
+    Alpine.data("vettryxLicenseForm", () => ({
+      init() {
+        const coreSelect = this.$el.querySelector('[name="core_module"]');
+        if (coreSelect) {
+          coreSelect.addEventListener("change", () => this.sync());
+        }
+        this.sync();
+      },
+      sync() {
+        const coreSelect = this.$el.querySelector('[name="core_module"]');
+        const items = this.$el.querySelectorAll("[data-addon-item]");
+        const emptyState = this.$el.querySelector("[data-addons-empty]");
+        const selectedCoreId = String(coreSelect?.value || "");
+        let visibleCount = 0;
+
+        items.forEach((item) => {
+          const matches = Boolean(selectedCoreId) && item.dataset.parentCoreId === selectedCoreId;
+          if (matches) {
+            item.classList.remove("hidden");
+            visibleCount += 1;
+          } else {
+            item.classList.add("hidden");
+            const checkbox = item.querySelector('input[type="checkbox"]');
+            if (checkbox) checkbox.checked = false;
+          }
+        });
+
+        if (emptyState) {
+          if (visibleCount === 0) {
+            emptyState.classList.remove("hidden");
+          } else {
+            emptyState.classList.add("hidden");
+          }
+        }
+      },
+    }));
   });
 })();

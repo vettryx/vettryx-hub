@@ -20,6 +20,9 @@
       </div>
       <p class="mt-0.5 text-xs ui-text-muted">
         Cliente: <a href="{% url 'clients:detail' object.client_id %}" class="font-semibold hover:underline ui-text-secondary">{{ object.client.name }}</a>
+        {% if object.core_module %}
+          • Core Base: <span class="font-semibold ui-text">{{ object.core_module.name }}</span>
+        {% endif %}
       </p>
     </div>
 
@@ -166,16 +169,29 @@
 
   <!-- Permissões de Módulos (Feature Toggles) -->
   <div class="rounded-2xl p-6 shadow-sm ui-card">
-    <div class="mb-4">
-      <h3 class="text-base font-bold">Módulos Habilitados (Feature Toggles)</h3>
-      <p class="text-xs ui-text-muted">Ative ou desative módulos remotamente para esta licença.</p>
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-base font-bold">Módulos Habilitados (Feature Toggles)</h3>
+        <p class="text-xs ui-text-muted">
+          {% if object.core_module %}
+            Exibindo o Core Base <strong>{{ object.core_module.name }}</strong> e apenas seus addons filhos.
+          {% else %}
+            Defina um Core / Sistema Base na edição da licença para restringir automaticamente os addons compatíveis.
+          {% endif %}
+        </p>
+      </div>
     </div>
 
     <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
       {% for item in module_rows %}
         <div class="flex items-center justify-between gap-3 rounded-xl px-4 py-3 ui-card-subtle">
           <div class="min-w-0">
-            <p class="truncate text-sm font-semibold">{{ item.module.name }}</p>
+            <div class="flex items-center gap-2">
+              <p class="truncate text-sm font-semibold">{{ item.module.name }}</p>
+              {% if item.is_core %}
+                <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ui-badge-info">Core Base</span>
+              {% endif %}
+            </div>
             <p class="text-xs ui-text-muted">
               {{ item.module.platform.name }} • {{ item.module.module_type.name }} • <code>{{ item.module.slug }}</code>
             </p>

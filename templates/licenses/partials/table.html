@@ -24,6 +24,9 @@
           <tr>
             <td class="px-5 py-3 font-semibold">
               <a href="{% url 'licenses_web:detail' lic.pk %}" class="hover:underline ui-text-secondary">{{ lic.site_url }}</a>
+              {% if lic.core_module %}
+                <span class="mt-0.5 block text-xs font-normal ui-text-muted">{{ lic.core_module.name }}</span>
+              {% endif %}
             </td>
             <td class="px-5 py-3">
               <a href="{% url 'clients:detail' lic.client_id %}" class="hover:underline">{{ lic.client.name }}</a>

@@ -66,11 +66,17 @@ class LicenseSyncAPIView(APIView):
             for perm in enabled_permissions
         ]
 
-        # 2. Busca TODOS os módulos DISPONÍVEIS no catálogo (ativos, sem N+1)
-        active_modules = Module.objects.filter(idle=False).select_related(
-            "platform",
-            "module_type",
-        )
+        # 2. Busca módulos DISPONÍVEIS para upsell (filtrados pelo Core Base da licença)
+        if license_obj.core_module_id:
+            active_modules = Module.objects.filter(
+                idle=False,
+                parent_core_id=license_obj.core_module_id,
+            ).select_related("platform", "module_type")
+        else:
+            active_modules = Module.objects.filter(idle=False).select_related(
+                "platform",
+                "module_type",
+            )
         modules_available = [
             {
                 "slug": mod.slug,
@@ -90,6 +96,9 @@ class LicenseSyncAPIView(APIView):
             "license": {
                 "status": license_obj.status,
                 "site_url": license_obj.site_url,
+                "core_module": (
+                    license_obj.core_module.slug if license_obj.core_module_id else None
+                ),
                 "expiration_date": license_obj.expiration_date,
             },
             "modules_enabled": modules_enabled,
@@ -171,20 +180,31 @@ class LicenseListView(CommonListView):
     partial_template_name = "licenses/partials/table.html"
     title = "Licenças"
     active_menu = "licenses"
-    allowed_ordering = ("site_url", "client__name", "expiration_date", "last_seen_at", "idle")
+    allowed_ordering = (
+        "site_url",
+        "client__name",
+        "core_module__name",
+        "expiration_date",
+        "last_seen_at",
+        "idle",
+    )
     default_ordering = "-expiration_date"
     search_config = [
         {
             "name": "q",
             "type": "text",
             "label": "Buscar",
-            "fields": ["site_url", "client__name", "api_key"],
+            "fields": ["site_url", "client__name", "api_key", "core_module__name"],
         },
         {"name": "client", "type": "select", "label": "Cliente"},
     ]
 
     def get_queryset(self):
-        queryset = super().get_queryset().select_related("client")
+        queryset = super().get_queryset().select_related(
+            "client",
+            "core_module",
+            "core_module__platform",
+        )
         status_filter = (self.request.GET.get("status") or "").strip().lower()
         now = timezone.now()
 
@@ -217,9 +237,15 @@ class LicenseDetailView(CommonDetailView):
     return_url = reverse_lazy("licenses_web:list")
 
     def get_queryset(self):
-        return License.objects.select_related("client").prefetch_related(
+        return License.objects.select_related(
+            "client",
+            "core_module",
+            "core_module__platform",
+            "core_module__module_type",
+        ).prefetch_related(
             "permissions__module__platform",
             "permissions__module__module_type",
+            "permissions__module__parent_core",
         )
 
     def get_context_data(self, **kwargs):
@@ -228,14 +254,32 @@ class LicenseDetailView(CommonDetailView):
         permissions_by_module = {
             perm.module_id: perm for perm in license_obj.permissions.all()
         }
-        active_modules = (
-            Module.objects.filter(idle=False)
-            .select_related("platform", "module_type")
-            .order_by("platform__name", "name")
-        )
+
+        if license_obj.core_module_id:
+            child_addons = list(
+                Module.objects.filter(
+                    idle=False,
+                    parent_core_id=license_obj.core_module_id,
+                )
+                .select_related("platform", "module_type", "parent_core")
+                .order_by("name")
+            )
+            active_modules = (
+                [license_obj.core_module, *child_addons]
+                if not license_obj.core_module.idle
+                else child_addons
+            )
+        else:
+            active_modules = list(
+                Module.objects.filter(idle=False)
+                .select_related("platform", "module_type", "parent_core")
+                .order_by("platform__name", "name")
+            )
+
         context["module_rows"] = [
             {
                 "module": mod,
+                "is_core": mod.pk == license_obj.core_module_id or mod.is_core,
                 "is_enabled": bool(
                     (perm := permissions_by_module.get(mod.pk))
                     and perm.is_enabled
@@ -246,9 +290,13 @@ class LicenseDetailView(CommonDetailView):
         ]
 
         hub_base_url = self.request.build_absolute_uri("/").rstrip("/")
-        first_enabled_slug = next(
-            (row["module"].slug for row in context["module_rows"] if row["is_enabled"]),
-            "rn-pinturas-core",
+        first_enabled_slug = (
+            license_obj.core_module.slug
+            if license_obj.core_module_id
+            else next(
+                (row["module"].slug for row in context["module_rows"] if row["is_enabled"]),
+                "vettryx-os-core",
+            )
         )
         context["hub_base_url"] = hub_base_url
         context["wp_snippet"] = (
@@ -263,7 +311,25 @@ class LicenseDetailView(CommonDetailView):
         return context
 
 
-class LicenseCreateView(CommonCreateView):
+class LicenseAddonsContextMixin:
+    """Expõe lista estruturada de addons agrupáveis por `parent_core_id` no form de licença."""
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        form = context["form"]
+        selected_raw = form["addons"].value() or []
+        selected_ids = {str(val) for val in selected_raw}
+        context["addon_items"] = [
+            {
+                "module": addon,
+                "checked": str(addon.pk) in selected_ids,
+            }
+            for addon in form.fields["addons"].queryset
+        ]
+        return context
+
+
+class LicenseCreateView(LicenseAddonsContextMixin, CommonCreateView):
     model = License
     form_class = LicenseForm
     template_name = "licenses/form.html"
@@ -275,7 +341,7 @@ class LicenseCreateView(CommonCreateView):
         return reverse("licenses_web:detail", kwargs={"pk": self.object.pk})
 
 
-class LicenseUpdateView(CommonUpdateView):
+class LicenseUpdateView(LicenseAddonsContextMixin, CommonUpdateView):
     model = License
     form_class = LicenseForm
     template_name = "licenses/form.html"
@@ -313,18 +379,34 @@ class LicenseToggleModuleView(StaffRequiredMixin, View):
     """Habilita ou desabilita um módulo (LicenseModulePermission) para a licença."""
 
     def post(self, request, pk, module_id, *args, **kwargs):
-        license_obj = get_object_or_404(License, pk=pk)
-        module = get_object_or_404(Module, pk=module_id, idle=False)
+        license_obj = get_object_or_404(License.objects.select_related("core_module"), pk=pk)
+        module = get_object_or_404(
+            Module.objects.select_related("platform", "module_type", "parent_core"),
+            pk=module_id,
+            idle=False,
+        )
 
-        permission, created = LicenseModulePermission.objects.get_or_create(
+        permission = LicenseModulePermission.objects.filter(
             license=license_obj,
             module=module,
-            defaults={"is_enabled": True, "idle": False},
-        )
-        if not created:
-            permission.is_enabled = not permission.is_enabled
-            permission.idle = False
-            permission.save(update_fields=["is_enabled", "idle"])
+        ).first()
+
+        try:
+            if permission is None:
+                permission = LicenseModulePermission.objects.create(
+                    license=license_obj,
+                    module=module,
+                    is_enabled=True,
+                    idle=False,
+                )
+            else:
+                permission.is_enabled = not permission.is_enabled
+                permission.idle = False
+                permission.save(update_fields=["is_enabled", "idle"])
+        except ValidationError as exc:
+            error_msg = "; ".join(exc.messages)
+            messages.error(request, error_msg)
+            return redirect("licenses_web:detail", pk=license_obj.pk)
 
         action_label = "habilitado" if permission.is_enabled else "desabilitado"
         messages.success(

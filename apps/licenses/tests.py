@@ -20,6 +20,7 @@ from common.models import AuxModuleType, AuxPlatform
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
 from django.contrib.messages.storage.fallback import FallbackStorage
+from django.core.exceptions import ValidationError
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -34,6 +35,7 @@ from integrations.django_client import (
     VettryxIntegrityError,
 )
 from licenses.admin import LicenseAdmin, generate_new_api_key
+from licenses.forms import LicenseForm
 from licenses.models import License, LicenseModulePermission
 
 User = get_user_model()
@@ -45,10 +47,6 @@ class LicenseSyncAPITests(APITestCase):
     def setUp(self):
         self.sync_url = reverse("licenses:api_sync")
         self.client_obj = Client.objects.create(name="Cliente Sync")
-        self.license = License.objects.create(
-            client=self.client_obj,
-            site_url="https://site-sync.com.br",
-        )
 
         self.wp = AuxPlatform.objects.create(name="WordPress")
         self.saas = AuxPlatform.objects.create(name="Web SaaS")
@@ -61,24 +59,46 @@ class LicenseSyncAPITests(APITestCase):
             module_type=self.core_type,
             slug="mod-core",
         )
+        self.mod_os_core = Module.objects.create(
+            name="Módulo OS Core",
+            platform=self.saas,
+            module_type=self.core_type,
+            slug="mod-os-core",
+        )
         self.mod_disabled = Module.objects.create(
             name="Módulo Desabilitado",
             platform=self.wp,
             module_type=self.premium_type,
+            parent_core=self.mod_enabled,
             slug="mod-disabled",
         )
-        self.mod_available_only = Module.objects.create(
-            name="Módulo Upsell",
+        self.mod_wp_upsell = Module.objects.create(
+            name="Módulo Upsell WP",
+            platform=self.wp,
+            module_type=self.premium_type,
+            parent_core=self.mod_enabled,
+            slug="mod-wp-upsell",
+        )
+        self.mod_other_platform_upsell = Module.objects.create(
+            name="Módulo Upsell SaaS",
             platform=self.saas,
             module_type=self.premium_type,
-            slug="mod-upsell",
+            parent_core=self.mod_os_core,
+            slug="mod-upsell-saas",
         )
         self.mod_idle = Module.objects.create(
             name="Módulo Inativo",
             platform=self.wp,
             module_type=self.premium_type,
+            parent_core=self.mod_enabled,
             slug="mod-idle",
             idle=True,
+        )
+
+        self.license = License.objects.create(
+            client=self.client_obj,
+            core_module=self.mod_enabled,
+            site_url="https://site-sync.com.br",
         )
 
         LicenseModulePermission.objects.create(
@@ -97,7 +117,7 @@ class LicenseSyncAPITests(APITestCase):
             is_enabled=True,
         )
 
-    def test_sync_returns_enabled_and_available_modules_correctly(self):
+    def test_sync_returns_enabled_and_available_modules_filtered_by_core(self):
         response = self.client.get(
             self.sync_url,
             HTTP_AUTHORIZATION=f"Bearer {self.license.api_key}",
@@ -108,6 +128,7 @@ class LicenseSyncAPITests(APITestCase):
         self.assertEqual(response.data["client"]["name"], self.client_obj.name)
         self.assertEqual(response.data["license"]["status"], "active")
         self.assertEqual(response.data["license"]["site_url"], self.license.site_url)
+        self.assertEqual(response.data["license"]["core_module"], "mod-core")
 
         self.license.refresh_from_db()
         self.assertIsNotNone(self.license.last_seen_at)
@@ -117,16 +138,19 @@ class LicenseSyncAPITests(APITestCase):
         available_slugs = {m["slug"] for m in response.data["modules_available"]}
 
         self.assertEqual(enabled_slugs, ["mod-core"])
-        self.assertEqual(available_slugs, {"mod-core", "mod-disabled", "mod-upsell"})
+        # Vitrine filtrada: apenas addons ativos filhos de mod-core (sem módulo SaaS e sem inativo)
+        self.assertEqual(available_slugs, {"mod-disabled", "mod-wp-upsell"})
+        self.assertNotIn("mod-upsell-saas", available_slugs)
         self.assertNotIn("mod-idle", available_slugs)
 
     def test_sync_avoids_n_plus_one_queries(self):
-        # Adiciona vários módulos extras para garantir número constante de queries
+        # Adiciona vários addons extras do mesmo Core para garantir número constante de queries
         for idx in range(5):
             mod = Module.objects.create(
                 name=f"Módulo Extra {idx}",
-                platform=self.wp if idx % 2 == 0 else self.saas,
-                module_type=self.core_type if idx % 2 == 0 else self.premium_type,
+                platform=self.wp,
+                module_type=self.premium_type,
+                parent_core=self.mod_enabled,
                 slug=f"mod-extra-{idx}",
             )
             LicenseModulePermission.objects.create(
@@ -136,10 +160,10 @@ class LicenseSyncAPITests(APITestCase):
             )
 
         # 4 queries fixas:
-        # 1) Autenticação (License + Client via select_related)
+        # 1) Autenticação (License + Client + CoreModule via select_related)
         # 2) Atualização de last_seen_at da licença
         # 3) Permissões habilitadas (Permissions + Module + Platform + ModuleType)
-        # 4) Catálogo de módulos ativos (Module + Platform + ModuleType)
+        # 4) Catálogo de addons ativos do Core (Module + Platform + ModuleType)
         with self.assertNumQueries(4):
             response = self.client.get(
                 self.sync_url,
@@ -147,6 +171,145 @@ class LicenseSyncAPITests(APITestCase):
             )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+
+class LicenseCoreHierarchyIntegrityTests(TestCase):
+    """Cobre as 3 travas de integridade Core/Addon em licenças, formulários e views."""
+
+    def setUp(self):
+        self.staff_user = User.objects.create_user(username="hier_staff", is_staff=True)
+        self.client_obj = Client.objects.create(name="Cliente Hierarquia")
+        self.wp = AuxPlatform.objects.create(name="WordPress")
+        self.saas = AuxPlatform.objects.create(name="SaaS Web")
+        self.core_type = AuxModuleType.objects.create(name="Core")
+        self.addon_type = AuxModuleType.objects.create(name="Addon")
+
+        self.wp_core = Module.objects.create(
+            name="VETTRYX WP Core",
+            platform=self.wp,
+            module_type=self.core_type,
+            slug="vettryx-wp-core",
+        )
+        self.wp_addon = Module.objects.create(
+            name="VETTRYX WP SEO",
+            platform=self.wp,
+            module_type=self.addon_type,
+            parent_core=self.wp_core,
+            slug="vettryx-wp-seo",
+        )
+        self.os_core = Module.objects.create(
+            name="VETTRYX OS Core",
+            platform=self.saas,
+            module_type=self.core_type,
+            slug="vettryx-os-core",
+        )
+        self.os_addon = Module.objects.create(
+            name="VETTRYX OS Financeiro",
+            platform=self.saas,
+            module_type=self.addon_type,
+            parent_core=self.os_core,
+            slug="vettryx-os-financeiro",
+        )
+        self.license = License.objects.create(
+            client=self.client_obj,
+            core_module=self.wp_core,
+            site_url="https://hierarquia.com.br",
+        )
+
+    def test_blocks_mixing_modules_from_different_core_or_platform(self):
+        # Tentar vincular Core OS ou Addon OS em licença de Core WP -> ValidationError
+        with self.assertRaises(ValidationError):
+            LicenseModulePermission.objects.create(
+                license=self.license,
+                module=self.os_core,
+                is_enabled=True,
+            )
+
+        with self.assertRaises(ValidationError):
+            LicenseModulePermission.objects.create(
+                license=self.license,
+                module=self.os_addon,
+                is_enabled=True,
+            )
+
+        # Formulário também rejeita addons incompatíveis
+        bad_form = LicenseForm(
+            data={
+                "client": self.client_obj.pk,
+                "core_module": self.wp_core.pk,
+                "site_url": "https://form-invalido.com.br",
+                "environment": License.Environment.PRODUCTION,
+                "idle": "False",
+                "addons": [self.os_addon.pk],
+            }
+        )
+        self.assertFalse(bad_form.is_valid())
+        self.assertIn("addons", bad_form.errors)
+
+    def test_enabling_addon_auto_enables_parent_core_and_blocks_disabling_core(self):
+        # Habilitar addon WP ativa automaticamente o wp_core
+        addon_perm = LicenseModulePermission.objects.create(
+            license=self.license,
+            module=self.wp_addon,
+            is_enabled=True,
+        )
+        core_perm = LicenseModulePermission.objects.get(
+            license=self.license,
+            module=self.wp_core,
+        )
+        self.assertTrue(core_perm.is_enabled)
+
+        # Tentar desativar o wp_core com addon ativo -> ValidationError
+        core_perm.is_enabled = False
+        with self.assertRaises(ValidationError):
+            core_perm.save()
+
+        # Pela view web, tentativa de desativar Core exibe erro e mantém Core ativo
+        self.client.force_login(self.staff_user)
+        resp = self.client.post(
+            reverse("licenses_web:toggle_module", args=[self.license.pk, self.wp_core.pk]),
+            follow=True,
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        core_perm.refresh_from_db()
+        self.assertTrue(core_perm.is_enabled)
+
+        # Desativar o addon primeiro permite desativar o Core em seguida
+        addon_perm.is_enabled = False
+        addon_perm.save()
+        core_perm.is_enabled = False
+        core_perm.save()
+        core_perm.refresh_from_db()
+        self.assertFalse(core_perm.is_enabled)
+
+    def test_license_detail_and_form_filter_modules_by_core(self):
+        self.client.force_login(self.staff_user)
+        detail_resp = self.client.get(reverse("licenses_web:detail", args=[self.license.pk]))
+        self.assertEqual(detail_resp.status_code, status.HTTP_200_OK)
+        self.assertContains(detail_resp, "VETTRYX WP Core")
+        self.assertContains(detail_resp, "VETTRYX WP SEO")
+        self.assertNotContains(detail_resp, "VETTRYX OS Financeiro")
+
+        # Criação via form habilita core_module e addon compatível automaticamente
+        create_resp = self.client.post(
+            reverse("licenses_web:create"),
+            data={
+                "client": self.client_obj.pk,
+                "core_module": self.os_core.pk,
+                "site_url": "https://erp.novocliente.com.br",
+                "environment": License.Environment.PRODUCTION,
+                "idle": "False",
+                "addons": [self.os_addon.pk],
+            },
+            follow=True,
+        )
+        self.assertEqual(create_resp.status_code, status.HTTP_200_OK)
+        created_lic = License.objects.get(site_url="https://erp.novocliente.com.br")
+        self.assertEqual(created_lic.core_module_id, self.os_core.pk)
+        enabled_slugs = set(
+            created_lic.permissions.filter(is_enabled=True).values_list("module__slug", flat=True)
+        )
+        self.assertEqual(enabled_slugs, {"vettryx-os-core", "vettryx-os-financeiro"})
 
 
 class LicenseKeyRotationAdminTests(APITestCase):
