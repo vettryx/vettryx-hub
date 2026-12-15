@@ -73,6 +73,14 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 - [x] Criar endpoint automático `POST /api/v1/releases/publish/` autenticado por `VETTRYX_CI_PUBLISH_TOKEN` e template pronto de GitHub Actions (`integrations/github_workflows/publish-release.yml`)
 - [x] Expandir suíte de testes automatizados e atualizar documentação técnica (`README.md` e `.env.example`)
 
+### `v0.9.0` — Motor de Paleta Dinâmica & Matriz Tonal (Estilo Office) (Concluída)
+
+- [x] Criar motor matemático independente `apps/common/color_engine.py` com variações tonais estilo Office (cores padrão, muito claras e muito escuras) e fallbacks semânticos
+- [x] Adicionar `BrandTheme.palette` (`JSONField`) com validação (1–20 cores), sincronização dos campos legados e data migration
+- [x] Atualizar `/theme.css` com tokens/classes dinâmicas e expor endpoint JSON `GET /api/v1/theme/`
+- [x] Refatorar `/settings/theme/` com editor flexível da paleta, matriz visual estilo Office ao vivo e zero CSS/JS inline
+- [x] Adicionar suíte completa de testes automatizados para o motor de cores, endpoints e editor
+
 ### `v1.0.0` — Lançamento Oficial (Produção)
 
 - [ ] Congelar contratos v1 da API e publicar primeira release oficial de produção

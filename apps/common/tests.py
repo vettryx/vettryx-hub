@@ -8,6 +8,7 @@ Suíte de testes para autenticação M2M (BearerLicenseAuthentication) e
 normalização semântica de contatos (AuxContactType / ContactBase).
 """
 
+import json
 import re
 import uuid
 from datetime import timedelta
@@ -23,6 +24,12 @@ from licenses.models import License
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from common.color_engine import (
+    DEFAULT_VETTRYX_PALETTE,
+    build_theme_tokens,
+    generate_office_variations,
+    normalize_hex,
+)
 from common.models import DEFAULT_BRAND_THEME, AuxContactType, BrandTheme
 
 User = get_user_model()
@@ -341,6 +348,7 @@ class ThemeCSSAndTemplateAuditTests(TestCase):
         self.assertGreater(len(html_files), 0)
 
         style_tag_re = re.compile(r"<style\b", re.IGNORECASE)
+        inline_style_attr_re = re.compile(r"(?:^|[\s<])style\s*=", re.IGNORECASE)
         script_tag_re = re.compile(r"<script\b([^>]*)>", re.IGNORECASE)
         inline_handler_re = re.compile(r"\bon(?:click|change|submit)\s*=", re.IGNORECASE)
 
@@ -351,6 +359,10 @@ class ThemeCSSAndTemplateAuditTests(TestCase):
             self.assertIsNone(
                 style_tag_re.search(content),
                 f"Tag <style> inline proibida encontrada em templates/{rel_path}",
+            )
+            self.assertIsNone(
+                inline_style_attr_re.search(content),
+                f"Atributo style=\"...\" inline proibido encontrado em templates/{rel_path}",
             )
             self.assertIsNone(
                 inline_handler_re.search(content),
@@ -369,3 +381,187 @@ class ThemeCSSAndTemplateAuditTests(TestCase):
                     attrs.lower(),
                     f"Tag <script> inline sem src encontrada em templates/{rel_path}",
                 )
+
+
+class DynamicColorEngineAndPaletteTests(TestCase):
+    """Cobre o motor matemático estilo Office, BrandTheme.palette, /theme.css e /api/v1/theme/."""
+
+    def setUp(self):
+        self.staff_user = User.objects.create_user(username="palette_admin", is_staff=True)
+
+    def test_generate_office_variations_handles_standard_white_and_black(self):
+        # 1. Cor cromática média (#00C2FF): 3 tons claros (+80/+60/+40) e 2 escuros (-25/-50)
+        chromatic = generate_office_variations("#00c2ff")
+        self.assertEqual(len(chromatic), 5)
+        self.assertEqual([v["level"] for v in chromatic], [100, 200, 300, 500, 700])
+        self.assertEqual([v["label"] for v in chromatic], ["+80%", "+60%", "+40%", "-25%", "-50%"])
+        self.assertEqual(len({v["hex"] for v in chromatic}), 5)
+
+        # 2. Branco puro (#FFFFFF): 5 tons progressivamente mais escuros (não vira tudo branco)
+        white_vars = generate_office_variations("#FFFFFF")
+        self.assertEqual(len(white_vars), 5)
+        self.assertEqual([v["label"] for v in white_vars], ["-5%", "-15%", "-25%", "-35%", "-50%"])
+        self.assertNotIn("#FFFFFF", [v["hex"] for v in white_vars])
+        self.assertEqual(len({v["hex"] for v in white_vars}), 5)
+
+        # 3. Preto puro (#000000): 5 tons progressivamente mais claros (não vira tudo preto)
+        black_vars = generate_office_variations("#000000")
+        self.assertEqual(len(black_vars), 5)
+        self.assertEqual([v["label"] for v in black_vars], ["+50%", "+35%", "+25%", "+15%", "+5%"])
+        self.assertNotIn("#000000", [v["hex"] for v in black_vars])
+        self.assertEqual(len({v["hex"] for v in black_vars}), 5)
+
+        # Validação de normalize_hex
+        self.assertEqual(normalize_hex("  #0a1b2c "), "#0A1B2C")
+        with self.assertRaises(ValueError):
+            normalize_hex("azul")
+
+    def test_build_theme_tokens_with_minimal_default_and_extended_palettes(self):
+        # Paleta mínima de 1 cor -> deriva accent e secondary automaticamente + fallbacks surface/muted
+        tokens_1 = build_theme_tokens([{"name": "Azul", "role": "primary", "hex": "#1D4ED8"}])
+        self.assertEqual(len(tokens_1["palette"]), 1)
+        self.assertEqual(tokens_1["semantic_tokens"]["primary"], "#1D4ED8")
+        self.assertEqual(tokens_1["semantic_tokens"]["surface"], "#F0F8FF")
+        self.assertEqual(tokens_1["semantic_tokens"]["muted"], "#64748B")
+        self.assertNotEqual(tokens_1["semantic_tokens"]["secondary"], "#1D4ED8")
+        self.assertIn("--brand-color-1", tokens_1["css_variables"])
+        self.assertIn("--brand-color-1-700", tokens_1["css_variables"])
+
+        # Paleta de 2 cores -> usa 1ª e 2ª + deriva secondary + mantém surface/muted padrão
+        tokens_2 = build_theme_tokens(
+            [
+                {"name": "Base", "role": "primary", "hex": "#111827"},
+                {"name": "Ação", "role": "accent", "hex": "#F59E0B"},
+            ]
+        )
+        self.assertEqual(tokens_2["semantic_tokens"]["primary"], "#111827")
+        self.assertEqual(tokens_2["semantic_tokens"]["accent"], "#F59E0B")
+        self.assertEqual(tokens_2["semantic_tokens"]["surface"], "#F0F8FF")
+        self.assertEqual(tokens_2["semantic_tokens"]["muted"], "#64748B")
+
+        # Paleta padrão (5 cores)
+        tokens_5 = build_theme_tokens(DEFAULT_VETTRYX_PALETTE)
+        self.assertEqual(len(tokens_5["palette"]), 5)
+        self.assertEqual(tokens_5["semantic_tokens"]["primary"], "#023047")
+        self.assertEqual(tokens_5["semantic_tokens"]["accent"], "#39E74F")
+
+        # Paleta estendida (8 cores)
+        extended = [
+            {"name": f"Cor {idx}", "role": "custom", "hex": f"#{idx}0{idx}5{idx}A"}
+            for idx in range(1, 9)
+        ]
+        tokens_8 = build_theme_tokens(extended)
+        self.assertEqual(len(tokens_8["palette"]), 8)
+        self.assertIn("--brand-color-8", tokens_8["css_variables"])
+        self.assertIn("--brand-color-8-500", tokens_8["css_variables"])
+
+    def test_theme_settings_post_saves_3_and_7_color_palettes_and_rejects_invalid(self):
+        self.client.force_login(self.staff_user)
+        url = reverse("common:theme_settings")
+
+        # 1. Paleta customizada com 3 cores
+        palette_3 = [
+            {"name": "Corporativo", "role": "primary", "hex": "#1E3A8A"},
+            {"name": "Destaque", "role": "accent", "hex": "#10B981"},
+            {"name": "Apoio", "role": "secondary", "hex": "#06B6D4"},
+        ]
+        resp_3 = self.client.post(
+            url,
+            data={
+                "brand_name": "Empresa Tres Cores",
+                "default_mode": "light",
+                "palette_json": json.dumps(palette_3),
+            },
+            follow=True,
+        )
+        self.assertEqual(resp_3.status_code, status.HTTP_200_OK)
+        active = BrandTheme.get_active()
+        self.assertEqual(len(active.palette), 3)
+        self.assertEqual(active.primary_color, "#1E3A8A")
+        self.assertEqual(active.surface_color, "#F0F8FF")
+
+        # 2. Paleta estendida com 7 cores
+        palette_7 = [
+            {"name": "Azul Base", "role": "primary", "hex": "#0F172A"},
+            {"name": "Verde", "role": "accent", "hex": "#22C55E"},
+            {"name": "Ciano", "role": "secondary", "hex": "#0EA5E9"},
+            {"name": "Claro", "role": "surface", "hex": "#F8FAFC"},
+            {"name": "Cinza", "role": "muted", "hex": "#64748B"},
+            {"name": "Laranja", "role": "custom", "hex": "#F97316"},
+            {"name": "Roxo", "role": "custom", "hex": "#8B5CF6"},
+        ]
+        resp_7 = self.client.post(
+            url,
+            data={
+                "brand_name": "Empresa Sete Cores",
+                "default_mode": "dark",
+                "palette_json": json.dumps(palette_7),
+            },
+            follow=True,
+        )
+        self.assertEqual(resp_7.status_code, status.HTTP_200_OK)
+        active = BrandTheme.get_active()
+        self.assertEqual(len(active.palette), 7)
+        self.assertEqual(active.palette[6]["hex"], "#8B5CF6")
+
+        # 3. Rejeita HEX inválido
+        resp_bad_hex = self.client.post(
+            url,
+            data={
+                "brand_name": "Invalido",
+                "default_mode": "dark",
+                "palette_json": json.dumps([{"name": "Ruim", "role": "primary", "hex": "#ZZZZZZ"}]),
+            },
+        )
+        self.assertEqual(resp_bad_hex.status_code, status.HTTP_200_OK)
+        self.assertIn("palette_json", resp_bad_hex.context["form"].errors)
+
+        # 4. Rejeita lista vazia
+        resp_empty = self.client.post(
+            url,
+            data={
+                "brand_name": "Vazio",
+                "default_mode": "dark",
+                "palette_json": "[]",
+            },
+        )
+        self.assertEqual(resp_empty.status_code, status.HTTP_200_OK)
+        self.assertIn("palette_json", resp_empty.context["form"].errors)
+        # Mantém a paleta válida anterior intacta
+        self.assertEqual(len(BrandTheme.get_active().palette), 7)
+
+    def test_theme_css_and_api_endpoint_expose_dynamic_palette_and_variations(self):
+        BrandTheme.objects.create(
+            brand_name="VETTRYX OS Client",
+            default_mode="dark",
+            palette=[
+                {"name": "Marinho", "role": "primary", "hex": "#0B2545"},
+                {"name": "Esmeralda", "role": "accent", "hex": "#10B981"},
+                {"name": "Ouro", "role": "custom", "hex": "#D97706"},
+            ],
+        )
+
+        # GET /theme.css
+        css_resp = self.client.get(reverse("common:theme_css"))
+        self.assertEqual(css_resp.status_code, status.HTTP_200_OK)
+        self.assertContains(css_resp, "--brand-primary: #0B2545;")
+        self.assertContains(css_resp, "--brand-color-1: #0B2545;")
+        self.assertContains(css_resp, "--brand-color-3: #D97706;")
+        self.assertContains(css_resp, "--brand-color-3-100:")
+        self.assertContains(css_resp, "--brand-color-3-700:")
+        self.assertContains(css_resp, ".bg-brand-c3 { background-color: var(--brand-color-3); }")
+        self.assertContains(
+            css_resp, ".bg-brand-c3-v5 { background-color: var(--brand-color-3-700); }"
+        )
+
+        # GET /api/v1/theme/
+        api_resp = self.client.get(reverse("common:api_theme"))
+        self.assertEqual(api_resp.status_code, status.HTTP_200_OK)
+        payload = api_resp.json()
+        self.assertEqual(payload["brand_name"], "VETTRYX OS Client")
+        self.assertEqual(payload["default_mode"], "dark")
+        self.assertEqual(len(payload["palette"]), 3)
+        self.assertEqual(len(payload["palette"][2]["variations"]), 5)
+        self.assertEqual(payload["semantic_tokens"]["primary"], "#0B2545")
+        self.assertEqual(payload["semantic_tokens"]["accent"], "#10B981")
+        self.assertEqual(payload["semantic_tokens"]["surface"], "#F0F8FF")
