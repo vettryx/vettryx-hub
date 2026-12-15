@@ -127,6 +127,13 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 - [x] Adicionar opção "Mesmos dados do titular (Pessoa Física)" (`legal_rep_same_as_client`) com sincronização reativa no front-end e espelhamento garantido no backend
 - [x] Adicionar suíte completa de testes automatizados e atualizar changelog (`0.15.0`)
 
+### `v0.16.0` — Correção do Autocomplete de Endereço, Remoção Instantânea de Logos & `CHANGELOG.md` (Concluída)
+
+- [x] Migrar o histórico de versões para `CHANGELOG.md` na raiz, com parser em cache (`lru_cache`) em `apps/common/changelog_data.py` preservando o contrato do pop-up de Novidades e de `/changelog/`
+- [x] Corrigir definitivamente o preenchimento de CEP, Bairro, Cidade e UF ao selecionar logradouro (backend, `input-masks.js` e handler `mousedown` no front-end), sem nunca retornar `00000-000`
+- [x] Substituir "Limpar" por botão "Remover" com modal e exclusão imediata de Logo Escura, Logo Clara e Favicon em `/settings/theme/` (`POST /settings/theme/assets/<asset>/delete/`)
+- [x] Adicionar suíte completa de testes automatizados
+
 ### `v1.0.0` — Lançamento Oficial (Produção)
 
 - [ ] Congelar contratos v1 da API e publicar primeira release oficial de produção
