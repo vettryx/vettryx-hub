@@ -52,7 +52,9 @@
   }
 
   function formatCep(value) {
+    if (value === null || value === undefined || value === "") return "";
     const d = onlyDigits(value).slice(0, MAX_CEP_DIGITS);
+    if (!d || /^0+$/.test(d)) return "";
     if (d.length <= 5) return d;
     return `${d.slice(0, 5)}-${d.slice(5)}`;
   }
@@ -301,7 +303,7 @@
       if (cepInput instanceof HTMLInputElement) {
         cepInput.dataset.mask = "cep";
         cepInput.maxLength = 9;
-        cepInput.placeholder = "00000-000";
+        cepInput.placeholder = "Ex.: 30130-000";
         cepInput.inputMode = "numeric";
         applyMaskToInput(cepInput);
       }
@@ -405,6 +407,7 @@
     formatCnpj,
     formatCpfCnpj,
     formatCep,
+    formatCEP: formatCep,
     formatUf,
     formatPhoneBr,
     formatPhoneIntl,

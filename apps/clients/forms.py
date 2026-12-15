@@ -105,7 +105,7 @@ class ClientForm(forms.ModelForm):
             "cep": forms.TextInput(
                 attrs={
                     "class": INPUT_CLASSES,
-                    "placeholder": "00000-000",
+                    "placeholder": "Ex.: 30130-000",
                     "data-mask": "cep",
                     "maxlength": 20,
                 }

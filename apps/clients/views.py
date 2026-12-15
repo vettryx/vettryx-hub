@@ -39,7 +39,7 @@ ISO_BR_STATE_CODE_LEN = 5
 HTTP_OK = 200
 HTTP_NOT_FOUND = 404
 INVALID_ZERO_CEP = "00000000"
-NOMINATIM_USER_AGENT = "VETTRYX-Hub/0.15.0"
+NOMINATIM_USER_AGENT = "VETTRYX-Hub/0.16.0"
 
 BRAZIL_STATE_TO_UF = {
     "acre": "AC",
@@ -318,14 +318,14 @@ def _parse_nominatim_item(item: dict, *, international: bool) -> dict | None:
         or address.get("pedestrian")
         or address.get("footway")
         or address.get("square")
-        or address.get("residential")
-        or (item.get("display_name") or "").split(",")[0]
+        or (item.get("display_name") or "").split(",")[0].strip()
         or ""
     ).strip()
     neighborhood = (
         address.get("suburb")
         or address.get("neighbourhood")
         or address.get("quarter")
+        or address.get("residential")
         or address.get("city_district")
         or ""
     ).strip()
@@ -334,6 +334,7 @@ def _parse_nominatim_item(item: dict, *, international: bool) -> dict | None:
         or address.get("town")
         or address.get("village")
         or address.get("municipality")
+        or address.get("county")
         or ""
     ).strip()
 
