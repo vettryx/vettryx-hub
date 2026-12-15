@@ -311,7 +311,7 @@ class ReleaseWebViewsTests(TempMediaMixin, TestCase):
 
     def setUp(self):
         super().setUp()
-        self.user = User.objects.create_user(username="rel_user")
+        self.user = User.objects.create_user(username="rel_user", is_staff=True)
         platform = AuxPlatform.objects.create(name="WordPress")
         mod_type = AuxModuleType.objects.create(name="Core")
         self.module = Module.objects.create(

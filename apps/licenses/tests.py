@@ -223,7 +223,7 @@ class LicenseKeyRotationAdminTests(APITestCase):
         self.assertEqual(len(new_response.data["modules_enabled"]), 1)
 
     def test_web_views_list_rotate_key_and_toggle_module(self):
-        user = User.objects.create_user(username="lic_user")
+        user = User.objects.create_user(username="lic_user", is_staff=True)
         self.client.force_login(user)
 
         list_resp = self.client.get(reverse("licenses_web:list"))
@@ -347,7 +347,7 @@ class LicenseHeartbeatAndIntegrationTests(APITestCase):
         self.assertEqual(idle_resp.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_license_detail_page_renders_health_and_connect_snippets(self):
-        user = User.objects.create_user(username="hb_user")
+        user = User.objects.create_user(username="hb_user", is_staff=True)
         self.client.force_login(user)
 
         self.license.last_seen_at = timezone.now()

@@ -43,7 +43,7 @@ class ModuleModelTests(TestCase):
         self.assertEqual(module_custom.slug, "vettryx-backup-pro")
 
     def test_modules_list_web_view_renders_200_and_filters(self):
-        user = User.objects.create_user(username="mod_user")
+        user = User.objects.create_user(username="mod_user", is_staff=True)
         self.client.force_login(user)
 
         Module.objects.create(

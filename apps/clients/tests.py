@@ -76,7 +76,7 @@ class ClientWebViewsTests(TestCase):
     """Cobre listagem, detalhe e inativação lógica de clientes pela UI web."""
 
     def setUp(self):
-        self.user = User.objects.create_user(username="cli_user")
+        self.user = User.objects.create_user(username="cli_user", is_staff=True)
         self.client.force_login(self.user)
         self.client_obj = Client.objects.create(name="Empresa Web")
 

@@ -77,7 +77,7 @@ class TelemetryLogCreateAPITests(APITestCase):
         self.assertEqual(TelemetryLog.objects.count(), 0)
 
     def test_telemetry_web_list_renders_200_and_filters_by_level(self):
-        user = User.objects.create_user(username="tel_user")
+        user = User.objects.create_user(username="tel_user", is_staff=True)
         self.client.force_login(user)
 
         TelemetryLog.objects.create(
