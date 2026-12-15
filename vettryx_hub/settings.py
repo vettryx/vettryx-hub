@@ -74,6 +74,7 @@ INSTALLED_APPS = [
     "releases",
     "installer",
     "portal",
+    "security",
 ]
 
 # --- CONFIGURAÇÃO DE MIDDLEWARE ---
@@ -201,6 +202,27 @@ AUTHENTICATION_BACKENDS = [
 LOGIN_URL = "two_factor:login"
 LOGIN_REDIRECT_URL = "common:post_login_redirect"
 LOGOUT_REDIRECT_URL = "two_factor:login"
+
+# --- CONFIGURAÇÃO WEBAUTHN / PASSKEYS E RECUPERAÇÃO BLINDADA ---
+WEBAUTHN_RP_ID = os.getenv("WEBAUTHN_RP_ID", "").strip()
+WEBAUTHN_RP_NAME = os.getenv("WEBAUTHN_RP_NAME", "VETTRYX Hub").strip() or "VETTRYX Hub"
+WEBAUTHN_ORIGIN = os.getenv("WEBAUTHN_ORIGIN", "").strip()
+PASSWORD_RESET_TIMEOUT = 900  # 15 minutos
+SECURITY_RECOVERY_COOLDOWN_HOURS = int(os.getenv("SECURITY_RECOVERY_COOLDOWN_HOURS", "48"))
+
+# --- CONFIGURAÇÃO DE E-MAIL (FALLBACK SEGURO PARA CONSOLE SEM SMTP) ---
+EMAIL_HOST = os.getenv("EMAIL_HOST", "").strip()
+EMAIL_PORT = int(os.getenv("EMAIL_PORT") or 587)
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "").strip()
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() in ("true", "1", "yes")
+EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "False").lower() in ("true", "1", "yes")
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "VETTRYX Hub <no-reply@vettryx.com.br>")
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "").strip() or (
+    "django.core.mail.backends.smtp.EmailBackend"
+    if EMAIL_HOST
+    else "django.core.mail.backends.console.EmailBackend"
+)
 
 # --- CONFIGURAÇÃO DE INTERNACIONALIZAÇÃO ---
 LANGUAGE_CODE = "pt-br"
