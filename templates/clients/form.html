@@ -9,8 +9,11 @@
   <form
     method="post"
     class="space-y-6 rounded-2xl p-6 shadow-sm ui-card"
-    x-data="vettryxCepLookup"
+    x-data="vettryxClientForm"
     data-cep-url-template="{% url 'clients:api_cep_lookup' '00000000' %}"
+    data-address-search-url="{% url 'clients:api_address_search' %}"
+    data-contact-delete-url-template="{% if object and object.pk %}{% url 'clients:contact_delete' object.pk 999999 %}{% endif %}"
+    data-formset-prefix="{{ contact_formset.prefix }}"
   >
     {% csrf_token %}
 
@@ -70,10 +73,15 @@
       </div>
     </div>
 
-    <!-- Bloco 2: Endereço Completo (com busca ViaCEP) -->
+    <!-- Bloco 2: Endereço Completo (Busca Bidirecional Inteligente: CEP <-> Logradouro) -->
     <div class="space-y-4 pt-5 ui-border-t">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Endereço Completo</h3>
+        <div>
+          <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Endereço Completo</h3>
+          <p class="text-xs ui-text-muted">
+            Informe o CEP (preenchimento automático ao completar 8 dígitos) ou digite o logradouro para buscar sugestões com CEP.
+          </p>
+        </div>
         <span
           x-cloak
           x-show="feedback"
@@ -82,6 +90,7 @@
           :class="feedbackError ? 'ui-badge-danger' : 'ui-badge-active'"
         ></span>
       </div>
+
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
         <div class="sm:col-span-2">
           <label for="{{ form.cep.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.cep.label }}</label>
@@ -89,19 +98,56 @@
             {{ form.cep }}
             <button
               type="button"
-              @click="lookup()"
-              :disabled="loading"
+              @click="lookupCep(true)"
+              :disabled="loadingCep"
               class="shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold ui-btn-secondary disabled:opacity-50"
-              x-text="loading ? '...' : 'Buscar CEP'"
+              x-text="loadingCep ? 'Buscando...' : 'Buscar CEP'"
             >
               Buscar CEP
             </button>
           </div>
         </div>
-        <div class="sm:col-span-3">
-          <label for="{{ form.street.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.street.label }}</label>
+
+        <div class="relative sm:col-span-3" @click.outside="closeSuggestions()">
+          <div class="mb-1.5 flex items-center justify-between gap-2">
+            <label for="{{ form.street.id_for_label }}" class="block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.street.label }}</label>
+            <span x-cloak x-show="searchingAddress" class="text-[11px] ui-text-secondary">Buscando endereços...</span>
+          </div>
           {{ form.street }}
+
+          <!-- Dropdown de Sugestões de Endereço -->
+          <div
+            x-cloak
+            x-show="suggestionsOpen"
+            x-transition.opacity
+            class="absolute left-0 right-0 z-30 mt-1.5 rounded-xl ui-autocomplete-menu"
+            role="listbox"
+            aria-label="Sugestões de endereço"
+          >
+            <template x-for="(item, idx) in suggestions" :key="idx">
+              <button
+                type="button"
+                @click="selectSuggestion(item)"
+                class="flex w-full items-start justify-between gap-2 px-3.5 py-2.5 text-left text-xs ui-autocomplete-item"
+                role="option"
+              >
+                <span class="min-w-0 flex-1">
+                  <span class="block font-semibold" x-text="item.street || item.label"></span>
+                  <span
+                    class="block truncate text-[11px] ui-text-muted"
+                    x-text="[item.neighborhood, item.city && item.state ? `${item.city}/${item.state}` : (item.city || item.state)].filter(Boolean).join(', ')"
+                  ></span>
+                </span>
+                <span
+                  x-show="item.cep"
+                  x-text="item.cep"
+                  class="shrink-0 rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold ui-badge-info"
+                ></span>
+              </button>
+            </template>
+          </div>
         </div>
+
         <div class="sm:col-span-1">
           <label for="{{ form.number.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.number.label }}</label>
           {{ form.number }}
@@ -153,48 +199,166 @@
       </div>
     </div>
 
-    <!-- Bloco 4: Observações & Contatos Inline -->
+    <!-- Bloco 4: Observações & Contatos Adicionais Modernos -->
     <div class="space-y-4 pt-5 ui-border-t">
       <div>
         <label for="{{ form.notes.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.notes.label }}</label>
         {{ form.notes }}
       </div>
 
-      <div>
-        <h3 class="mb-3 text-sm font-bold uppercase tracking-wider ui-text-muted">Contatos Adicionais</h3>
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Contatos Adicionais</h3>
+          <button
+            type="button"
+            @click="addContactRow()"
+            class="rounded-xl px-3.5 py-2 text-xs font-semibold ui-btn-secondary"
+          >
+            + Adicionar Contato
+          </button>
+        </div>
+
+        <div
+          x-cloak
+          x-show="contactToast"
+          x-transition
+          class="flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-xs font-medium"
+          :class="contactToastError ? 'ui-badge-danger' : 'ui-badge-active'"
+          role="status"
+        >
+          <span x-text="contactToast"></span>
+          <button type="button" @click="contactToast = ''" class="opacity-70 hover:opacity-100">&times;</button>
+        </div>
+
         {{ contact_formset.management_form }}
-        <div class="space-y-3">
+
+        <div class="space-y-3" data-contacts-container>
           {% for cform in contact_formset %}
-            <div class="grid grid-cols-1 gap-3 rounded-xl p-3 sm:grid-cols-3 ui-card-subtle">
+            <div
+              class="grid grid-cols-1 gap-3 rounded-xl p-3 sm:grid-cols-3 ui-card-subtle ui-contact-row"
+              data-contact-row
+              data-contact-id="{{ cform.instance.pk|default:'' }}"
+            >
               {% for hidden in cform.hidden_fields %}{{ hidden }}{% endfor %}
               <div>
                 <label class="mb-1 block text-xs ui-text-muted">Tipo</label>
                 {{ cform.contact_type }}
+                {% for error in cform.contact_type.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
               </div>
               <div>
                 <label class="mb-1 block text-xs ui-text-muted">Valor</label>
                 {{ cform.value }}
+                {% for error in cform.value.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
               </div>
               <div class="flex items-end gap-2">
                 <div class="flex-1">
                   <label class="mb-1 block text-xs ui-text-muted">Obs.</label>
                   {{ cform.notes }}
                 </div>
-                {% if cform.DELETE %}
-                  <label class="mb-2 flex items-center gap-1 text-xs ui-text-danger">
-                    {{ cform.DELETE }} Remover
-                  </label>
-                {% endif %}
+                <button
+                  type="button"
+                  @click="requestRemoveContact($el)"
+                  class="shrink-0 rounded-xl px-3 py-2.5 text-xs font-semibold ui-btn-danger"
+                >
+                  Remover
+                </button>
               </div>
             </div>
           {% endfor %}
         </div>
+
+        <!-- Molde oculto para adição dinâmica de novos contatos -->
+        <template data-contact-empty-template>
+          <div
+            class="grid grid-cols-1 gap-3 rounded-xl p-3 sm:grid-cols-3 ui-card-subtle ui-contact-row"
+            data-contact-row
+            data-contact-id=""
+          >
+            {% for hidden in contact_formset.empty_form.hidden_fields %}{{ hidden }}{% endfor %}
+            <div>
+              <label class="mb-1 block text-xs ui-text-muted">Tipo</label>
+              {{ contact_formset.empty_form.contact_type }}
+            </div>
+            <div>
+              <label class="mb-1 block text-xs ui-text-muted">Valor</label>
+              {{ contact_formset.empty_form.value }}
+            </div>
+            <div class="flex items-end gap-2">
+              <div class="flex-1">
+                <label class="mb-1 block text-xs ui-text-muted">Obs.</label>
+                {{ contact_formset.empty_form.notes }}
+              </div>
+              <button
+                type="button"
+                @click="requestRemoveContact($el)"
+                class="shrink-0 rounded-xl px-3 py-2.5 text-xs font-semibold ui-btn-danger"
+              >
+                Remover
+              </button>
+            </div>
+          </div>
+        </template>
       </div>
     </div>
 
     <div class="flex justify-end gap-3 pt-2">
       <a href="{{ return_url }}" class="rounded-xl px-4 py-2.5 text-sm font-medium ui-btn-ghost">Cancelar</a>
       <button type="submit" class="rounded-xl px-6 py-2.5 text-sm ui-btn-primary">Salvar Cliente</button>
+    </div>
+
+    <!-- Modal de Confirmação — Remoção Instantânea de Contato Salvo -->
+    <div
+      x-cloak
+      x-show="deleteModalOpen"
+      x-transition.opacity
+      @keydown.escape.window="closeDeleteModal()"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 ui-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-contact-modal-title"
+    >
+      <div
+        @click.outside="closeDeleteModal()"
+        class="w-full max-w-md rounded-2xl p-6 shadow-2xl ui-card space-y-4"
+      >
+        <div class="flex items-start gap-3">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ui-badge-danger">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+            </svg>
+          </span>
+          <div class="min-w-0">
+            <h3 id="delete-contact-modal-title" class="text-base font-bold">Remover contato adicional?</h3>
+            <p class="mt-1 text-xs leading-relaxed ui-text-muted">
+              O contato abaixo será excluído permanentemente da ficha deste cliente:
+            </p>
+            <div class="mt-2 rounded-xl px-3 py-2 text-xs ui-card-subtle">
+              <span class="font-semibold" x-text="deleteTarget.typeLabel"></span>:
+              <span class="font-mono" x-text="deleteTarget.valueLabel"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button
+            type="button"
+            @click="closeDeleteModal()"
+            :disabled="deletingContact"
+            class="rounded-xl px-4 py-2 text-xs font-medium ui-btn-ghost"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            @click="confirmRemoveContact()"
+            :disabled="deletingContact"
+            class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-danger disabled:opacity-50"
+            x-text="deletingContact ? 'Removendo...' : 'Sim, remover contato'"
+          >
+            Sim, remover contato
+          </button>
+        </div>
+      </div>
     </div>
   </form>
 </div>

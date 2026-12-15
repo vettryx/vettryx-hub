@@ -6,6 +6,8 @@ Caminho: apps/clients/views.py
 """
 
 import re
+import unicodedata
+from urllib.parse import quote
 
 import requests
 from common.views import (
@@ -17,6 +19,7 @@ from common.views import (
     StaffRequiredMixin,
 )
 from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
 from django.db.models import ProtectedError
 from django.http import JsonResponse
@@ -25,10 +28,254 @@ from django.urls import reverse, reverse_lazy
 from django.views import View
 
 from clients.forms import ClientContactFormSet, ClientForm
-from clients.models import CEP_LENGTH, Client
+from clients.models import CEP_LENGTH, Client, ClientContact
 
-VIACEP_TIMEOUT_SECONDS = 5
+ADDRESS_API_TIMEOUT_SECONDS = 5
+ADDRESS_SEARCH_MIN_CHARS = 3
+ADDRESS_SEARCH_MAX_RESULTS = 6
+UF_LENGTH = 2
+ISO_BR_STATE_CODE_LEN = 5
 HTTP_OK = 200
+HTTP_NOT_FOUND = 404
+NOMINATIM_USER_AGENT = "VETTRYX-Hub/0.13.0"
+
+BRAZIL_STATE_TO_UF = {
+    "acre": "AC",
+    "alagoas": "AL",
+    "amapa": "AP",
+    "amazonas": "AM",
+    "bahia": "BA",
+    "ceara": "CE",
+    "distrito federal": "DF",
+    "espirito santo": "ES",
+    "goias": "GO",
+    "maranhao": "MA",
+    "mato grosso": "MT",
+    "mato grosso do sul": "MS",
+    "minas gerais": "MG",
+    "para": "PA",
+    "paraiba": "PB",
+    "parana": "PR",
+    "pernambuco": "PE",
+    "piaui": "PI",
+    "rio de janeiro": "RJ",
+    "rio grande do norte": "RN",
+    "rio grande do sul": "RS",
+    "rondonia": "RO",
+    "roraima": "RR",
+    "santa catarina": "SC",
+    "sao paulo": "SP",
+    "sergipe": "SE",
+    "tocantins": "TO",
+}
+
+
+def _format_cep(raw: str) -> str:
+    digits = re.sub(r"[^0-9]", "", raw or "")
+    if len(digits) == CEP_LENGTH:
+        return f"{digits[:5]}-{digits[5:]}"
+    return ""
+
+
+def _normalize_ascii_lower(value: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", value or "")
+    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return stripped.strip().lower()
+
+
+def _resolve_uf_from_nominatim(address: dict) -> str:
+    iso_code = (address.get("ISO3166-2-lvl4") or "").strip().upper()
+    if iso_code.startswith("BR-") and len(iso_code) == ISO_BR_STATE_CODE_LEN:
+        return iso_code[-2:]
+    state_code = (address.get("state_code") or "").strip().upper()
+    if len(state_code) == UF_LENGTH and state_code.isalpha():
+        return state_code
+    state_name = _normalize_ascii_lower(address.get("state") or "")
+    if state_name in BRAZIL_STATE_TO_UF:
+        return BRAZIL_STATE_TO_UF[state_name]
+    if len(state_name) == UF_LENGTH and state_name.isalpha():
+        return state_name.upper()
+    return ""
+
+
+def _build_address_label(street: str, neighborhood: str, city: str, state: str, cep: str) -> str:
+    city_uf = f"{city}/{state}" if city and state else (city or state)
+    location_parts = [part for part in (neighborhood, city_uf) if part]
+    location_text = ", ".join(location_parts)
+    if street and location_text:
+        base = f"{street} — {location_text}"
+    else:
+        base = street or location_text
+    if cep:
+        return f"{base} (CEP {cep})" if base else f"CEP {cep}"
+    return base
+
+
+def _lookup_cep_viacep(digits: str) -> tuple[str, dict | None]:
+    try:
+        resp = requests.get(
+            f"https://viacep.com.br/ws/{digits}/json/",
+            timeout=ADDRESS_API_TIMEOUT_SECONDS,
+        )
+        if resp.status_code != HTTP_OK:
+            return "unavailable", None
+        data = resp.json()
+    except (requests.RequestException, ValueError):
+        return "unavailable", None
+
+    if not isinstance(data, dict):
+        return "unavailable", None
+    if data.get("erro"):
+        return "not_found", None
+
+    return "ok", {
+        "cep": _format_cep(digits),
+        "street": (data.get("logradouro") or "").strip(),
+        "neighborhood": (data.get("bairro") or "").strip(),
+        "city": (data.get("localidade") or "").strip(),
+        "state": (data.get("uf") or "").strip().upper()[:2],
+    }
+
+
+def _lookup_cep_brasilapi(digits: str) -> tuple[str, dict | None]:
+    try:
+        resp = requests.get(
+            f"https://brasilapi.com.br/api/cep/v2/{digits}",
+            timeout=ADDRESS_API_TIMEOUT_SECONDS,
+        )
+        if resp.status_code == HTTP_NOT_FOUND:
+            return "not_found", None
+        if resp.status_code != HTTP_OK:
+            return "unavailable", None
+        data = resp.json()
+    except (requests.RequestException, ValueError):
+        return "unavailable", None
+
+    if not isinstance(data, dict):
+        return "unavailable", None
+
+    return "ok", {
+        "cep": _format_cep(data.get("cep") or digits),
+        "street": (data.get("street") or "").strip(),
+        "neighborhood": (data.get("neighborhood") or "").strip(),
+        "city": (data.get("city") or "").strip(),
+        "state": (data.get("state") or "").strip().upper()[:2],
+    }
+
+
+def _search_viacep_street(state: str, city: str, query: str) -> list[dict]:
+    results: list[dict] = []
+    try:
+        url = (
+            f"https://viacep.com.br/ws/{quote(state)}/{quote(city)}/"
+            f"{quote(query)}/json/"
+        )
+        resp = requests.get(url, timeout=ADDRESS_API_TIMEOUT_SECONDS)
+        if resp.status_code != HTTP_OK:
+            return []
+        data = resp.json()
+    except (requests.RequestException, ValueError):
+        return []
+
+    if not isinstance(data, list):
+        return []
+
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        street = (item.get("logradouro") or "").strip()
+        neighborhood = (item.get("bairro") or "").strip()
+        city_val = (item.get("localidade") or "").strip()
+        state_val = (item.get("uf") or "").strip().upper()[:2]
+        cep_val = _format_cep(item.get("cep") or "")
+        if not street and not cep_val:
+            continue
+        results.append(
+            {
+                "label": _build_address_label(street, neighborhood, city_val, state_val, cep_val),
+                "cep": cep_val,
+                "street": street,
+                "neighborhood": neighborhood,
+                "city": city_val,
+                "state": state_val,
+            }
+        )
+    return results
+
+
+def _search_nominatim_address(query: str, *, city: str = "", state: str = "") -> list[dict]:
+    results: list[dict] = []
+    search_parts = [query]
+    if city:
+        search_parts.append(city)
+    if state:
+        search_parts.append(state)
+    full_query = ", ".join(search_parts)
+
+    try:
+        resp = requests.get(
+            "https://nominatim.openstreetmap.org/search",
+            params={
+                "format": "json",
+                "addressdetails": "1",
+                "countrycodes": "br",
+                "limit": str(ADDRESS_SEARCH_MAX_RESULTS),
+                "q": full_query,
+            },
+            headers={"User-Agent": NOMINATIM_USER_AGENT},
+            timeout=ADDRESS_API_TIMEOUT_SECONDS,
+        )
+        if resp.status_code != HTTP_OK:
+            return []
+        data = resp.json()
+    except (requests.RequestException, ValueError):
+        return []
+
+    if not isinstance(data, list):
+        return []
+
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        address = item.get("address") if isinstance(item.get("address"), dict) else {}
+        street = (
+            address.get("road")
+            or address.get("pedestrian")
+            or address.get("footway")
+            or address.get("square")
+            or address.get("residential")
+            or (item.get("display_name") or "").split(",")[0]
+            or ""
+        ).strip()
+        neighborhood = (
+            address.get("suburb")
+            or address.get("neighbourhood")
+            or address.get("quarter")
+            or address.get("city_district")
+            or ""
+        ).strip()
+        city_val = (
+            address.get("city")
+            or address.get("town")
+            or address.get("village")
+            or address.get("municipality")
+            or ""
+        ).strip()
+        state_val = _resolve_uf_from_nominatim(address)
+        cep_val = _format_cep(address.get("postcode") or "")
+        if not street and not city_val:
+            continue
+        results.append(
+            {
+                "label": _build_address_label(street, neighborhood, city_val, state_val, cep_val),
+                "cep": cep_val,
+                "street": street,
+                "neighborhood": neighborhood,
+                "city": city_val,
+                "state": state_val,
+            }
+        )
+    return results
 
 
 class ClientListView(CommonListView):
@@ -177,37 +424,86 @@ class ClientDeleteView(CommonDeleteView):
 
 
 class ClientCepLookupView(StaffRequiredMixin, View):
-    """Endpoint interno autenticado `GET /clients/api/cep/<cep>/` com consulta ao ViaCEP."""
+    """
+    Endpoint interno autenticado `GET /clients/api/cep/<cep>/` com consulta ao ViaCEP
+    e fallback automático para BrasilAPI v2.
+    """
 
     def get(self, request, cep, *args, **kwargs):
         digits = re.sub(r"[^0-9]", "", cep or "")
         if len(digits) != CEP_LENGTH:
             return JsonResponse({"detail": "CEP inválido. Informe 8 dígitos numéricos."}, status=400)
 
-        try:
-            resp = requests.get(
-                f"https://viacep.com.br/ws/{digits}/json/",
-                timeout=VIACEP_TIMEOUT_SECONDS,
-            )
-            if resp.status_code != HTTP_OK:
-                return JsonResponse(
-                    {"detail": "Serviço ViaCEP indisponível no momento."}, status=502
-                )
-            data = resp.json()
-        except (requests.RequestException, ValueError):
-            return JsonResponse(
-                {"detail": "Não foi possível consultar o CEP no ViaCEP."}, status=502
-            )
+        status_code, payload = _lookup_cep_viacep(digits)
+        if status_code == "ok" and payload is not None:
+            return JsonResponse(payload)
+        if status_code == "not_found":
+            return JsonResponse({"detail": "CEP não encontrado."}, status=404)
 
-        if not isinstance(data, dict) or data.get("erro"):
+        # Fallback automático para BrasilAPI em caso de falha ou indisponibilidade do ViaCEP
+        fallback_status, fallback_payload = _lookup_cep_brasilapi(digits)
+        if fallback_status == "ok" and fallback_payload is not None:
+            return JsonResponse(fallback_payload)
+        if fallback_status == "not_found":
             return JsonResponse({"detail": "CEP não encontrado."}, status=404)
 
         return JsonResponse(
-            {
-                "cep": digits,
-                "street": (data.get("logradouro") or "").strip(),
-                "neighborhood": (data.get("bairro") or "").strip(),
-                "city": (data.get("localidade") or "").strip(),
-                "state": (data.get("uf") or "").strip().upper()[:2],
-            }
+            {"detail": "Serviços de consulta de CEP indisponíveis no momento."}, status=502
         )
+
+
+class ClientAddressSearchView(StaffRequiredMixin, View):
+    """
+    Endpoint interno autenticado `GET /clients/api/address-search/` para autocomplete
+    bidirecional de endereço (ViaCEP por logradouro + Nominatim/OpenStreetMap).
+    """
+
+    def get(self, request, *args, **kwargs):
+        query = (request.GET.get("q") or "").strip()
+        city = (request.GET.get("city") or "").strip()
+        state = (request.GET.get("state") or "").strip().upper()[:2]
+
+        if len(query) < ADDRESS_SEARCH_MIN_CHARS:
+            return JsonResponse({"results": []})
+
+        combined: list[dict] = []
+        seen_keys: set[tuple[str, str, str, str, str]] = set()
+
+        def _append_unique(items: list[dict]) -> None:
+            for item in items:
+                if len(combined) >= ADDRESS_SEARCH_MAX_RESULTS:
+                    break
+                dedupe_key = (
+                    item.get("cep", ""),
+                    (item.get("street") or "").lower(),
+                    (item.get("neighborhood") or "").lower(),
+                    (item.get("city") or "").lower(),
+                    (item.get("state") or "").upper(),
+                )
+                if dedupe_key in seen_keys:
+                    continue
+                seen_keys.add(dedupe_key)
+                combined.append(item)
+
+        if len(state) == UF_LENGTH and state.isalpha() and len(city) >= ADDRESS_SEARCH_MIN_CHARS:
+            _append_unique(_search_viacep_street(state, city, query))
+
+        if len(combined) < ADDRESS_SEARCH_MAX_RESULTS:
+            _append_unique(_search_nominatim_address(query, city=city, state=state))
+
+        return JsonResponse({"results": combined})
+
+
+class ClientContactDeleteAPIView(LoginRequiredMixin, View):
+    """
+    Endpoint autenticado `POST /clients/<client_pk>/contacts/<contact_pk>/delete/`
+    para remoção instantânea de contato adicional na ficha do cliente.
+    """
+
+    def post(self, request, client_pk, contact_pk, *args, **kwargs):
+        if not request.user.is_staff:
+            return JsonResponse({"detail": "Acesso restrito à equipe interna."}, status=403)
+
+        contact = get_object_or_404(ClientContact, pk=contact_pk, client_id=client_pk)
+        contact.delete()
+        return JsonResponse({"status": "ok", "id": contact_pk})

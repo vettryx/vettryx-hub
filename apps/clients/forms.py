@@ -65,7 +65,13 @@ class ClientForm(forms.ModelForm):
             "cep": forms.TextInput(
                 attrs={"class": INPUT_CLASSES, "placeholder": "00000-000", "maxlength": 9}
             ),
-            "street": forms.TextInput(attrs={"class": INPUT_CLASSES}),
+            "street": forms.TextInput(
+                attrs={
+                    "class": INPUT_CLASSES,
+                    "autocomplete": "off",
+                    "placeholder": "Digite o nome da rua ou busque pelo CEP",
+                }
+            ),
             "number": forms.TextInput(attrs={"class": INPUT_CLASSES}),
             "complement": forms.TextInput(attrs={"class": INPUT_CLASSES}),
             "neighborhood": forms.TextInput(attrs={"class": INPUT_CLASSES}),
@@ -113,5 +119,5 @@ ClientContactFormSet = inlineformset_factory(
     ClientContact,
     form=ClientContactForm,
     extra=1,
-    can_delete=True,
+    can_delete=False,
 )

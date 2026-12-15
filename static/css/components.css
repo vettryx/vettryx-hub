@@ -486,3 +486,51 @@
   background-color: rgba(2, 6, 23, 0.72);
   backdrop-filter: blur(4px);
 }
+
+/* ============================================================================
+ * Avatar do Usuário, Autocomplete de Endereço & Transições (v0.13.0)
+ * ============================================================================ */
+.ui-avatar-fallback {
+  background-color: var(--brand-primary);
+  color: var(--brand-accent);
+}
+
+.ui-avatar-ring {
+  border: 2px solid color-mix(in srgb, var(--brand-accent) 45%, var(--ui-border));
+}
+
+.ui-border-b {
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.ui-autocomplete-menu {
+  background-color: var(--ui-card);
+  border: 1px solid var(--ui-border);
+  box-shadow: 0 12px 30px rgba(2, 6, 23, 0.28);
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+.ui-autocomplete-item {
+  border-bottom: 1px solid color-mix(in srgb, var(--ui-border) 65%, transparent);
+  transition: background-color 120ms ease;
+}
+
+.ui-autocomplete-item:last-child {
+  border-bottom: none;
+}
+
+.ui-autocomplete-item:hover,
+.ui-autocomplete-item:focus {
+  background-color: color-mix(in srgb, var(--brand-secondary) 14%, transparent);
+  outline: none;
+}
+
+.ui-contact-row {
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.ui-row-removing {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+}

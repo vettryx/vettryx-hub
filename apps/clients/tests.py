@@ -10,6 +10,7 @@ contatos do módulo de clientes.
 
 from unittest.mock import MagicMock, patch
 
+import requests
 from common.models import AuxContactType
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
@@ -141,7 +142,7 @@ class ClientWebViewsTests(TestCase):
         self.client_obj.refresh_from_db()
         self.assertTrue(self.client_obj.idle)
 
-    def test_cep_lookup_endpoint_returns_normalized_address_and_handles_errors(self):
+    def test_cep_lookup_endpoint_returns_normalized_address_and_brasilapi_fallback(self):
         mock_ok = MagicMock()
         mock_ok.status_code = 200
         mock_ok.json.return_value = {
@@ -156,11 +157,40 @@ class ClientWebViewsTests(TestCase):
         self.assertEqual(
             resp.json(),
             {
-                "cep": "01310100",
+                "cep": "01310-100",
                 "street": "Avenida Paulista",
                 "neighborhood": "Bela Vista",
                 "city": "São Paulo",
                 "state": "SP",
+            },
+        )
+
+        # Fallback automático para BrasilAPI quando ViaCEP falha por rede/indisponibilidade
+        mock_brasilapi = MagicMock()
+        mock_brasilapi.status_code = 200
+        mock_brasilapi.json.return_value = {
+            "cep": "30620520",
+            "street": "Rua Olaria",
+            "neighborhood": "Milionários",
+            "city": "Belo Horizonte",
+            "state": "MG",
+        }
+        with patch(
+            "clients.views.requests.get",
+            side_effect=[requests.Timeout("timeout"), mock_brasilapi],
+        ) as mock_get:
+            fb_resp = self.client.get(reverse("clients:api_cep_lookup", args=["30620-520"]))
+        self.assertEqual(fb_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(mock_get.call_count, 2)
+        self.assertIn("brasilapi.com.br", mock_get.call_args_list[1].args[0])
+        self.assertEqual(
+            fb_resp.json(),
+            {
+                "cep": "30620-520",
+                "street": "Rua Olaria",
+                "neighborhood": "Milionários",
+                "city": "Belo Horizonte",
+                "state": "MG",
             },
         )
 
@@ -175,3 +205,105 @@ class ClientWebViewsTests(TestCase):
         with patch("clients.views.requests.get", return_value=mock_404):
             not_found_resp = self.client.get(reverse("clients:api_cep_lookup", args=["99999999"]))
         self.assertEqual(not_found_resp.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_address_search_endpoint_normalizes_viacep_and_nominatim_and_handles_errors(self):
+        search_url = reverse("clients:api_address_search")
+
+        # Query curta (< 3 chars) retorna lista vazia sem chamar serviços externos
+        short_resp = self.client.get(search_url, {"q": "av"})
+        self.assertEqual(short_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(short_resp.json(), {"results": []})
+
+        # Busca com UF + Cidade combina ViaCEP + Nominatim sem duplicatas
+        mock_viacep = MagicMock()
+        mock_viacep.status_code = 200
+        mock_viacep.json.return_value = [
+            {
+                "cep": "30130-000",
+                "logradouro": "Avenida Afonso Pena",
+                "bairro": "Centro",
+                "localidade": "Belo Horizonte",
+                "uf": "MG",
+            }
+        ]
+        mock_nominatim = MagicMock()
+        mock_nominatim.status_code = 200
+        mock_nominatim.json.return_value = [
+            {
+                "display_name": "Avenida Afonso Pena, Funcionários, Belo Horizonte, Minas Gerais",
+                "address": {
+                    "road": "Avenida Afonso Pena",
+                    "suburb": "Funcionários",
+                    "city": "Belo Horizonte",
+                    "ISO3166-2-lvl4": "BR-MG",
+                    "postcode": "30130-007",
+                },
+            }
+        ]
+        with patch("clients.views.requests.get", side_effect=[mock_viacep, mock_nominatim]):
+            resp = self.client.get(
+                search_url,
+                {"q": "Afonso Pena", "city": "Belo Horizonte", "state": "mg"},
+            )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        results = resp.json()["results"]
+        self.assertEqual(len(results), 2)
+        self.assertEqual(results[0]["cep"], "30130-000")
+        self.assertEqual(results[0]["street"], "Avenida Afonso Pena")
+        self.assertEqual(results[0]["state"], "MG")
+        self.assertIn("Belo Horizonte/MG", results[0]["label"])
+        self.assertEqual(results[1]["cep"], "30130-007")
+        self.assertEqual(results[1]["neighborhood"], "Funcionários")
+
+        # Falha de rede retorna {"results": []} graciosamente sem 500
+        with patch("clients.views.requests.get", side_effect=requests.RequestException("down")):
+            err_resp = self.client.get(search_url, {"q": "Avenida Paulista"})
+        self.assertEqual(err_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(err_resp.json(), {"results": []})
+
+    def test_instant_contact_delete_api_and_modern_form_without_delete_checkbox(self):
+        contact_type = AuxContactType.objects.create(name="WhatsApp Comercial")
+        contact_own = ClientContact.objects.create(
+            client=self.client_obj,
+            contact_type=contact_type,
+            value="(31) 99999-1234",
+        )
+        other_client = Client.objects.create(name="Outro Cliente")
+        contact_other = ClientContact.objects.create(
+            client=other_client,
+            contact_type=contact_type,
+            value="(11) 98888-4321",
+        )
+
+        # Tela de edição não renderiza checkbox DELETE e exibe botão "+ Adicionar Contato"
+        edit_resp = self.client.get(reverse("clients:update", args=[self.client_obj.pk]))
+        self.assertEqual(edit_resp.status_code, status.HTTP_200_OK)
+        self.assertContains(edit_resp, "+ Adicionar Contato")
+        self.assertNotContains(edit_resp, "-DELETE")
+
+        # Bloqueia tentativa de remover contato pertencente a outro cliente (404)
+        wrong_owner_url = reverse(
+            "clients:contact_delete",
+            kwargs={"client_pk": self.client_obj.pk, "contact_pk": contact_other.pk},
+        )
+        wrong_resp = self.client.post(wrong_owner_url)
+        self.assertEqual(wrong_resp.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(ClientContact.objects.filter(pk=contact_other.pk).exists())
+
+        # Bloqueia usuário autenticado não-staff (403)
+        non_staff = User.objects.create_user(username="portal_only_cli", is_staff=False)
+        self.client.force_login(non_staff)
+        own_url = reverse(
+            "clients:contact_delete",
+            kwargs={"client_pk": self.client_obj.pk, "contact_pk": contact_own.pk},
+        )
+        forbidden_resp = self.client.post(own_url)
+        self.assertEqual(forbidden_resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(ClientContact.objects.filter(pk=contact_own.pk).exists())
+
+        # Staff remove contato imediatamente (200)
+        self.client.force_login(self.user)
+        ok_resp = self.client.post(own_url)
+        self.assertEqual(ok_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(ok_resp.json(), {"status": "ok", "id": contact_own.pk})
+        self.assertFalse(ClientContact.objects.filter(pk=contact_own.pk).exists())
