@@ -10,6 +10,7 @@ normalização semântica de contatos (AuxContactType / ContactBase).
 
 import json
 import re
+import tomllib
 import uuid
 from datetime import timedelta
 
@@ -21,16 +22,22 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 from licenses.models import License
+from releases.models import parse_semver
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from common.changelog_data import (
+    ALLOWED_NOTE_CATEGORIES,
+    PLATFORM_RELEASES,
+    get_current_version,
+)
 from common.color_engine import (
     DEFAULT_VETTRYX_PALETTE,
     build_theme_tokens,
     generate_office_variations,
     normalize_hex,
 )
-from common.models import DEFAULT_BRAND_THEME, AuxContactType, BrandTheme
+from common.models import DEFAULT_BRAND_THEME, AuxContactType, BrandTheme, UserChangelogState
 
 User = get_user_model()
 
@@ -565,3 +572,89 @@ class DynamicColorEngineAndPaletteTests(TestCase):
         self.assertEqual(payload["semantic_tokens"]["primary"], "#0B2545")
         self.assertEqual(payload["semantic_tokens"]["accent"], "#10B981")
         self.assertEqual(payload["semantic_tokens"]["surface"], "#F0F8FF")
+
+
+class PlatformChangelogAndWhatsNewTests(TestCase):
+    """Cobre consistência do histórico SemVer, pop-up automático, /changelog/ack/ e /changelog/."""
+
+    def setUp(self):
+        self.staff_user = User.objects.create_user(username="changelog_staff", is_staff=True)
+
+    def test_platform_releases_are_valid_descending_semver_and_synced_with_pyproject(self):
+        self.assertGreaterEqual(len(PLATFORM_RELEASES), 10)
+
+        pyproject_data = tomllib.loads(
+            (settings.BASE_DIR / "pyproject.toml").read_text(encoding="utf-8")
+        )
+        pyproject_version = pyproject_data["project"]["version"]
+        self.assertEqual(get_current_version(), pyproject_version)
+
+        parsed_versions = []
+        seen_versions = set()
+        for rel in PLATFORM_RELEASES:
+            version = rel["version"]
+            self.assertNotIn(version, seen_versions)
+            seen_versions.add(version)
+            parsed_versions.append(parse_semver(version))
+            self.assertIn(rel["channel"], ("pre-release", "stable"))
+            self.assertTrue(rel["title"].strip())
+            self.assertTrue(rel["summary"].strip())
+            self.assertGreater(len(rel["notes"]), 0)
+            for note in rel["notes"]:
+                self.assertIn(note["category"], ALLOWED_NOTE_CATEGORIES)
+                self.assertTrue(note["text"].strip())
+
+        # Deve estar ordenado estritamente da versão mais recente para a mais antiga
+        self.assertEqual(parsed_versions, sorted(parsed_versions, reverse=True))
+
+    def test_whats_new_modal_auto_opens_and_ack_persists_read_state(self):
+        # Usuário anônimo na tela de login não vê o modal
+        anon_resp = self.client.get(reverse("two_factor:login"))
+        self.assertEqual(anon_resp.status_code, status.HTTP_200_OK)
+        self.assertFalse(anon_resp.context["show_whats_new_modal"])
+
+        # Usuário autenticado sem UserChangelogState recebe show_whats_new_modal=True
+        self.client.force_login(self.staff_user)
+        dash_first = self.client.get(reverse("common:dashboard"))
+        self.assertEqual(dash_first.status_code, status.HTTP_200_OK)
+        self.assertTrue(dash_first.context["has_unseen_release"])
+        self.assertTrue(dash_first.context["show_whats_new_modal"])
+        self.assertContains(dash_first, 'data-auto-open="true"')
+        self.assertContains(dash_first, f"v{get_current_version()}")
+
+        # POST /changelog/ack/ persiste versão lida e desativa o modal no próximo carregamento
+        ack_resp = self.client.post(reverse("common:changelog_ack"))
+        self.assertEqual(ack_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            ack_resp.json(),
+            {"status": "ok", "version": get_current_version()},
+        )
+        state = UserChangelogState.objects.get(user=self.staff_user)
+        self.assertEqual(state.last_seen_version, get_current_version())
+
+        dash_second = self.client.get(reverse("common:dashboard"))
+        self.assertEqual(dash_second.status_code, status.HTTP_200_OK)
+        self.assertFalse(dash_second.context["has_unseen_release"])
+        self.assertFalse(dash_second.context["show_whats_new_modal"])
+        self.assertContains(dash_second, 'data-auto-open="false"')
+
+    def test_changelog_page_renders_full_history_and_marks_current_version_as_seen(self):
+        # Protegida por login
+        anon_resp = self.client.get(reverse("common:changelog"))
+        self.assertEqual(anon_resp.status_code, status.HTTP_302_FOUND)
+
+        self.client.force_login(self.staff_user)
+        self.assertFalse(UserChangelogState.objects.filter(user=self.staff_user).exists())
+
+        resp = self.client.get(reverse("common:changelog"))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertFalse(resp.context["show_whats_new_modal"])
+        self.assertContains(resp, "Novidades")
+        self.assertContains(resp, "Atual")
+        self.assertContains(resp, "Canal de Pré-lançamento")
+        self.assertContains(resp, f"v{get_current_version()}")
+        self.assertContains(resp, "v0.1.0")
+
+        # Abrir /changelog/ marca automaticamente a versão atual como lida
+        state = UserChangelogState.objects.get(user=self.staff_user)
+        self.assertEqual(state.last_seen_version, get_current_version())

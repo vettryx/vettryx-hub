@@ -81,6 +81,14 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 - [x] Refatorar `/settings/theme/` com editor flexível da paleta, matriz visual estilo Office ao vivo e zero CSS/JS inline
 - [x] Adicionar suíte completa de testes automatizados para o motor de cores, endpoints e editor
 
+### `v0.10.0` — Changelog da Plataforma & Pop-up de Novidades ("What's New") (Concluída)
+
+- [x] Criar histórico estruturado `apps/common/changelog_data.py` (v0.1.0 a v0.10.0) e sincronizar `version = "0.10.0"` em `pyproject.toml`
+- [x] Criar model `UserChangelogState`, helper `mark_version_as_seen` e migration em `apps/common/`
+- [x] Implementar context processor `platform_changelog`, página `/changelog/` e endpoint `POST /changelog/ack/`
+- [x] Adicionar badge de versão na topbar, item "Novidades" na sidebar e modal automático "Novidades da Atualização" (zero CSS/JS inline)
+- [x] Adicionar testes automatizados cobrindo consistência SemVer, estado de leitura, modal e auditoria de templates
+
 ### `v1.0.0` — Lançamento Oficial (Produção)
 
 - [ ] Congelar contratos v1 da API e publicar primeira release oficial de produção
