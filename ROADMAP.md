@@ -112,6 +112,14 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 - [x] Modernizar Contatos Adicionais removendo checkbox `DELETE`, implementando exclusão instantânea com modal de confirmação (`POST /clients/<id>/contacts/<id>/delete/`) e adição dinâmica (`+ Adicionar Contato`)
 - [x] Adicionar suíte completa de testes automatizados e atualizar changelog (`0.13.0`)
 
+### `v0.14.0` — Sidebar Fixa, Endereço Bidirecional Corrigido, Contatos Dinâmicos & Máscaras Automáticas (Concluída)
+
+- [x] Fixar barra lateral esquerda no desktop (`position: sticky; top: 0; height: 100vh`) mantendo gaveta mobile em `base.html` e `portal/base_portal.html`
+- [x] Corrigir busca bidirecional de endereço (ViaCEP + fallback BrasilAPI, parser Nominatim sem concatenação e enriquecimento de campos vazios via CEP, foco automático em número)
+- [x] Corrigir botão `+ Adicionar Contato` via `<template data-contact-empty-form>` e delegação de eventos com remoção instantânea de linhas novas/salvas
+- [x] Criar motor global de máscaras automáticas (`static/js/input-masks.js`), normalização nos formulários e template filters (`format_document`, `format_phone`, `format_cep`) nas listagens e detalhes
+- [x] Adicionar suíte completa de testes automatizados e atualizar changelog (`0.14.0`)
+
 ### `v1.0.0` — Lançamento Oficial (Produção)
 
 - [ ] Congelar contratos v1 da API e publicar primeira release oficial de produção

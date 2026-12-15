@@ -23,6 +23,49 @@ ALLOWED_NOTE_CATEGORIES = (
 
 PLATFORM_RELEASES: list[dict[str, Any]] = [
     {
+        "version": "0.14.0",
+        "title": "Sidebar Fixa, Endereço Bidirecional Corrigido, Contatos Dinâmicos & Máscaras Automáticas",
+        "channel": "pre-release",
+        "released_at": "2026-12-15",
+        "summary": (
+            "Fixa a barra lateral esquerda em telas desktop, aprimora o parser e preenchimento "
+            "bidirecional de endereço, corrige a adição dinâmica de contatos adicionais e introduz "
+            "um motor global de máscaras automáticas e formatação visual em todo o Hub."
+        ),
+        "notes": [
+            {
+                "category": "Melhoria",
+                "text": (
+                    "Sidebar esquerda fixa no desktop (position: sticky com rolagem própria) enquanto "
+                    "apenas a área principal rola verticalmente, mantendo o drawer deslizante no mobile."
+                ),
+            },
+            {
+                "category": "Correção",
+                "text": (
+                    "Busca bidirecional de endereço aprimorada: CEP com sanitização e fallback ViaCEP/BrasilAPI, "
+                    "autocomplete por logradouro separando rua, bairro, cidade, UF e CEP com complemento automático "
+                    "e foco direto no campo Número."
+                ),
+            },
+            {
+                "category": "Correção",
+                "text": (
+                    "Botão '+ Adicionar Contato' corrigido com delegação de eventos e template oculto "
+                    "(data-contact-empty-form), permitindo adicionar múltiplas linhas e remover linhas novas imediatamente."
+                ),
+            },
+            {
+                "category": "Novidade",
+                "text": (
+                    "Motor global de máscaras automáticas (CPF, CNPJ dinâmico, telefones nacionais/internacionais, "
+                    "CEP, UF e máscara adaptativa por Tipo nos Contatos Adicionais) + formatação visual de "
+                    "documentos, telefones e CEPs nas listagens e detalhes."
+                ),
+            },
+        ],
+    },
+    {
         "version": "0.13.0",
         "title": "Perfil Completo, Endereço Inteligente Bidirecional & Ações Instantâneas",
         "channel": "pre-release",
