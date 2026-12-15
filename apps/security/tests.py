@@ -13,6 +13,7 @@ comando CLI `reset_user_2fa` e renderização das telas de segurança.
 import io
 import json
 import re
+import tempfile
 import time
 import uuid
 from datetime import timedelta
@@ -22,15 +23,19 @@ from unittest.mock import patch
 from clients.models import Client
 from common.validators import PCIPasswordComplexityValidator
 from django.contrib.auth import get_user_model
+from django.contrib.sessions.backends.db import SessionStore
+from django.contrib.sessions.models import Session
 from django.core import mail
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django_otp.plugins.otp_static.models import StaticDevice, StaticToken
 from django_otp.plugins.otp_totp.models import TOTPDevice
+from PIL import Image
 from portal.models import ClientUser
 from rest_framework import status
 from webauthn.helpers import bytes_to_base64url
@@ -674,3 +679,104 @@ class PCIPasswordProfileAndUsersManagementTests(TestCase):
         self.assertEqual(other_toggle.status_code, status.HTTP_200_OK)
         invited.refresh_from_db()
         self.assertFalse(invited.is_active)
+
+    def test_profile_loads_initial_data_and_supports_avatar_upload_and_delete(self):
+        self.admin_user.first_name = "André"
+        self.admin_user.last_name = "Ventura"
+        self.admin_user.save(update_fields=["first_name", "last_name"])
+        UserSecurityState.objects.update_or_create(
+            user=self.admin_user,
+            defaults={
+                "job_title": "Arquiteto de Software",
+                "phone": "(31) 99999-8888",
+            },
+        )
+
+        self.client.force_login(self.admin_user)
+        profile_url = reverse("security:profile")
+
+        # 1. GET /account/profile/ deve preencher TODOS os campos iniciais no HTML
+        get_resp = self.client.get(profile_url)
+        self.assertEqual(get_resp.status_code, status.HTTP_200_OK)
+        form = get_resp.context["form"]
+        self.assertEqual(form["first_name"].value(), "André")
+        self.assertEqual(form["last_name"].value(), "Ventura")
+        self.assertEqual(form["username"].value(), self.admin_user.username)
+        self.assertEqual(form["email"].value(), "admin@vettryx.com.br")
+        self.assertEqual(form["job_title"].value(), "Arquiteto de Software")
+        self.assertEqual(form["phone"].value(), "(31) 99999-8888")
+        self.assertContains(get_resp, 'value="André"')
+        self.assertContains(get_resp, 'value="Arquiteto de Software"')
+        self.assertContains(get_resp, 'value="(31) 99999-8888"')
+
+        # 2. Upload e remoção de avatar (em MEDIA_ROOT temporário)
+        img_buffer = io.BytesIO()
+        Image.new("RGB", (64, 64), color=(2, 48, 71)).save(img_buffer, format="PNG")
+        avatar_file = SimpleUploadedFile(
+            "avatar_test.png",
+            img_buffer.getvalue(),
+            content_type="image/png",
+        )
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                upload_resp = self.client.post(
+                    profile_url,
+                    data={
+                        "first_name": "André",
+                        "last_name": "Ventura",
+                        "job_title": "CTO",
+                        "phone": "(31) 98888-7777",
+                        "username": self.admin_user.username,
+                        "email": self.admin_user.email,
+                        "avatar": avatar_file,
+                    },
+                    follow=True,
+                )
+                self.assertEqual(upload_resp.status_code, status.HTTP_200_OK)
+                state = UserSecurityState.objects.get(user=self.admin_user)
+                self.assertEqual(state.job_title, "CTO")
+                self.assertEqual(state.phone, "(31) 98888-7777")
+                self.assertTrue(bool(state.avatar))
+                self.assertTrue(upload_resp.context["current_user_avatar_url"])
+
+                # Remoção imediata do avatar via AJAX
+                del_resp = self.client.post(
+                    reverse("security:profile_avatar_delete"),
+                    HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+                )
+                self.assertEqual(del_resp.status_code, status.HTTP_200_OK)
+                self.assertEqual(del_resp.json()["status"], "ok")
+                self.assertTrue(del_resp.json()["removed"])
+                state.refresh_from_db()
+                self.assertFalse(bool(state.avatar))
+
+    def test_profile_lists_and_revokes_other_active_sessions(self):
+        self.client.force_login(self.admin_user)
+        profile_url = reverse("security:profile")
+
+        other_session = SessionStore()
+        other_session["_auth_user_id"] = str(self.admin_user.pk)
+        other_session["_auth_user_backend"] = "django.contrib.auth.backends.ModelBackend"
+        other_session.create()
+        other_key = other_session.session_key
+        current_key = self.client.session.session_key
+
+        self.assertTrue(Session.objects.filter(session_key=other_key).exists())
+        profile_with_sessions = self.client.get(profile_url)
+        self.assertEqual(profile_with_sessions.context["other_sessions_count"], 1)
+        self.assertContains(profile_with_sessions, "Sessão Atual")
+
+        revoke_resp = self.client.post(
+            reverse("security:profile_sessions_revoke"),
+            follow=True,
+        )
+        self.assertEqual(revoke_resp.status_code, status.HTTP_200_OK)
+        self.assertFalse(Session.objects.filter(session_key=other_key).exists())
+        self.assertTrue(Session.objects.filter(session_key=current_key).exists())
+        self.assertTrue(
+            SecurityAuditLog.objects.filter(
+                user=self.admin_user,
+                event_type=SecurityAuditLog.EventType.SESSIONS_REVOKED,
+            ).exists()
+        )

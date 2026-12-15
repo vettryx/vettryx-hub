@@ -18,9 +18,17 @@ from .models import (
 
 @admin.register(UserSecurityState)
 class UserSecurityStateAdmin(admin.ModelAdmin):
-    list_display = ("user", "must_change_password", "password_changed_at", "invite_expires_at", "updated_at")
+    list_display = (
+        "user",
+        "job_title",
+        "phone",
+        "must_change_password",
+        "password_changed_at",
+        "invite_expires_at",
+        "updated_at",
+    )
     list_filter = ("must_change_password",)
-    search_fields = ("user__username", "user__email")
+    search_fields = ("user__username", "user__email", "job_title", "phone")
     readonly_fields = ("invite_token_hash", "updated_at")
 
 

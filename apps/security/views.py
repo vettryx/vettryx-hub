@@ -73,9 +73,11 @@ from security.models import (
 from security.services import (
     clear_user_mfa_and_passkeys,
     extract_client_ip,
+    get_user_initials,
     invalidate_other_user_sessions,
     issue_account_invite,
     issue_temporary_password,
+    list_active_user_sessions,
     log_security_event,
     resolve_post_login_url,
     resolve_webauthn_origin,
@@ -987,15 +989,35 @@ class AccountActivateView(View):
 
 
 class UserProfileView(LoginRequiredMixin, FormView):
-    """Permite editar dados pessoais exigindo senha atual ao mudar usuário ou e-mail."""
+    """Permite editar perfil completo, foto, dados profissionais e gerenciar sessões ativas."""
 
     form_class = UserProfileForm
     template_name = "security/profile.html"
     success_url = reverse_lazy("security:profile")
 
+    def _get_security_state(self) -> UserSecurityState | None:
+        if not hasattr(self, "_cached_security_state"):
+            self._cached_security_state = UserSecurityState.objects.filter(
+                user=self.request.user
+            ).first()
+        return self._cached_security_state
+
+    def get_initial(self):
+        user = self.request.user
+        security_state = self._get_security_state()
+        return {
+            "first_name": user.first_name or "",
+            "last_name": user.last_name or "",
+            "username": user.username or "",
+            "email": user.email or "",
+            "job_title": security_state.job_title if security_state else "",
+            "phone": security_state.phone if security_state else "",
+        }
+
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         kwargs["user"] = self.request.user
+        kwargs["security_state"] = self._get_security_state()
         return kwargs
 
     def get_context_data(self, **kwargs):
@@ -1013,17 +1035,30 @@ class UserProfileView(LoginRequiredMixin, FormView):
                 context["portal_profile"] = portal_profile
                 context["portal_client"] = portal_profile.client
 
-        security_state = UserSecurityState.objects.filter(user=user).first()
+        security_state = self._get_security_state()
+        active_sessions = list_active_user_sessions(
+            user, current_session_key=self.request.session.session_key
+        )
+        other_sessions_count = sum(1 for item in active_sessions if not item["is_current"])
+        recent_audit_logs = list(
+            SecurityAuditLog.objects.filter(user=user).order_by("-created_at")[:5]
+        )
+
         context.update(
             {
                 "title": "Meu Perfil",
                 "active_menu": "profile",
                 "base_template": base_template,
+                "security_state": security_state,
+                "user_initials": get_user_initials(user),
                 "has_totp": default_device(user) is not None,
                 "passkeys_count": user.webauthn_credentials.filter(is_active=True).count(),
                 "password_changed_at": (
                     security_state.password_changed_at if security_state else None
                 ),
+                "active_sessions": active_sessions,
+                "other_sessions_count": other_sessions_count,
+                "recent_audit_logs": recent_audit_logs,
             }
         )
         return context
@@ -1035,6 +1070,20 @@ class UserProfileView(LoginRequiredMixin, FormView):
         user.username = form.cleaned_data["username"].strip()
         user.email = form.cleaned_data["email"].strip().lower()
         user.save(update_fields=["first_name", "last_name", "username", "email"])
+
+        state, _ = UserSecurityState.objects.get_or_create(user=user)
+        state.job_title = (form.cleaned_data.get("job_title") or "").strip()
+        state.phone = (form.cleaned_data.get("phone") or "").strip()
+        update_fields = ["job_title", "phone", "updated_at"]
+
+        uploaded_avatar = form.cleaned_data.get("avatar")
+        if uploaded_avatar:
+            if state.avatar:
+                state.avatar.delete(save=False)
+            state.avatar = uploaded_avatar
+            update_fields.append("avatar")
+
+        state.save(update_fields=update_fields)
 
         if form.cleaned_data.get("sensitive_changed"):
             log_security_event(
@@ -1051,6 +1100,73 @@ class UserProfileView(LoginRequiredMixin, FormView):
             messages.success(self.request, "Dados do perfil atualizados com sucesso!")
 
         return super().form_valid(form)
+
+
+class ProfileAvatarDeleteView(LoginRequiredMixin, View):
+    """Remove imediatamente a foto de perfil do usuário autenticado."""
+
+    def post(self, request, *args, **kwargs):
+        state = UserSecurityState.objects.filter(user=request.user).first()
+        removed = False
+        if state and state.avatar:
+            state.avatar.delete(save=False)
+            state.avatar = None
+            state.save(update_fields=["avatar", "updated_at"])
+            removed = True
+            log_security_event(
+                request.user,
+                SecurityAuditLog.EventType.PROFILE_UPDATED,
+                "Foto de perfil removida pelo usuário.",
+                request=request,
+            )
+
+        wants_json = (
+            request.headers.get("x-requested-with") == "XMLHttpRequest"
+            or "application/json" in (request.headers.get("accept") or "")
+        )
+        if wants_json:
+            return JsonResponse(
+                {
+                    "status": "ok",
+                    "removed": removed,
+                    "initials": get_user_initials(request.user),
+                }
+            )
+
+        messages.success(request, "Foto de perfil removida com sucesso.")
+        return redirect("security:profile")
+
+
+class ProfileSessionsRevokeView(LoginRequiredMixin, View):
+    """Encerra todas as outras sessões ativas do usuário preservando a sessão atual."""
+
+    def post(self, request, *args, **kwargs):
+        revoked_count = invalidate_other_user_sessions(
+            request.user,
+            exclude_session_key=request.session.session_key,
+        )
+        log_security_event(
+            request.user,
+            SecurityAuditLog.EventType.SESSIONS_REVOKED,
+            f"{revoked_count} outra(s) sessão(ões) encerrada(s) remotamente pelo usuário.",
+            request=request,
+        )
+
+        wants_json = (
+            request.headers.get("x-requested-with") == "XMLHttpRequest"
+            or "application/json" in (request.headers.get("accept") or "")
+        )
+        if wants_json:
+            return JsonResponse({"status": "ok", "revoked": revoked_count})
+
+        if revoked_count:
+            messages.success(
+                request,
+                f"{revoked_count} outra(s) sessão(ões) ativa(s) encerrada(s) com sucesso.",
+            )
+        else:
+            messages.info(request, "Não havia outras sessões ativas para encerrar.")
+        return redirect("security:profile")
 
 
 # ==============================================================================

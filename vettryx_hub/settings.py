@@ -111,6 +111,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "common.context_processors.brand_theme",
                 "common.context_processors.platform_changelog",
+                "common.context_processors.user_profile_meta",
             ],
             # "libraries": {
             #    "custom_filters": "templatetags.custom_filters",

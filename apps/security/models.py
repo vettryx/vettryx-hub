@@ -192,6 +192,7 @@ class SecurityAuditLog(models.Model):
         TEMP_PASSWORD_ISSUED = "temp_password_issued", "Senha Temporária Emitida"
         USER_STATUS_CHANGED = "user_status_changed", "Status da Conta Alterado"
         FORCE_RESET_ISSUED = "force_reset_issued", "Redefinição Obrigatória Disparada"
+        SESSIONS_REVOKED = "sessions_revoked", "Outras Sessões Encerradas"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -267,6 +268,24 @@ class UserSecurityState(models.Model):
         null=True,
         blank=True,
         verbose_name="Expiração do Convite",
+    )
+    avatar = models.ImageField(
+        upload_to="avatars/",
+        null=True,
+        blank=True,
+        verbose_name="Foto de Perfil",
+    )
+    job_title = models.CharField(
+        max_length=120,
+        blank=True,
+        default="",
+        verbose_name="Cargo / Função",
+    )
+    phone = models.CharField(
+        max_length=30,
+        blank=True,
+        default="",
+        verbose_name="Telefone / WhatsApp",
     )
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Atualizado em")
 

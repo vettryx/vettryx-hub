@@ -37,6 +37,7 @@ from security.models import (
 )
 
 MAX_USER_AGENT_LEN = 255
+SESSION_KEY_MASK_MIN_LEN = 12
 INVITE_TTL_HOURS = 24
 PCI_TEMP_PASSWORD_LENGTH = 16
 logger = logging.getLogger(__name__)
@@ -139,6 +140,53 @@ def invalidate_other_user_sessions(user, *, exclude_session_key: str | None = No
     except (OperationalError, ProgrammingError):
         return 0
     return deleted_count
+
+
+def list_active_user_sessions(user, *, current_session_key: str | None = None) -> list[dict]:
+    """Lista todas as sessões ativas do usuário no banco de sessões do Django."""
+    sessions_list: list[dict] = []
+    try:
+        active_sessions = Session.objects.filter(expire_date__gte=timezone.now()).order_by(
+            "-expire_date"
+        )
+        for session in active_sessions:
+            try:
+                data = session.get_decoded()
+            except Exception as exc:
+                logger.debug("Sessão ignorada ao decodificar para listagem: %s", exc)
+                continue
+            if str(data.get("_auth_user_id")) != str(user.pk):
+                continue
+            key = session.session_key or ""
+            is_current = bool(current_session_key and key == current_session_key)
+            masked_key = (
+                f"{key[:6]}•••{key[-4:]}" if len(key) >= SESSION_KEY_MASK_MIN_LEN else "••••••••"
+            )
+            sessions_list.append(
+                {
+                    "session_key": key,
+                    "masked_key": masked_key,
+                    "expire_date": session.expire_date,
+                    "is_current": is_current,
+                }
+            )
+    except (OperationalError, ProgrammingError):
+        return []
+
+    sessions_list.sort(key=lambda item: (not item["is_current"], -item["expire_date"].timestamp()))
+    return sessions_list
+
+
+def get_user_initials(user) -> str:
+    """Retorna 1 ou 2 iniciais maiúsculas para o avatar fallback do usuário."""
+    first = (getattr(user, "first_name", "") or "").strip()
+    last = (getattr(user, "last_name", "") or "").strip()
+    if first and last:
+        return f"{first[0]}{last[0]}".upper()
+    if first:
+        return first[:2].upper()
+    username = (user.get_username() if hasattr(user, "get_username") else str(user)) or "U"
+    return username[:2].upper()
 
 
 def resolve_post_login_url(user) -> str:

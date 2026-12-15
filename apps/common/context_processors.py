@@ -9,6 +9,8 @@ da plataforma (`platform_changelog`) em todos os templates.
 """
 
 from django.db import OperationalError, ProgrammingError
+from security.models import UserSecurityState
+from security.services import get_user_initials
 
 from common.changelog_data import get_latest_release
 from common.models import BrandTheme, UserChangelogState
@@ -19,6 +21,29 @@ WHATS_NEW_EXCLUDED_PREFIXES = ("/setup/", "/account/login/", "/changelog/")
 def brand_theme(request):
     """Disponibiliza `brand_theme` globalmente no contexto dos templates."""
     return {"brand_theme": BrandTheme.get_active()}
+
+
+def user_profile_meta(request):
+    """Disponibiliza avatar URL e iniciais do usuário autenticado na topbar."""
+    user = getattr(request, "user", None)
+    if user is None or not user.is_authenticated:
+        return {
+            "current_user_avatar_url": "",
+            "current_user_initials": "",
+        }
+
+    avatar_url = ""
+    try:
+        state = UserSecurityState.objects.filter(user=user).only("avatar").first()
+        if state and state.avatar:
+            avatar_url = state.avatar.url
+    except (OperationalError, ProgrammingError, ValueError):
+        avatar_url = ""
+
+    return {
+        "current_user_avatar_url": avatar_url,
+        "current_user_initials": get_user_initials(user),
+    }
 
 
 def platform_changelog(request):

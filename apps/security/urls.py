@@ -45,6 +45,16 @@ urlpatterns = [
         name="profile",
     ),
     path(
+        "profile/avatar/delete/",
+        views.ProfileAvatarDeleteView.as_view(),
+        name="profile_avatar_delete",
+    ),
+    path(
+        "profile/sessions/revoke/",
+        views.ProfileSessionsRevokeView.as_view(),
+        name="profile_sessions_revoke",
+    ),
+    path(
         "activate/<uidb64>/<str:token>/",
         views.AccountActivateView.as_view(),
         name="account_activate",

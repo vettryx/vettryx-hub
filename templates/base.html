@@ -245,10 +245,25 @@
 
           <a
             href="{% url 'security:profile' %}"
-            class="hidden md:inline-block rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:underline ui-text-secondary"
+            class="inline-flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-semibold hover:opacity-90 ui-text-secondary"
             title="Abrir Meu Perfil"
           >
-            {{ user.get_username }}
+            {% if current_user_avatar_url %}
+              <img
+                src="{{ current_user_avatar_url }}"
+                alt="{{ user.get_username }}"
+                data-topbar-avatar-img
+                class="h-7 w-7 rounded-full object-cover ui-avatar-ring"
+              />
+            {% else %}
+              <span
+                data-topbar-avatar-initials
+                class="inline-flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-extrabold ui-avatar-fallback"
+              >
+                {{ current_user_initials|default:"U" }}
+              </span>
+            {% endif %}
+            <span class="hidden md:inline hover:underline">{{ user.get_username }}</span>
           </a>
 
           <form method="post" action="{% url 'logout' %}" class="inline">

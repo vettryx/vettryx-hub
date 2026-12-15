@@ -146,20 +146,49 @@ class AccountActivateForm(forms.Form):
         return cleaned
 
 
+MAX_AVATAR_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
+
+
 class UserProfileForm(forms.Form):
     """Formulário Meu Perfil exigindo senha atual ao alterar e-mail ou username."""
 
+    avatar = forms.ImageField(
+        label="Foto de Perfil",
+        required=False,
+        widget=forms.FileInput(
+            attrs={
+                "accept": "image/png,image/jpeg,image/webp,image/gif",
+                "class": "sr-only",
+            }
+        ),
+    )
     first_name = forms.CharField(
         label="Nome",
         max_length=150,
         required=False,
-        widget=forms.TextInput(attrs={"class": INPUT_CLASSES}),
+        widget=forms.TextInput(attrs={"class": INPUT_CLASSES, "placeholder": "Seu nome"}),
     )
     last_name = forms.CharField(
         label="Sobrenome",
         max_length=150,
         required=False,
-        widget=forms.TextInput(attrs={"class": INPUT_CLASSES}),
+        widget=forms.TextInput(attrs={"class": INPUT_CLASSES, "placeholder": "Seu sobrenome"}),
+    )
+    job_title = forms.CharField(
+        label="Cargo / Função",
+        max_length=120,
+        required=False,
+        widget=forms.TextInput(
+            attrs={"class": INPUT_CLASSES, "placeholder": "Ex.: Engenheiro de Software"}
+        ),
+    )
+    phone = forms.CharField(
+        label="Telefone / WhatsApp",
+        max_length=30,
+        required=False,
+        widget=forms.TextInput(
+            attrs={"class": INPUT_CLASSES, "placeholder": "(31) 99999-9999"}
+        ),
     )
     username = forms.CharField(
         label="Usuário de Login",
@@ -183,18 +212,28 @@ class UserProfileForm(forms.Form):
         ),
     )
 
-    def __init__(self, user, *args, **kwargs):
+    def __init__(self, user, *args, security_state=None, **kwargs):
         self.user = user
-        kwargs.setdefault(
-            "initial",
-            {
-                "first_name": user.first_name,
-                "last_name": user.last_name,
-                "username": user.username,
-                "email": user.email,
-            },
-        )
+        self.security_state = security_state
+        initial = dict(kwargs.get("initial") or {})
+        defaults = {
+            "first_name": user.first_name or "",
+            "last_name": user.last_name or "",
+            "username": user.username or "",
+            "email": user.email or "",
+            "job_title": security_state.job_title if security_state else "",
+            "phone": security_state.phone if security_state else "",
+        }
+        for key, value in defaults.items():
+            initial.setdefault(key, value)
+        kwargs["initial"] = initial
         super().__init__(*args, **kwargs)
+
+    def clean_avatar(self):
+        avatar = self.cleaned_data.get("avatar")
+        if avatar and getattr(avatar, "size", 0) > MAX_AVATAR_SIZE_BYTES:
+            raise forms.ValidationError("A foto de perfil deve ter no máximo 5 MB.")
+        return avatar
 
     def clean_username(self):
         username = self.cleaned_data["username"].strip()
@@ -224,6 +263,9 @@ class UserProfileForm(forms.Form):
                 self.add_error("current_password", "Senha atual incorreta.")
 
         return cleaned
+
+
+ProfileUpdateForm = UserProfileForm
 
 
 class StaffUserCreateForm(forms.Form):

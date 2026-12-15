@@ -1,119 +1,347 @@
 {% extends base_template %}
 {% block header_title %}Meu Perfil{% endblock %}
 {% block content %}
-<div class="mx-auto max-w-4xl grid grid-cols-1 gap-6 lg:grid-cols-3">
-  <!-- Formulário de Dados Pessoais -->
-  <div class="lg:col-span-2 rounded-2xl p-6 sm:p-8 shadow-sm ui-card space-y-5">
-    <div>
-      <h2 class="text-xl font-bold">Dados da Conta</h2>
-      <p class="mt-1 text-xs ui-text-muted">
-        Atualize seu nome, usuário de login e e-mail. Alterações de usuário ou e-mail exigem confirmação com sua senha atual.
-      </p>
-    </div>
-
-    <form method="post" class="space-y-4">
-      {% csrf_token %}
-      {% if form.non_field_errors %}
-        <div class="rounded-xl px-4 py-3 text-xs ui-badge-danger">
-          {% for error in form.non_field_errors %}
-            <p>{{ error }}</p>
-          {% endfor %}
-        </div>
-      {% endif %}
-
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <label for="{{ form.first_name.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
-            {{ form.first_name.label }}
-          </label>
-          {{ form.first_name }}
-          {% for error in form.first_name.errors %}
-            <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
-          {% endfor %}
-        </div>
-
-        <div>
-          <label for="{{ form.last_name.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
-            {{ form.last_name.label }}
-          </label>
-          {{ form.last_name }}
-          {% for error in form.last_name.errors %}
-            <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
-          {% endfor %}
-        </div>
-
-        <div>
-          <label for="{{ form.username.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
-            {{ form.username.label }}
-          </label>
-          {{ form.username }}
-          {% for error in form.username.errors %}
-            <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
-          {% endfor %}
-        </div>
-
-        <div>
-          <label for="{{ form.email.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
-            {{ form.email.label }}
-          </label>
-          {{ form.email }}
-          {% for error in form.email.errors %}
-            <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
-          {% endfor %}
-        </div>
-
-        <div class="sm:col-span-2 rounded-xl p-4 ui-card-subtle">
-          <label for="{{ form.current_password.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
-            {{ form.current_password.label }}
-          </label>
-          {{ form.current_password }}
-          {% for error in form.current_password.errors %}
-            <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
-          {% endfor %}
-        </div>
-      </div>
-
-      <div class="flex justify-end pt-2">
-        <button type="submit" class="rounded-xl px-6 py-2.5 text-sm shadow-sm ui-btn-primary">
-          Salvar Alterações
-        </button>
-      </div>
-    </form>
+<div
+  class="mx-auto max-w-5xl space-y-6"
+  x-data="vettryxProfileManager"
+  data-avatar-url="{% if security_state and security_state.avatar %}{{ security_state.avatar.url }}{% endif %}"
+  data-delete-avatar-url="{% url 'security:profile_avatar_delete' %}"
+  data-initials="{{ user_initials }}"
+>
+  <!-- Feedback dinâmico para ações assíncronas (ex.: remoção de foto) -->
+  <div
+    x-cloak
+    x-show="toastMessage"
+    x-transition
+    class="flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm shadow-sm ui-card"
+    :class="toastError ? 'ui-badge-danger' : 'ui-badge-active'"
+    role="status"
+  >
+    <span x-text="toastMessage"></span>
+    <button type="button" @click="toastMessage = ''" class="opacity-70 hover:opacity-100">&times;</button>
   </div>
 
-  <!-- Resumo de Segurança da Conta -->
-  <div class="space-y-4">
-    <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
-      <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Status de Segurança</h3>
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <!-- Coluna Principal: Identidade Visual, Dados & Sessões -->
+    <div class="lg:col-span-2 space-y-6">
+      <div class="rounded-2xl p-6 sm:p-8 shadow-sm ui-card space-y-6">
+        <form method="post" enctype="multipart/form-data" class="space-y-6">
+          {% csrf_token %}
 
-      <div class="space-y-2.5 text-xs">
-        <div class="flex items-center justify-between rounded-xl px-3.5 py-2.5 ui-card-subtle">
-          <span>2FA (TOTP)</span>
-          {% if has_totp %}
-            <span class="rounded-full px-2.5 py-0.5 font-semibold ui-badge-active">Ativo</span>
-          {% else %}
-            <span class="rounded-full px-2.5 py-0.5 font-semibold ui-badge-warning">Inativo</span>
+          <!-- Card de Identidade Visual do Usuário -->
+          <div class="flex flex-col gap-4 pb-6 sm:flex-row sm:items-center sm:justify-between ui-border-b">
+            <div class="flex items-center gap-4">
+              <div class="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full ui-avatar-fallback ui-avatar-ring">
+                <img
+                  x-cloak
+                  x-show="previewUrl"
+                  :src="previewUrl"
+                  alt="{{ user.get_username }}"
+                  class="h-full w-full object-cover"
+                />
+                <span x-show="!previewUrl" class="text-2xl font-extrabold tracking-wide">
+                  {{ user_initials }}
+                </span>
+              </div>
+
+              <div class="min-w-0 space-y-1">
+                <h2 class="truncate text-xl font-bold">
+                  {% if user.first_name or user.last_name %}
+                    {{ user.first_name }} {{ user.last_name }}
+                  {% else %}
+                    {{ user.get_username }}
+                  {% endif %}
+                </h2>
+                <p class="truncate text-xs ui-text-muted">
+                  {% if security_state and security_state.job_title %}
+                    {{ security_state.job_title }} &middot;
+                  {% endif %}
+                  @{{ user.get_username }}
+                </p>
+                <p x-cloak x-show="pendingFileName" class="text-xs font-medium ui-text-secondary">
+                  Nova foto selecionada: <span x-text="pendingFileName"></span> (clique em Salvar Alterações)
+                </p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <label
+                for="{{ form.avatar.id_for_label }}"
+                class="cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold ui-btn-secondary"
+              >
+                Alterar Foto
+              </label>
+              {{ form.avatar }}
+              <button
+                type="button"
+                x-cloak
+                x-show="hasSavedAvatar"
+                @click="openRemoveModal()"
+                class="rounded-xl px-3.5 py-2 text-xs font-semibold ui-btn-danger"
+              >
+                Remover Foto
+              </button>
+            </div>
+          </div>
+
+          {% for error in form.avatar.errors %}
+            <p class="text-xs ui-text-danger">{{ error }}</p>
+          {% endfor %}
+
+          <div>
+            <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Dados Pessoais &amp; Profissionais</h3>
+            <p class="mt-1 text-xs ui-text-muted">
+              Mantenha seus dados de contato atualizados. Alterações de usuário ou e-mail exigem confirmação com sua senha atual.
+            </p>
+          </div>
+
+          {% if form.non_field_errors %}
+            <div class="rounded-xl px-4 py-3 text-xs ui-badge-danger">
+              {% for error in form.non_field_errors %}
+                <p>{{ error }}</p>
+              {% endfor %}
+            </div>
+          {% endif %}
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label for="{{ form.first_name.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+                {{ form.first_name.label }}
+              </label>
+              {{ form.first_name }}
+              {% for error in form.first_name.errors %}
+                <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
+              {% endfor %}
+            </div>
+
+            <div>
+              <label for="{{ form.last_name.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+                {{ form.last_name.label }}
+              </label>
+              {{ form.last_name }}
+              {% for error in form.last_name.errors %}
+                <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
+              {% endfor %}
+            </div>
+
+            <div>
+              <label for="{{ form.job_title.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+                {{ form.job_title.label }}
+              </label>
+              {{ form.job_title }}
+              {% for error in form.job_title.errors %}
+                <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
+              {% endfor %}
+            </div>
+
+            <div>
+              <label for="{{ form.phone.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+                {{ form.phone.label }}
+              </label>
+              {{ form.phone }}
+              {% for error in form.phone.errors %}
+                <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
+              {% endfor %}
+            </div>
+
+            <div>
+              <label for="{{ form.username.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+                {{ form.username.label }}
+              </label>
+              {{ form.username }}
+              {% for error in form.username.errors %}
+                <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
+              {% endfor %}
+            </div>
+
+            <div>
+              <label for="{{ form.email.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+                {{ form.email.label }}
+              </label>
+              {{ form.email }}
+              {% for error in form.email.errors %}
+                <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
+              {% endfor %}
+            </div>
+
+            <div class="sm:col-span-2 rounded-xl p-4 ui-card-subtle">
+              <label for="{{ form.current_password.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+                {{ form.current_password.label }}
+              </label>
+              {{ form.current_password }}
+              {% for error in form.current_password.errors %}
+                <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="flex justify-end pt-2">
+            <button type="submit" class="rounded-xl px-6 py-2.5 text-sm shadow-sm ui-btn-primary">
+              Salvar Alterações
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Sessões Ativas & Dispositivos -->
+      <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Sessões Ativas &amp; Dispositivos</h3>
+            <p class="mt-1 text-xs ui-text-muted">
+              Gerencie acessos ativos na sua conta. Você pode desconectar todos os outros dispositivos imediatamente.
+            </p>
+          </div>
+          {% if other_sessions_count > 0 %}
+            <form method="post" action="{% url 'security:profile_sessions_revoke' %}">
+              {% csrf_token %}
+              <button type="submit" class="rounded-xl px-3.5 py-2 text-xs font-semibold ui-btn-danger">
+                Encerrar Outras Sessões ({{ other_sessions_count }})
+              </button>
+            </form>
           {% endif %}
         </div>
 
-        <div class="flex items-center justify-between rounded-xl px-3.5 py-2.5 ui-card-subtle">
-          <span>Chaves de Acesso (Passkeys)</span>
-          <span class="rounded-full px-2.5 py-0.5 font-semibold ui-badge-info">{{ passkeys_count }}</span>
+        <div class="space-y-2.5">
+          {% for sess in active_sessions %}
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-xs ui-card-subtle">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ui-badge-info">
+                  <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                  </svg>
+                </span>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono font-semibold">{{ sess.masked_key }}</span>
+                    {% if sess.is_current %}
+                      <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold ui-badge-active">Sessão Atual</span>
+                    {% else %}
+                      <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold ui-badge-muted">Outro Acesso</span>
+                    {% endif %}
+                  </div>
+                  <p class="mt-0.5 ui-text-muted">Expira em {{ sess.expire_date|date:"d/m/Y H:i" }}</p>
+                </div>
+              </div>
+            </div>
+          {% empty %}
+            <p class="rounded-xl px-4 py-3 text-xs ui-card-subtle ui-text-muted">
+              Apenas a sessão atual está ativa neste momento.
+            </p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Coluna Lateral: Status de Segurança & Auditoria Recente -->
+    <div class="space-y-6">
+      <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
+        <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Status de Segurança</h3>
+
+        <div class="space-y-2.5 text-xs">
+          <div class="flex items-center justify-between rounded-xl px-3.5 py-2.5 ui-card-subtle">
+            <span>2FA (TOTP)</span>
+            {% if has_totp %}
+              <span class="rounded-full px-2.5 py-0.5 font-semibold ui-badge-active">Ativo</span>
+            {% else %}
+              <span class="rounded-full px-2.5 py-0.5 font-semibold ui-badge-warning">Inativo</span>
+            {% endif %}
+          </div>
+
+          <div class="flex items-center justify-between rounded-xl px-3.5 py-2.5 ui-card-subtle">
+            <span>Chaves de Acesso (Passkeys)</span>
+            <span class="rounded-full px-2.5 py-0.5 font-semibold ui-badge-info">{{ passkeys_count }}</span>
+          </div>
+
+          <div class="flex items-center justify-between rounded-xl px-3.5 py-2.5 ui-card-subtle">
+            <span>Última troca de senha</span>
+            <span class="font-mono">{{ password_changed_at|date:"d/m/Y H:i"|default:"Não registrada" }}</span>
+          </div>
         </div>
 
-        <div class="flex items-center justify-between rounded-xl px-3.5 py-2.5 ui-card-subtle">
-          <span>Última troca de senha</span>
-          <span class="font-mono">{{ password_changed_at|date:"d/m/Y H:i"|default:"Não registrada" }}</span>
+        <div class="flex flex-col gap-2 pt-2">
+          <a href="{% url 'security:password_change' %}" class="w-full rounded-xl px-4 py-2.5 text-center text-xs font-semibold ui-btn-secondary">
+            Alterar Senha
+          </a>
+          <a href="{% url 'two_factor:profile' %}" class="w-full rounded-xl px-4 py-2.5 text-center text-xs font-semibold ui-btn-ghost">
+            Segurança (2FA &amp; Passkeys)
+          </a>
         </div>
       </div>
 
-      <div class="flex flex-col gap-2 pt-2">
-        <a href="{% url 'security:password_change' %}" class="w-full rounded-xl px-4 py-2.5 text-center text-xs font-semibold ui-btn-secondary">
-          Alterar Senha
-        </a>
-        <a href="{% url 'two_factor:profile' %}" class="w-full rounded-xl px-4 py-2.5 text-center text-xs font-semibold ui-btn-ghost">
-          Segurança (2FA &amp; Passkeys)
-        </a>
+      <!-- Últimos 5 Eventos de Segurança -->
+      <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
+        <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Últimos Eventos</h3>
+
+        <div class="space-y-2.5">
+          {% for log in recent_audit_logs %}
+            <div class="rounded-xl p-3 text-xs ui-card-subtle space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold">{{ log.get_event_type_display }}</span>
+                <span class="font-mono text-[11px] ui-text-muted">{{ log.created_at|date:"d/m H:i" }}</span>
+              </div>
+              <p class="leading-relaxed ui-text-muted">{{ log.description }}</p>
+              {% if log.ip_address %}
+                <p class="font-mono text-[11px] ui-text-muted">IP: {{ log.ip_address }}</p>
+              {% endif %}
+            </div>
+          {% empty %}
+            <p class="rounded-xl px-3.5 py-3 text-xs ui-card-subtle ui-text-muted">
+              Nenhum evento de segurança registrado ainda.
+            </p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Confirmação — Remover Foto de Perfil -->
+  <div
+    x-cloak
+    x-show="removeModalOpen"
+    x-transition.opacity
+    @keydown.escape.window="closeRemoveModal()"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 ui-modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="remove-avatar-modal-title"
+  >
+    <div
+      @click.outside="closeRemoveModal()"
+      class="w-full max-w-md rounded-2xl p-6 shadow-2xl ui-card space-y-4"
+    >
+      <div class="flex items-start gap-3">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ui-badge-danger">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+          </svg>
+        </span>
+        <div>
+          <h3 id="remove-avatar-modal-title" class="text-base font-bold">Remover foto de perfil?</h3>
+          <p class="mt-1 text-xs leading-relaxed ui-text-muted">
+            Sua foto atual será excluída imediatamente e substituída pelo avatar com suas iniciais.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button
+          type="button"
+          @click="closeRemoveModal()"
+          :disabled="removingAvatar"
+          class="rounded-xl px-4 py-2 text-xs font-medium ui-btn-ghost"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          @click="confirmRemoveAvatar()"
+          :disabled="removingAvatar"
+          class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-danger disabled:opacity-50"
+          x-text="removingAvatar ? 'Removendo...' : 'Sim, remover foto'"
+        >
+          Sim, remover foto
+        </button>
       </div>
     </div>
   </div>
