@@ -1,0 +1,174 @@
+# ==============================================================================
+# VETTRYX Tech — Workflow Reutilizável de Publicação Automática de Releases
+# ==============================================================================
+# Copie este arquivo para `.github/workflows/publish-release.yml` em qualquer
+# repositório de plugin WordPress (VETTRYX WP Core / addons) ou módulo Django
+# (VETTRYX OS).
+#
+# Secrets obrigatórios no repositório (Settings -> Secrets -> Actions):
+#   - VETTRYX_HUB_URL           (ex.: https://hub.vettryx.com.br)
+#   - VETTRYX_CI_PUBLISH_TOKEN  (mesmo token configurado no .env do VETTRYX Hub)
+#
+# Variável opcional (Settings -> Variables -> Actions):
+#   - VETTRYX_MODULE_SLUG       (sobrescreve a detecção automática de slug)
+# ==============================================================================
+
+name: Publicar Release no VETTRYX Hub
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  publish:
+    name: Empacotar e Publicar Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout completo (com histórico para changelog)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extrair metadados (versão, canal, slug, requisitos e changelog)
+        id: meta
+        env:
+          OVERRIDE_SLUG: ${{ vars.VETTRYX_MODULE_SLUG }}
+        run: |
+          set -euo pipefail
+
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+
+          # Canal automático a partir do sufixo SemVer
+          CHANNEL="stable"
+          if [[ "${VERSION}" == *"-beta"* ]]; then
+            CHANNEL="beta"
+          elif [[ "${VERSION}" == *"-rc"* ]]; then
+            CHANNEL="rc"
+          fi
+
+          # Detecção automática do MODULE_SLUG e versão mínima de plataforma
+          REPO_NAME="${GITHUB_REPOSITORY#*/}"
+          MODULE_SLUG="${OVERRIDE_SLUG}"
+          MIN_PLATFORM=""
+
+          # 1. Tenta detectar cabeçalho de plugin WordPress (*.php na raiz)
+          WP_MAIN_PHP=""
+          for php_file in *.php; do
+            if [ -f "${php_file}" ] && grep -qi "Plugin Name:" "${php_file}"; then
+              WP_MAIN_PHP="${php_file}"
+              break
+            fi
+          done
+
+          if [ -n "${WP_MAIN_PHP}" ]; then
+            if [ -z "${MODULE_SLUG}" ]; then
+              WP_TEXT_DOMAIN="$(grep -i -m1 'Text Domain:' "${WP_MAIN_PHP}" | sed -E 's/.*Text Domain:[[:space:]]*//I' | tr -d '\r' | xargs || true)"
+              MODULE_SLUG="${WP_TEXT_DOMAIN:-${REPO_NAME}}"
+            fi
+            WP_REQ="$(grep -i -m1 'Requires at least:' "${WP_MAIN_PHP}" | sed -E 's/.*Requires at least:[[:space:]]*//I' | tr -d '\r' | xargs || true)"
+            PHP_REQ="$(grep -i -m1 'Requires PHP:' "${WP_MAIN_PHP}" | sed -E 's/.*Requires PHP:[[:space:]]*//I' | tr -d '\r' | xargs || true)"
+            if [ -n "${WP_REQ}" ] && [ -n "${PHP_REQ}" ]; then
+              MIN_PLATFORM="WP ${WP_REQ} / PHP ${PHP_REQ}"
+            elif [ -n "${WP_REQ}" ]; then
+              MIN_PLATFORM="WP ${WP_REQ}"
+            elif [ -n "${PHP_REQ}" ]; then
+              MIN_PLATFORM="PHP ${PHP_REQ}"
+            fi
+          elif [ -f "pyproject.toml" ]; then
+            # 2. Tenta detectar projeto Python / VETTRYX OS via pyproject.toml
+            if [ -z "${MODULE_SLUG}" ]; then
+              PY_NAME="$(grep -E '^[[:space:]]*name[[:space:]]*=' pyproject.toml | head -n1 | sed -E 's/.*=[[:space:]]*"([^"]+)".*/\1/' | tr '_' '-' | tr '[:upper:]' '[:lower:]' || true)"
+              MODULE_SLUG="${PY_NAME:-${REPO_NAME}}"
+            fi
+            PY_REQ="$(grep -E '^[[:space:]]*requires-python[[:space:]]*=' pyproject.toml | head -n1 | sed -E 's/.*=[[:space:]]*"([^"]+)".*/\1/' || true)"
+            if [ -n "${PY_REQ}" ]; then
+              MIN_PLATFORM="Python ${PY_REQ}"
+            fi
+          fi
+
+          MODULE_SLUG="$(echo "${MODULE_SLUG:-${REPO_NAME}}" | tr '[:upper:]' '[:lower:]' | tr '_' '-')"
+
+          # Gera changelog automático desde a tag anterior
+          PREV_TAG="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)"
+          if [ -n "${PREV_TAG}" ]; then
+            CHANGELOG="$(git log "${PREV_TAG}..${TAG}" --pretty=format:'- %s (%h)' --no-merges)"
+          else
+            CHANGELOG="$(git log -n 20 --pretty=format:'- %s (%h)' --no-merges)"
+          fi
+          if [ -z "${CHANGELOG}" ]; then
+            CHANGELOG="- Release ${VERSION}"
+          fi
+
+          printf '%s\n' "${CHANGELOG}" > /tmp/release_changelog.txt
+
+          {
+            echo "version=${VERSION}"
+            echo "channel=${CHANNEL}"
+            echo "module_slug=${MODULE_SLUG}"
+            echo "min_platform_version=${MIN_PLATFORM}"
+          } >> "${GITHUB_OUTPUT}"
+
+          echo "Módulo: ${MODULE_SLUG} | Versão: ${VERSION} | Canal: ${CHANNEL} | Min: ${MIN_PLATFORM:-N/A}"
+
+      - name: Empacotar artefato .zip limpo
+        id: pack
+        env:
+          MODULE_SLUG: ${{ steps.meta.outputs.module_slug }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          STAGE_DIR="/tmp/release-stage/${MODULE_SLUG}"
+          ZIP_PATH="/tmp/${MODULE_SLUG}-${VERSION}.zip"
+
+          rm -rf "/tmp/release-stage" "${ZIP_PATH}"
+          mkdir -p "${STAGE_DIR}"
+
+          rsync -av \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='tests' \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='__pycache__' \
+            --exclude='*.pyc' \
+            --exclude='.venv' \
+            --exclude='venv' \
+            --exclude='node_modules' \
+            --exclude='.pytest_cache' \
+            --exclude='.ruff_cache' \
+            --exclude='.DS_Store' \
+            ./ "${STAGE_DIR}/"
+
+          (cd /tmp/release-stage && zip -r -q "${ZIP_PATH}" "${MODULE_SLUG}")
+          echo "zip_path=${ZIP_PATH}" >> "${GITHUB_OUTPUT}"
+          ls -lh "${ZIP_PATH}"
+
+      - name: Publicar pacote no VETTRYX Hub
+        env:
+          VETTRYX_HUB_URL: ${{ secrets.VETTRYX_HUB_URL }}
+          VETTRYX_CI_PUBLISH_TOKEN: ${{ secrets.VETTRYX_CI_PUBLISH_TOKEN }}
+          MODULE_SLUG: ${{ steps.meta.outputs.module_slug }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          CHANNEL: ${{ steps.meta.outputs.channel }}
+          MIN_PLATFORM_VERSION: ${{ steps.meta.outputs.min_platform_version }}
+          ZIP_PATH: ${{ steps.pack.outputs.zip_path }}
+        run: |
+          set -euo pipefail
+
+          HUB_URL="${VETTRYX_HUB_URL%/}"
+          CHANGELOG_TEXT="$(cat /tmp/release_changelog.txt)"
+
+          curl -f -sS -X POST "${HUB_URL}/api/v1/releases/publish/" \
+            -H "Authorization: Bearer ${VETTRYX_CI_PUBLISH_TOKEN}" \
+            -F "module_slug=${MODULE_SLUG}" \
+            -F "version=${VERSION}" \
+            -F "channel=${CHANNEL}" \
+            -F "min_platform_version=${MIN_PLATFORM_VERSION}" \
+            -F "changelog=${CHANGELOG_TEXT}" \
+            -F "is_active=true" \
+            -F "package_file=@${ZIP_PATH}"
+          echo ""

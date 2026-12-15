@@ -320,6 +320,9 @@ AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_TEMPLATE = None  # Usa o padrão do Django ou define um template seu depois
 AXES_LOCKOUT_PARAMETERS = ["username", "ip_address"]
 
+# --- TOKEN CI/CD DE PUBLICAÇÃO AUTOMÁTICA DE RELEASES ---
+VETTRYX_CI_PUBLISH_TOKEN = os.getenv("VETTRYX_CI_PUBLISH_TOKEN", "").strip()
+
 # --- CONFIGURAÇÕES DO DJANGO REST FRAMEWORK (API) ---
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
@@ -335,6 +338,7 @@ REST_FRAMEWORK = {
         "license_api": os.getenv("THROTTLE_RATE_LICENSE_API", "120/min"),
         "telemetry_api": os.getenv("THROTTLE_RATE_TELEMETRY_API", "300/min"),
         "releases_api": os.getenv("THROTTLE_RATE_RELEASES_API", "60/min"),
+        "releases_publish": os.getenv("THROTTLE_RATE_RELEASES_PUBLISH", "30/min"),
     },
     # Retorna JSON por padrão (remove a interface web do DRF em produção)
     "DEFAULT_RENDERER_CLASSES": [

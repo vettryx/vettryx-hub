@@ -10,7 +10,8 @@ Expõe os endpoints M2M autenticados por licença (`/api/v1/releases/check/` e
 
 import ipaddress
 
-from common.throttling import ReleasesAPIRateThrottle
+from common.api_security import CIPublishTokenAuthentication, HasCIPublishTokenPermission
+from common.throttling import ReleasesAPIRateThrottle, ReleasesPublishRateThrottle
 from common.views import (
     CommonCreateView,
     CommonDeleteView,
@@ -20,6 +21,7 @@ from common.views import (
     StaffRequiredMixin,
 )
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.db.models import Count
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect
@@ -29,11 +31,17 @@ from django.views import View
 from licenses.models import LicenseModulePermission
 from modules.models import Module
 from rest_framework import status
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from releases.forms import ReleaseForm
-from releases.models import Release, ReleaseDownloadLog, parse_semver
+from releases.models import (
+    Release,
+    ReleaseDownloadLog,
+    parse_semver,
+    validate_package_extension,
+)
 
 RECENT_DOWNLOADS_LIMIT = 20
 MAX_USER_AGENT_LENGTH = 255
@@ -213,6 +221,144 @@ class ReleaseDownloadAPIView(APIView):
         )
         response["X-Package-SHA256"] = release.sha256
         return response
+
+
+def _parse_bool_flag(raw_value, default: bool = False) -> bool:
+    """Converte valores recebidos em form-data ('true', '1', 'yes', etc.) para bool."""
+    if raw_value is None or raw_value == "":
+        return default
+    if isinstance(raw_value, bool):
+        return raw_value
+    return str(raw_value).strip().lower() in ("1", "true", "yes", "on", "sim")
+
+
+class ReleasePublishAPIView(APIView):
+    """
+    Endpoint CI/CD: POST /api/v1/releases/publish/
+    Autenticado exclusivamente por `VETTRYX_CI_PUBLISH_TOKEN` (Bearer).
+    Recebe pacote em multipart/form-data, calcula SHA-256 e publica/atualiza a Release.
+    """
+
+    authentication_classes = [CIPublishTokenAuthentication]
+    permission_classes = [HasCIPublishTokenPermission]
+    throttle_classes = [ReleasesPublishRateThrottle]
+    parser_classes = [MultiPartParser, FormParser]
+
+    @staticmethod
+    def _validate_payload(request):
+        data = request.data
+        module_slug = (data.get("module_slug") or "").strip().lower()
+        version = (data.get("version") or "").strip()
+        channel = (data.get("channel") or Release.Channel.STABLE).strip().lower()
+        package_file = request.FILES.get("package_file")
+
+        error = None
+        if not module_slug:
+            error = "O campo 'module_slug' é obrigatório."
+        elif not version:
+            error = "O campo 'version' é obrigatório."
+        elif package_file is None:
+            error = "O arquivo 'package_file' é obrigatório."
+        elif channel not in Release.Channel.values:
+            allowed = ", ".join(Release.Channel.values)
+            error = f"Canal inválido. Utilize um de: {allowed}."
+        else:
+            try:
+                parse_semver(version)
+                validate_package_extension(package_file)
+            except ValueError:
+                error = "O campo 'version' deve estar em formato SemVer válido (ex.: 1.2.0)."
+            except ValidationError as exc:
+                error = "; ".join(exc.messages)
+
+        if error is not None:
+            return None, error
+
+        changelog = data.get("changelog")
+        if changelog is None:
+            changelog = data.get("release_notes", "")
+
+        return (
+            {
+                "module_slug": module_slug,
+                "version": version,
+                "channel": channel,
+                "package_file": package_file,
+                "changelog": str(changelog or ""),
+                "min_platform_version": (data.get("min_platform_version") or "").strip()[:50],
+                "is_active": _parse_bool_flag(data.get("is_active"), default=True),
+                "is_mandatory": _parse_bool_flag(data.get("is_mandatory"), default=False),
+                "overwrite": _parse_bool_flag(data.get("overwrite"), default=False),
+            },
+            None,
+        )
+
+    def post(self, request, *args, **kwargs):
+        parsed, error_detail = self._validate_payload(request)
+        if error_detail is not None:
+            return Response({"detail": error_detail}, status=status.HTTP_400_BAD_REQUEST)
+
+        module = Module.objects.filter(slug=parsed["module_slug"], idle=False).first()
+        if module is None:
+            return Response(
+                {"detail": f"Módulo '{parsed['module_slug']}' não encontrado ou inativo."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        existing = Release.objects.filter(module=module, version=parsed["version"]).first()
+        if existing is not None:
+            if not parsed["overwrite"]:
+                return Response(
+                    {
+                        "detail": (
+                            f"A release '{module.slug}' v{parsed['version']} já existe. "
+                            "Envie overwrite=true para substituir."
+                        )
+                    },
+                    status=status.HTTP_409_CONFLICT,
+                )
+
+            existing.channel = parsed["channel"]
+            existing.package_file = parsed["package_file"]
+            if parsed["changelog"]:
+                existing.changelog = parsed["changelog"]
+            if parsed["min_platform_version"]:
+                existing.min_platform_version = parsed["min_platform_version"]
+            existing.is_published = parsed["is_active"]
+            existing.is_mandatory = parsed["is_mandatory"]
+            existing.idle = False
+            existing.save()
+            release = existing
+            http_status = status.HTTP_200_OK
+        else:
+            release = Release.objects.create(
+                module=module,
+                version=parsed["version"],
+                channel=parsed["channel"],
+                changelog=parsed["changelog"],
+                package_file=parsed["package_file"],
+                min_platform_version=parsed["min_platform_version"],
+                is_published=parsed["is_active"],
+                is_mandatory=parsed["is_mandatory"],
+                idle=False,
+            )
+            http_status = status.HTTP_201_CREATED
+
+        return Response(
+            {
+                "id": release.pk,
+                "module_slug": module.slug,
+                "version": release.version,
+                "channel": release.channel,
+                "sha256": release.sha256,
+                "file_size": release.file_size,
+                "is_active": release.is_published and not release.idle,
+                "is_published": release.is_published,
+                "min_platform_version": release.min_platform_version,
+                "published_at": release.published_at,
+            },
+            status=http_status,
+        )
 
 
 # ==============================================================================

@@ -11,6 +11,7 @@ M2M (`/api/v1/releases/check/` e `/download/`) e views web `/releases/`.
 import hashlib
 import shutil
 import tempfile
+import uuid
 from datetime import timedelta
 
 from clients.models import Client
@@ -380,3 +381,143 @@ class ReleaseWebViewsTests(TempMediaMixin, TestCase):
         dash_resp = self.client.get(reverse("common:dashboard"))
         self.assertEqual(dash_resp.status_code, status.HTTP_200_OK)
         self.assertEqual(dash_resp.context["kpis"]["published_releases"], 1)
+
+
+class ReleasePublishCIAPITests(TempMediaMixin, APITestCase):
+    """Cobre POST /api/v1/releases/publish/ autenticado por VETTRYX_CI_PUBLISH_TOKEN."""
+
+    def setUp(self):
+        super().setUp()
+        self.ci_token = f"ci-test-{uuid.uuid4().hex}"
+        self.publish_url = reverse("releases:api_publish")
+        self.platform = AuxPlatform.objects.create(name="WordPress")
+        self.core_type = AuxModuleType.objects.create(name="Core")
+        self.module = Module.objects.create(
+            name="VETTRYX WP Core",
+            platform=self.platform,
+            module_type=self.core_type,
+            slug="vettryx-wp-core",
+        )
+
+    def test_publish_rejects_missing_or_invalid_token(self):
+        with override_settings(VETTRYX_CI_PUBLISH_TOKEN=self.ci_token):
+            pkg = SimpleUploadedFile("wp-1.0.0.zip", b"PK\x03\x04zip-data")
+
+            # Sem header Authorization -> 401
+            resp_no_auth = self.client.post(
+                self.publish_url,
+                data={"module_slug": "vettryx-wp-core", "version": "1.0.0", "package_file": pkg},
+                format="multipart",
+            )
+            self.assertEqual(resp_no_auth.status_code, status.HTTP_401_UNAUTHORIZED)
+
+            # Token errado -> 401
+            pkg2 = SimpleUploadedFile("wp-1.0.0.zip", b"PK\x03\x04zip-data")
+            resp_bad_token = self.client.post(
+                self.publish_url,
+                data={"module_slug": "vettryx-wp-core", "version": "1.0.0", "package_file": pkg2},
+                format="multipart",
+                HTTP_AUTHORIZATION="Bearer token-invalido",
+            )
+            self.assertEqual(resp_bad_token.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    @override_settings(VETTRYX_CI_PUBLISH_TOKEN="")
+    def test_publish_rejects_when_server_token_not_configured(self):
+        pkg = SimpleUploadedFile("wp-1.0.0.zip", b"PK\x03\x04zip-data")
+        resp = self.client.post(
+            self.publish_url,
+            data={"module_slug": "vettryx-wp-core", "version": "1.0.0", "package_file": pkg},
+            format="multipart",
+            HTTP_AUTHORIZATION=f"Bearer {self.ci_token}",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_publish_creates_validates_conflicts_and_overwrites_release(self):
+        with override_settings(VETTRYX_CI_PUBLISH_TOKEN=self.ci_token):
+            auth = f"Bearer {self.ci_token}"
+            v1_bytes = b"PK\x03\x04release-ci-v1.0.0"
+            expected_v1_hash = hashlib.sha256(v1_bytes).hexdigest()
+
+            # 1. Publicação válida -> 201 Created com SHA-256 correto
+            resp_create = self.client.post(
+                self.publish_url,
+                data={
+                    "module_slug": "vettryx-wp-core",
+                    "version": "1.0.0",
+                    "channel": "stable",
+                    "release_notes": "- Primeiro release automático via CI",
+                    "min_platform_version": "WP 6.5 / PHP 8.2",
+                    "package_file": SimpleUploadedFile("vettryx-wp-core-1.0.0.zip", v1_bytes),
+                },
+                format="multipart",
+                HTTP_AUTHORIZATION=auth,
+            )
+            self.assertEqual(resp_create.status_code, status.HTTP_201_CREATED)
+            self.assertEqual(resp_create.data["module_slug"], "vettryx-wp-core")
+            self.assertEqual(resp_create.data["version"], "1.0.0")
+            self.assertEqual(resp_create.data["channel"], "stable")
+            self.assertEqual(resp_create.data["sha256"], expected_v1_hash)
+            self.assertEqual(resp_create.data["file_size"], len(v1_bytes))
+            self.assertTrue(resp_create.data["is_active"])
+
+            # 2. SemVer inválido -> 400 Bad Request
+            resp_bad_ver = self.client.post(
+                self.publish_url,
+                data={
+                    "module_slug": "vettryx-wp-core",
+                    "version": "v1.0-invalida",
+                    "package_file": SimpleUploadedFile("bad.zip", b"zip"),
+                },
+                format="multipart",
+                HTTP_AUTHORIZATION=auth,
+            )
+            self.assertEqual(resp_bad_ver.status_code, status.HTTP_400_BAD_REQUEST)
+
+            # 3. Módulo inexistente -> 404 Not Found
+            resp_missing_mod = self.client.post(
+                self.publish_url,
+                data={
+                    "module_slug": "modulo-que-nao-existe",
+                    "version": "1.0.0",
+                    "package_file": SimpleUploadedFile("ok.zip", b"zip"),
+                },
+                format="multipart",
+                HTTP_AUTHORIZATION=auth,
+            )
+            self.assertEqual(resp_missing_mod.status_code, status.HTTP_404_NOT_FOUND)
+
+            # 4. Duplicata sem overwrite -> 409 Conflict
+            resp_conflict = self.client.post(
+                self.publish_url,
+                data={
+                    "module_slug": "vettryx-wp-core",
+                    "version": "1.0.0",
+                    "package_file": SimpleUploadedFile("dup.zip", b"dup-bytes"),
+                },
+                format="multipart",
+                HTTP_AUTHORIZATION=auth,
+            )
+            self.assertEqual(resp_conflict.status_code, status.HTTP_409_CONFLICT)
+
+            # 5. Duplicata com overwrite=true -> 200 OK e recalcula SHA-256
+            v1_new_bytes = b"PK\x03\x04release-ci-v1.0.0-rebuilt-overwrite"
+            expected_new_hash = hashlib.sha256(v1_new_bytes).hexdigest()
+            resp_overwrite = self.client.post(
+                self.publish_url,
+                data={
+                    "module_slug": "vettryx-wp-core",
+                    "version": "1.0.0",
+                    "changelog": "- Pacote republicado com hotfix",
+                    "overwrite": "true",
+                    "package_file": SimpleUploadedFile("vettryx-wp-core-1.0.0.zip", v1_new_bytes),
+                },
+                format="multipart",
+                HTTP_AUTHORIZATION=auth,
+            )
+            self.assertEqual(resp_overwrite.status_code, status.HTTP_200_OK)
+            self.assertEqual(resp_overwrite.data["sha256"], expected_new_hash)
+            self.assertEqual(resp_overwrite.data["file_size"], len(v1_new_bytes))
+            self.assertEqual(Release.objects.count(), 1)
+            rel = Release.objects.get()
+            self.assertEqual(rel.sha256, expected_new_hash)
+            self.assertIn("hotfix", rel.changelog)

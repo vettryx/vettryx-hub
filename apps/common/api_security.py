@@ -8,8 +8,10 @@ Mecanismos customizados de autenticação e permissão para o Django REST Framew
 Garante que os endpoints da API só sejam acessados por clientes com licenças ativas.
 """
 
+import secrets
 import uuid
 
+from django.conf import settings
 from django.utils import timezone
 from licenses.models import License
 from rest_framework.authentication import BaseAuthentication
@@ -18,6 +20,7 @@ from rest_framework.permissions import BasePermission
 
 # Expected number of parts in Authorization header: 'Bearer' + token
 EXPECTED_AUTH_PARTS = 2
+CI_PUBLISH_AUTH_MARKER = "ci_publish_token"
 
 
 class BearerLicenseAuthentication(BaseAuthentication):
@@ -53,7 +56,9 @@ class BearerLicenseAuthentication(BaseAuthentication):
             raise AuthenticationFailed("Chave de API inválida ou malformada.") from None
 
         try:
-            license_obj = License.objects.select_related("client").get(api_key=parsed_token)
+            license_obj = License.objects.select_related("client", "core_module").get(
+                api_key=parsed_token
+            )
         except License.DoesNotExist:
             raise AuthenticationFailed("Chave de API inválida ou revogada.") from None
 
@@ -87,3 +92,46 @@ class HasValidLicensePermission(BasePermission):
     def has_permission(self, request, view):
         # request.auth foi populado no sucesso do método authenticate() acima
         return bool(request.auth and isinstance(request.auth, License))
+
+
+class CIPublishTokenAuthentication(BaseAuthentication):
+    """
+    Autenticação dedicada para pipelines de CI/CD (ex.: GitHub Actions) no endpoint
+    `POST /api/v1/releases/publish/`.
+    Valida `Authorization: Bearer <token>` via `secrets.compare_digest` contra
+    `settings.VETTRYX_CI_PUBLISH_TOKEN`.
+    """
+
+    def authenticate(self, request):
+        auth_header = request.headers.get("Authorization")
+        if not auth_header:
+            return None
+
+        parts = auth_header.split()
+        if parts[0].lower() != "bearer":
+            return None
+
+        if len(parts) != EXPECTED_AUTH_PARTS:
+            raise AuthenticationFailed('Cabeçalho Authorization inválido. Use "Bearer <token>".')
+
+        expected_token = (getattr(settings, "VETTRYX_CI_PUBLISH_TOKEN", "") or "").strip()
+        if not expected_token:
+            raise AuthenticationFailed(
+                "Token de publicação CI/CD não configurado no servidor."
+            )
+
+        provided_token = parts[1].strip()
+        if not secrets.compare_digest(provided_token, expected_token):
+            raise AuthenticationFailed("Token de publicação CI/CD inválido.")
+
+        return (None, CI_PUBLISH_AUTH_MARKER)
+
+    def authenticate_header(self, request):
+        return "Bearer"
+
+
+class HasCIPublishTokenPermission(BasePermission):
+    """Garante que a requisição foi autenticada via `CIPublishTokenAuthentication`."""
+
+    def has_permission(self, request, view):
+        return request.auth == CI_PUBLISH_AUTH_MARKER

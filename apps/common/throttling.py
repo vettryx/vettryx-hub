@@ -35,3 +35,13 @@ class ReleasesAPIRateThrottle(LicenseRateThrottle):
     """Throttle dedicado aos endpoints de verificação e download de releases."""
 
     scope = "releases_api"
+
+
+class ReleasesPublishRateThrottle(SimpleRateThrottle):
+    """Throttle dedicado ao endpoint CI/CD de publicação automática de releases."""
+
+    scope = "releases_publish"
+
+    def get_cache_key(self, request, view):
+        ident = self.get_ident(request)
+        return self.cache_format % {"scope": self.scope, "ident": f"ci:{ident}"}
