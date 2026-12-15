@@ -23,6 +23,47 @@ ALLOWED_NOTE_CATEGORIES = (
 
 PLATFORM_RELEASES: list[dict[str, Any]] = [
     {
+        "version": "0.12.0",
+        "title": "Gestão de Usuários, Ficha Cadastral Completa & Onboarding PCI DSS",
+        "channel": "pre-release",
+        "released_at": "2026-12-15",
+        "summary": (
+            "Alinha credenciais ao padrão PCI DSS 4.0 (senhas fortes, histórico e troca obrigatória), "
+            "adiciona Meu Perfil e Gestão de Usuários da plataforma, expande a ficha cadastral completa "
+            "de clientes com busca por CEP e introduz onboarding Zero-Knowledge no Portal."
+        ),
+        "notes": [
+            {
+                "category": "Infra & Segurança",
+                "text": (
+                    "Política de senhas PCI DSS 4.0 (mínimo 12 caracteres com complexidade completa), "
+                    "histórico bloqueando reutilização das últimas 4 senhas e ForcePasswordChangeMiddleware."
+                ),
+            },
+            {
+                "category": "Novidade",
+                "text": (
+                    "Tela Meu Perfil (/account/profile/) com confirmação de senha ao alterar e-mail/usuário "
+                    "e Gestão de Usuários (/users/) com filtros de segurança 2FA/Passkey e trava anti-lockout."
+                ),
+            },
+            {
+                "category": "Novidade",
+                "text": (
+                    "Onboarding Zero-Knowledge no Novo Acesso ao Portal e na criação de equipe via Link Único "
+                    "de Ativação (24h) ou Senha Temporária de 16 caracteres com troca forçada no 1º login."
+                ),
+            },
+            {
+                "category": "Melhoria",
+                "text": (
+                    "Ficha cadastral completa de clientes (dados fiscais, endereço com preenchimento automático "
+                    "via ViaCEP, representante legal e helper get_document_context() pronto para contratos)."
+                ),
+            },
+        ],
+    },
+    {
         "version": "0.11.0",
         "title": "Chaves de Acesso (Passkeys / WebAuthn) & Recuperação Blindada",
         "channel": "pre-release",
