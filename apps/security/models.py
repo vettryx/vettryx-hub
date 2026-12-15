@@ -12,8 +12,12 @@ imutável de eventos de segurança da conta (`SecurityAuditLog`).
 from uuid import uuid4
 
 from django.conf import settings
+from django.contrib.auth.hashers import check_password, make_password
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
+
+DEFAULT_PASSWORD_HISTORY_LIMIT = 4
 
 
 class WebAuthnCredential(models.Model):
@@ -181,6 +185,13 @@ class SecurityAuditLog(models.Model):
         RECOVERY_CANCELLED = "recovery_cancelled", "Recuperação Cancelada"
         RECOVERY_COMPLETED = "recovery_completed", "Recuperação Concluída"
         CLI_2FA_RESET = "2fa_cli_reset", "Reset de 2FA/Passkeys via CLI"
+        PASSWORD_CHANGED = "password_changed", "Senha Alterada"
+        PROFILE_UPDATED = "profile_updated", "Perfil Atualizado"
+        ACCOUNT_INVITE_SENT = "account_invite_sent", "Convite de Ativação Enviado"
+        ACCOUNT_ACTIVATED = "account_activated", "Conta Ativada via Convite"
+        TEMP_PASSWORD_ISSUED = "temp_password_issued", "Senha Temporária Emitida"
+        USER_STATUS_CHANGED = "user_status_changed", "Status da Conta Alterado"
+        FORCE_RESET_ISSUED = "force_reset_issued", "Redefinição Obrigatória Disparada"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -222,3 +233,130 @@ class SecurityAuditLog(models.Model):
 
     def __str__(self):
         return f"[{self.event_type}] {self.user} — {self.created_at:%d/%m/%Y %H:%M}"
+
+
+class UserSecurityState(models.Model):
+    """
+    Controla estado de conformidade PCI DSS da conta: troca obrigatória de senha,
+    data da última troca e token de convite Zero-Knowledge (armazenado via hash).
+    Tabela: security_user_states
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="security_state",
+        verbose_name="Usuário",
+    )
+    must_change_password = models.BooleanField(
+        default=False,
+        verbose_name="Exigir Troca de Senha?",
+    )
+    password_changed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Última Troca de Senha",
+    )
+    invite_token_hash = models.CharField(
+        max_length=128,
+        blank=True,
+        default="",
+        verbose_name="Hash do Token de Convite",
+    )
+    invite_expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Expiração do Convite",
+    )
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Atualizado em")
+
+    class Meta:
+        verbose_name = "Estado de Segurança do Usuário"
+        verbose_name_plural = "Estados de Segurança dos Usuários"
+        db_table = "security_user_states"
+
+    def __str__(self):
+        return f"Segurança de {self.user}"
+
+    @property
+    def is_pending_activation(self) -> bool:
+        return bool(
+            self.invite_token_hash
+            and self.invite_expires_at
+            and timezone.now() <= self.invite_expires_at
+            and not self.user.has_usable_password()
+        )
+
+
+class PasswordHistory(models.Model):
+    """
+    Armazena os hashes das últimas senhas de cada usuário para impedir reutilização
+    em conformidade com PCI DSS 4.0 (padrão: últimas 4 senhas).
+    Tabela: security_password_history
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="password_history",
+        verbose_name="Usuário",
+    )
+    password_hash = models.CharField(
+        max_length=128,
+        verbose_name="Hash da Senha",
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="Registrado em",
+    )
+
+    class Meta:
+        verbose_name = "Histórico de Senha"
+        verbose_name_plural = "Históricos de Senhas"
+        db_table = "security_password_history"
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"Histórico de {self.user} ({self.created_at:%d/%m/%Y %H:%M})"
+
+
+def record_and_validate_password_history(
+    user,
+    raw_password: str,
+    *,
+    history_limit: int = DEFAULT_PASSWORD_HISTORY_LIMIT,
+    check_reuse: bool = True,
+) -> PasswordHistory:
+    """
+    Valida `raw_password` contra os últimos `history_limit` hashes do usuário
+    (levantando ValidationError se reutilizada) e grava o novo hash mantendo
+    exatamente os `history_limit` registros mais recentes.
+    """
+    recent_entries = list(
+        PasswordHistory.objects.filter(user=user).order_by("-created_at", "-pk")[:history_limit]
+    )
+
+    if check_reuse:
+        if user.password and check_password(raw_password, user.password):
+            raise ValidationError(
+                f"Você não pode reutilizar nenhuma das últimas {history_limit} senhas."
+            )
+        for entry in recent_entries:
+            if check_password(raw_password, entry.password_hash):
+                raise ValidationError(
+                    f"Você não pode reutilizar nenhuma das últimas {history_limit} senhas."
+                )
+
+    new_entry = PasswordHistory.objects.create(
+        user=user,
+        password_hash=make_password(raw_password),
+    )
+
+    # Mantém apenas os `history_limit` registros mais recentes
+    keep_ids = list(
+        PasswordHistory.objects.filter(user=user)
+        .order_by("-created_at", "-pk")
+        .values_list("pk", flat=True)[:history_limit]
+    )
+    PasswordHistory.objects.filter(user=user).exclude(pk__in=keep_ids).delete()
+    return new_entry

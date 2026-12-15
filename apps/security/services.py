@@ -12,19 +12,34 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+import secrets
+import string
+from datetime import timedelta
 
+from common.validators import PCI_SPECIAL_CHARS
 from django.conf import settings
+from django.contrib.auth.hashers import make_password
 from django.contrib.sessions.models import Session
+from django.core.mail import send_mail
 from django.db import OperationalError, ProgrammingError
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from django_otp.plugins.otp_static.models import StaticDevice
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from portal.models import ClientUser
 
-from security.models import SecurityAuditLog, WebAuthnCredential
+from security.models import (
+    SecurityAuditLog,
+    UserSecurityState,
+    WebAuthnCredential,
+    record_and_validate_password_history,
+)
 
 MAX_USER_AGENT_LEN = 255
+INVITE_TTL_HOURS = 24
+PCI_TEMP_PASSWORD_LENGTH = 16
 logger = logging.getLogger(__name__)
 
 
@@ -139,3 +154,102 @@ def resolve_post_login_url(user) -> str:
     if has_portal:
         return reverse("portal:dashboard")
     return reverse("common:post_login_redirect")
+
+
+def generate_pci_temp_password(length: int = PCI_TEMP_PASSWORD_LENGTH) -> str:
+    """
+    Gera senha temporária aleatória (padrão 16 caracteres) atendendo 100% à
+    política PCI DSS 4.0 (maiúsculas, minúsculas, dígitos e símbolos especiais).
+    """
+    target_len = max(12, length)
+    safe_specials = "!@#$%^&*-_=+?"
+    pools = (
+        string.ascii_uppercase,
+        string.ascii_lowercase,
+        string.digits,
+        safe_specials,
+    )
+    chars = [secrets.choice(pool) for pool in pools for _ in range(2)]
+    all_chars = "".join(pools)
+    chars.extend(secrets.choice(all_chars) for _ in range(target_len - len(chars)))
+    secrets.SystemRandom().shuffle(chars)
+    return "".join(chars)
+
+
+def issue_account_invite(user, *, request=None, actor=None) -> tuple[str, UserSecurityState]:
+    """
+    Onboarding Zero-Knowledge: desabilita senha local, grava hash do token de
+    convite (validade 24h), envia e-mail com link de ativação e grava auditoria.
+    """
+    user.set_unusable_password()
+    user.save(update_fields=["password"])
+
+    raw_token = secrets.token_urlsafe(32)
+    expires_at = timezone.now() + timedelta(hours=INVITE_TTL_HOURS)
+    state, _ = UserSecurityState.objects.update_or_create(
+        user=user,
+        defaults={
+            "must_change_password": False,
+            "invite_token_hash": make_password(raw_token),
+            "invite_expires_at": expires_at,
+        },
+    )
+
+    uidb64 = urlsafe_base64_encode(force_bytes(user.pk))
+    rel_url = reverse("security:account_activate", kwargs={"uidb64": uidb64, "token": raw_token})
+    activation_url = request.build_absolute_uri(rel_url) if request is not None else rel_url
+
+    if user.email:
+        send_mail(
+            subject="[VETTRYX Hub] Ative sua conta e defina sua senha de acesso",
+            message=(
+                f"Olá {user.first_name or user.get_username()},\n\n"
+                f"Uma conta foi criada para você no VETTRYX Hub (usuário: {user.get_username()}).\n"
+                f"Acesse o link exclusivo abaixo (válido por {INVITE_TTL_HOURS} horas) para definir "
+                f"sua senha pessoal e ativar seu acesso:\n\n"
+                f"  {activation_url}\n\n"
+                f"Por segurança, nunca compartilhe este link.\n"
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            fail_silently=False,
+        )
+
+    actor_label = f" por {actor.get_username()}" if actor is not None else ""
+    log_security_event(
+        user,
+        SecurityAuditLog.EventType.ACCOUNT_INVITE_SENT,
+        f"Link de ativação Zero-Knowledge (24h) emitido{actor_label}.",
+        request=request,
+    )
+    return activation_url, state
+
+
+def issue_temporary_password(user, *, request=None, actor=None) -> tuple[str, UserSecurityState]:
+    """
+    Contingência PCI DSS: gera senha aleatória de 16 caracteres, ativa
+    `must_change_password=True`, grava histórico e registra auditoria.
+    """
+    temp_password = generate_pci_temp_password(PCI_TEMP_PASSWORD_LENGTH)
+    user.set_password(temp_password)
+    user.save(update_fields=["password"])
+
+    record_and_validate_password_history(user, temp_password, check_reuse=False)
+    state, _ = UserSecurityState.objects.update_or_create(
+        user=user,
+        defaults={
+            "must_change_password": True,
+            "password_changed_at": timezone.now(),
+            "invite_token_hash": "",
+            "invite_expires_at": None,
+        },
+    )
+
+    actor_label = f" por {actor.get_username()}" if actor is not None else ""
+    log_security_event(
+        user,
+        SecurityAuditLog.EventType.TEMP_PASSWORD_ISSUED,
+        f"Senha temporária PCI DSS (16 chars) emitida{actor_label} com troca obrigatória.",
+        request=request,
+    )
+    return temp_password, state

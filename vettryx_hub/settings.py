@@ -89,6 +89,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django_otp.middleware.OTPMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "common.middleware.ForcePasswordChangeMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "axes.middleware.AxesMiddleware",
 ]
@@ -174,6 +175,10 @@ else:
 
 # --- CONFIGURAÇÃO DE TESTES ---
 TEST_RUNNER = "common.test_runner.AppsDiscoverRunner"
+if TESTING:
+    PASSWORD_HASHERS = [
+        "django.contrib.auth.hashers.MD5PasswordHasher",
+    ]
 
 
 # --- CONFIGURAÇÃO DE VALIDAÇÃO DE SENHA ---
@@ -189,6 +194,9 @@ AUTH_PASSWORD_VALIDATORS = [
     },
     {
         "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
+    },
+    {
+        "NAME": "common.validators.PCIPasswordComplexityValidator",
     },
 ]
 

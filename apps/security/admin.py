@@ -7,7 +7,34 @@ Caminho: apps/security/admin.py
 
 from django.contrib import admin
 
-from .models import SecurityAuditLog, SecurityRecoveryRequest, WebAuthnCredential
+from .models import (
+    PasswordHistory,
+    SecurityAuditLog,
+    SecurityRecoveryRequest,
+    UserSecurityState,
+    WebAuthnCredential,
+)
+
+
+@admin.register(UserSecurityState)
+class UserSecurityStateAdmin(admin.ModelAdmin):
+    list_display = ("user", "must_change_password", "password_changed_at", "invite_expires_at", "updated_at")
+    list_filter = ("must_change_password",)
+    search_fields = ("user__username", "user__email")
+    readonly_fields = ("invite_token_hash", "updated_at")
+
+
+@admin.register(PasswordHistory)
+class PasswordHistoryAdmin(admin.ModelAdmin):
+    list_display = ("user", "created_at")
+    search_fields = ("user__username", "user__email")
+    readonly_fields = ("user", "password_hash", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(WebAuthnCredential)
