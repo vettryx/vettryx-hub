@@ -18,7 +18,7 @@ INPUT_CLASSES = "w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
 class ClientPortalUserCreateForm(forms.Form):
     """
     Formulário staff Zero-Knowledge para criar um acesso de cliente ao Portal (`/portal/`).
-    Sem campos manuais de senha: usa Link Único de Ativação (24h) ou Senha Temporária PCI DSS.
+    Sem campos manuais de senha: usa Link Único de Ativação (24h) ou Senha Temporária Forte.
     """
 
     username = forms.CharField(

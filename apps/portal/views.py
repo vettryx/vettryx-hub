@@ -346,7 +346,7 @@ class ClientPortalUserCreateView(StaffRequiredMixin, FormView):
                 }
                 messages.success(
                     self.request,
-                    f"Acesso ao portal criado para '{user.username}' com senha temporária PCI DSS (troca obrigatória no 1º login).",
+                    f"Acesso ao portal criado para '{user.username}' com senha temporária forte (troca obrigatória no 1º login).",
                 )
             else:
                 activation_url, _ = issue_account_invite(

@@ -806,12 +806,12 @@ class RecoveryCompleteView(View):
 
 
 # ==============================================================================
-# 5. TROCA DE SENHA AUTENTICADA (PCI DSS + HISTÓRICO) E ATIVAÇÃO POR CONVITE
+# 5. TROCA DE SENHA AUTENTICADA (SENHAS FORTES + HISTÓRICO) E ATIVAÇÃO POR CONVITE
 # ==============================================================================
 
 
 class HubPasswordChangeView(LoginRequiredMixin, PasswordChangeView):
-    """Troca de senha autenticada gravando histórico PCI DSS e limpando troca obrigatória."""
+    """Troca de senha autenticada gravando histórico de senhas e limpando troca obrigatória."""
 
     form_class = HubPasswordChangeForm
     template_name = "registration/password_change_form.html"
@@ -860,7 +860,7 @@ class HubPasswordChangeView(LoginRequiredMixin, PasswordChangeView):
         log_security_event(
             user,
             SecurityAuditLog.EventType.PASSWORD_CHANGED,
-            "Senha alterada pelo usuário (conformidade PCI DSS 4.0 e histórico atualizado).",
+            "Senha alterada pelo usuário (Política de Senhas Fortes e histórico atualizado).",
             request=self.request,
         )
         messages.success(self.request, "Sua senha pessoal foi atualizada com sucesso!")
@@ -892,7 +892,7 @@ class HubPasswordChangeDoneView(LoginRequiredMixin, PasswordChangeDoneView):
 class AccountActivateView(View):
     """
     Tela pública `/account/activate/<uidb64>/<token>/`: permite ao convidado
-    definir sua própria senha forte (PCI DSS), ativa a conta e direciona para 2FA/Passkey.
+    definir sua própria senha forte, ativa a conta e direciona para 2FA/Passkey.
     """
 
     template_name = "registration/account_activate.html"
@@ -969,7 +969,7 @@ class AccountActivateView(View):
         log_security_event(
             user,
             SecurityAuditLog.EventType.ACCOUNT_ACTIVATED,
-            "Conta ativada via link único Zero-Knowledge com senha forte PCI DSS.",
+            "Conta ativada via link único Zero-Knowledge com senha forte.",
             request=request,
         )
 
@@ -1121,7 +1121,7 @@ class UserListView(StaffRequiredMixin, ListView):
 
 
 class StaffUserCreateView(StaffRequiredMixin, FormView):
-    """Criação de membro interno via Convite Zero-Knowledge ou Senha Temporária PCI DSS."""
+    """Criação de membro interno via Convite Zero-Knowledge ou Senha Temporária Forte."""
 
     form_class = StaffUserCreateForm
     template_name = "users/form.html"
@@ -1173,7 +1173,7 @@ class StaffUserCreateView(StaffRequiredMixin, FormView):
                 }
                 messages.success(
                     self.request,
-                    f"Usuário '{new_user.username}' criado com senha temporária PCI DSS (troca obrigatória no 1º login).",
+                    f"Usuário '{new_user.username}' criado com senha temporária forte (troca obrigatória no 1º login).",
                 )
             else:
                 activation_url, _ = issue_account_invite(

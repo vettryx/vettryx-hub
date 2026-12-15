@@ -49,7 +49,7 @@ urlpatterns = [
         views.AccountActivateView.as_view(),
         name="account_activate",
     ),
-    # Troca de Senha Autenticada (PCI DSS + Histórico)
+    # Troca de Senha Autenticada (Política de Senhas Fortes + Histórico)
     path(
         "password/change/",
         views.HubPasswordChangeView.as_view(),

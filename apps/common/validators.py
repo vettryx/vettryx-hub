@@ -1,6 +1,6 @@
 """
 ==============================================================================
-Módulo: Validadores de Senha PCI DSS 4.0 (Common Validators)
+Módulo: Validadores de Política de Senhas Fortes (Common Validators)
 Caminho: apps/common/validators.py
 ==============================================================================
 """
@@ -15,7 +15,7 @@ PCI_SPECIAL_CHARS = "!@#$%^&*()-_=+[]{}|;:,.<>?/"
 
 class PCIPasswordComplexityValidator:
     """
-    Validador de complexidade de senha alinhado ao PCI DSS 4.0:
+    Validador de complexidade alinhado à Política de Senhas Fortes:
       - Mínimo de 12 caracteres
       - Ao menos 1 letra maiúscula (A-Z)
       - Ao menos 1 letra minúscula (a-z)
@@ -31,7 +31,7 @@ class PCIPasswordComplexityValidator:
 
         if len(password) < self.min_length:
             errors.append(
-                f"A senha deve conter no mínimo {self.min_length} caracteres (PCI DSS 4.0)."
+                f"A senha deve conter no mínimo {self.min_length} caracteres."
             )
         if not any(ch.isupper() for ch in password):
             errors.append("A senha deve conter pelo menos 1 letra maiúscula.")

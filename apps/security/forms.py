@@ -19,7 +19,7 @@ OTP_CODE_LENGTH = 6
 
 ONBOARDING_MODE_CHOICES = (
     ("invite_link", "Link Único de Ativação por E-mail (Recomendado — Zero-Knowledge, 24h)"),
-    ("temp_password", "Senha Temporária PCI DSS (16 chars, troca obrigatória no 1º login)"),
+    ("temp_password", "Senha Temporária Forte (16 caracteres, troca obrigatória no 1º login)"),
 )
 
 
@@ -107,7 +107,7 @@ class AccountActivateForm(forms.Form):
     """Formulário público de ativação de conta por convite (Zero-Knowledge)."""
 
     new_password1 = forms.CharField(
-        label="Nova Senha (PCI DSS)",
+        label="Nova Senha Forte",
         widget=forms.PasswordInput(
             attrs={
                 "class": INPUT_CLASSES,

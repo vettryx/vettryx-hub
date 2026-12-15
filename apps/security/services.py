@@ -16,7 +16,6 @@ import secrets
 import string
 from datetime import timedelta
 
-from common.validators import PCI_SPECIAL_CHARS
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.contrib.sessions.models import Session
@@ -159,7 +158,7 @@ def resolve_post_login_url(user) -> str:
 def generate_pci_temp_password(length: int = PCI_TEMP_PASSWORD_LENGTH) -> str:
     """
     Gera senha temporária aleatória (padrão 16 caracteres) atendendo 100% à
-    política PCI DSS 4.0 (maiúsculas, minúsculas, dígitos e símbolos especiais).
+    Política de Senhas Fortes (maiúsculas, minúsculas, dígitos e símbolos especiais).
     """
     target_len = max(12, length)
     safe_specials = "!@#$%^&*-_=+?"
@@ -227,7 +226,7 @@ def issue_account_invite(user, *, request=None, actor=None) -> tuple[str, UserSe
 
 def issue_temporary_password(user, *, request=None, actor=None) -> tuple[str, UserSecurityState]:
     """
-    Contingência PCI DSS: gera senha aleatória de 16 caracteres, ativa
+    Contingência Zero-Knowledge: gera senha aleatória de 16 caracteres, ativa
     `must_change_password=True`, grava histórico e registra auditoria.
     """
     temp_password = generate_pci_temp_password(PCI_TEMP_PASSWORD_LENGTH)
@@ -249,7 +248,7 @@ def issue_temporary_password(user, *, request=None, actor=None) -> tuple[str, Us
     log_security_event(
         user,
         SecurityAuditLog.EventType.TEMP_PASSWORD_ISSUED,
-        f"Senha temporária PCI DSS (16 chars) emitida{actor_label} com troca obrigatória.",
+        f"Senha temporária forte (16 chars) emitida{actor_label} com troca obrigatória.",
         request=request,
     )
     return temp_password, state

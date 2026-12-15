@@ -307,7 +307,7 @@ class PortalIsolationAndRBACTests(TestCase):
             kwargs={"uidb64": match.group(1), "token": match.group(2)},
         )
         self.client.logout()
-        strong_pwd = f"Portal#PCI9{uuid.uuid4().hex[:6]}!"
+        strong_pwd = f"Portal#Sec9{uuid.uuid4().hex[:6]}!"
         act_resp = self.client.post(
             activate_url,
             data={"new_password1": strong_pwd, "new_password2": strong_pwd},
@@ -316,7 +316,7 @@ class PortalIsolationAndRBACTests(TestCase):
         new_user.refresh_from_db()
         self.assertTrue(new_user.check_password(strong_pwd))
 
-        # 2. Modo temp_password (16 chars PCI DSS + força troca no 1º login)
+        # 2. Modo temp_password (16 chars forte + força troca no 1º login)
         self.client.force_login(self.staff_user)
         temp_resp = self.client.post(
             create_url,

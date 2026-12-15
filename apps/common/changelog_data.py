@@ -24,11 +24,11 @@ ALLOWED_NOTE_CATEGORIES = (
 PLATFORM_RELEASES: list[dict[str, Any]] = [
     {
         "version": "0.12.0",
-        "title": "Gestão de Usuários, Ficha Cadastral Completa & Onboarding PCI DSS",
+        "title": "Gestão de Usuários, Ficha Cadastral Completa & Onboarding Zero-Knowledge",
         "channel": "pre-release",
         "released_at": "2026-12-15",
         "summary": (
-            "Alinha credenciais ao padrão PCI DSS 4.0 (senhas fortes, histórico e troca obrigatória), "
+            "Implementa Política de Senhas Fortes (complexidade, histórico e troca obrigatória), "
             "adiciona Meu Perfil e Gestão de Usuários da plataforma, expande a ficha cadastral completa "
             "de clientes com busca por CEP e introduz onboarding Zero-Knowledge no Portal."
         ),
@@ -36,8 +36,8 @@ PLATFORM_RELEASES: list[dict[str, Any]] = [
             {
                 "category": "Infra & Segurança",
                 "text": (
-                    "Política de senhas PCI DSS 4.0 (mínimo 12 caracteres com complexidade completa), "
-                    "histórico bloqueando reutilização das últimas 4 senhas e ForcePasswordChangeMiddleware."
+                    "Política de Senhas Fortes (mínimo 12 caracteres com complexidade completa), "
+                    "histórico bloqueando reutilização das últimas 4 senhas e troca obrigatória no 1º acesso."
                 ),
             },
             {

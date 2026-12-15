@@ -474,7 +474,7 @@ class PasswordResetRecoveryAndCLITests(TestCase):
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 class PCIPasswordProfileAndUsersManagementTests(TestCase):
-    """Cobre PCI DSS 4.0, PasswordHistory, ForcePasswordChangeMiddleware, Perfil e /users/."""
+    """Cobre Política de Senhas Fortes, PasswordHistory, ForcePasswordChangeMiddleware, Perfil e /users/."""
 
     def setUp(self):
         self.admin_pwd = f"Vettryx#Admin9{uuid.uuid4().hex[:6]}"
@@ -498,7 +498,7 @@ class PCIPasswordProfileAndUsersManagementTests(TestCase):
             with self.assertRaises(ValidationError):
                 validator.validate(weak)
 
-        validator.validate("SenhaForte#PCI2026!")
+        validator.validate("SenhaForte#Sec2026!")
 
         # Histórico bloqueia reutilização das últimas 4 senhas e mantém exatamente 4 registros
         passwords = [f"Vettryx#Hist{idx}A!99" for idx in range(1, 6)]
@@ -632,7 +632,7 @@ class PCIPasswordProfileAndUsersManagementTests(TestCase):
         self.assertFalse(invited.has_usable_password())
         self.assertTrue(invited.security_state.is_pending_activation)
 
-        # Extrai link de ativação do e-mail e conclui ativação com senha PCI DSS
+        # Extrai link de ativação do e-mail e conclui ativação com senha forte
         match = re.search(r"/account/activate/([^/\s]+)/([^/\s]+)/", mail.outbox[0].body)
         self.assertIsNotNone(match)
         activate_url = reverse(

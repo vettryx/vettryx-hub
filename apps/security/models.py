@@ -237,7 +237,7 @@ class SecurityAuditLog(models.Model):
 
 class UserSecurityState(models.Model):
     """
-    Controla estado de conformidade PCI DSS da conta: troca obrigatória de senha,
+    Controla o estado de segurança de credenciais da conta: troca obrigatória de senha,
     data da última troca e token de convite Zero-Knowledge (armazenado via hash).
     Tabela: security_user_states
     """
@@ -291,7 +291,7 @@ class UserSecurityState(models.Model):
 class PasswordHistory(models.Model):
     """
     Armazena os hashes das últimas senhas de cada usuário para impedir reutilização
-    em conformidade com PCI DSS 4.0 (padrão: últimas 4 senhas).
+    seguindo Boas Práticas de Segurança (padrão: últimas 4 senhas).
     Tabela: security_password_history
     """
 

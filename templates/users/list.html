@@ -9,7 +9,7 @@
     <a href="{% url 'users:create' %}" class="rounded-xl px-4 py-2 text-sm ui-btn-primary">+ Novo Usuário</a>
   </div>
 
-  <!-- Banner One-Time: Link de Ativação ou Senha Temporária PCI DSS -->
+  <!-- Banner One-Time: Link de Ativação ou Senha Temporária Forte -->
   {% if onboarding_flash %}
     <div
       class="rounded-2xl p-5 shadow-sm ui-card ui-changelog-card-current space-y-3"
@@ -20,7 +20,7 @@
         <div>
           <p class="text-sm font-bold">
             {% if onboarding_flash.mode == 'temp_password' %}
-              Senha Temporária PCI DSS gerada para <code>{{ onboarding_flash.username }}</code>
+              Senha Temporária Forte gerada para <code>{{ onboarding_flash.username }}</code>
             {% else %}
               Link de Ativação Zero-Knowledge (24h) gerado para <code>{{ onboarding_flash.username }}</code>
             {% endif %}

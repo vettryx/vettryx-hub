@@ -97,12 +97,12 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 - [x] Implementar esquecimento de senha blindado (`/account/password/reset/`), recuperação com quarentena de 48h (`/account/recovery/`) e comando CLI `reset_user_2fa`
 - [x] Atualizar telas 2FA, login e changelog (`0.11.0`) e adicionar suíte completa de testes automatizados
 
-### `v0.12.0` — Gestão de Usuários, Ficha Cadastral Completa & Onboarding PCI DSS (Concluída)
+### `v0.12.0` — Gestão de Usuários, Ficha Cadastral Completa & Onboarding Zero-Knowledge (Concluída)
 
-- [x] Implementar política de senhas PCI DSS 4.0 (`PCIPasswordComplexityValidator`), `UserSecurityState`, `PasswordHistory` e `ForcePasswordChangeMiddleware`
+- [x] Implementar Política de Senhas Fortes (complexidade mínima de 12 caracteres), `UserSecurityState`, `PasswordHistory` e `ForcePasswordChangeMiddleware`
 - [x] Criar Meu Perfil (`/account/profile/`), troca de senha autenticada (`/account/password/change/`), ativação por convite (`/account/activate/`) e Gestão de Usuários (`/users/`) com trava anti-lockout
 - [x] Expandir ficha cadastral completa de `Client` (fiscal, endereço completo, representante legal, `get_document_context()`) e integração ViaCEP (`/clients/api/cep/<cep>/`)
-- [x] Refatorar "Novo Acesso ao Portal" para Onboarding Zero-Knowledge (`invite_link` e `temp_password` de 16 chars PCI DSS)
+- [x] Refatorar "Novo Acesso ao Portal" para Onboarding Zero-Knowledge (`invite_link` e `temp_password` forte de 16 caracteres)
 - [x] Adicionar suíte completa de testes automatizados e atualizar changelog (`0.12.0`)
 
 ### `v1.0.0` — Lançamento Oficial (Produção)
