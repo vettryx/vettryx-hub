@@ -66,6 +66,13 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 - [x] Implementar isolamento rigoroso Staff vs. Cliente (`StaffRequiredMixin`, `PortalClientRequiredMixin`, proteção Anti-IDOR e roteamento pós-login)
 - [x] Construir interface White-Label do Portal (`/portal/`) com Dashboard isolado, detalhe de licença, revelação/rotação segura de `api_key`, vitrine de expansão e gestão de acessos pelo Staff
 
+### `v0.8.0` — Publicação Automática de Releases & Hierarquia Core/Addon (Concluída)
+
+- [x] Implementar hierarquia `parent_core` em `apps/modules/` com validação Core vs. Addon, data migration e filtro dinâmico na UI
+- [x] Implementar `core_module` e 3 travas de integridade Core/Addon em `apps/licenses/` e vitrine filtrada no `/api/v1/licenses/sync/` e Portal (`/portal/`)
+- [x] Criar endpoint automático `POST /api/v1/releases/publish/` autenticado por `VETTRYX_CI_PUBLISH_TOKEN` e template pronto de GitHub Actions (`integrations/github_workflows/publish-release.yml`)
+- [x] Expandir suíte de testes automatizados e atualizar documentação técnica (`README.md` e `.env.example`)
+
 ### `v1.0.0` — Lançamento Oficial (Produção)
 
 - [ ] Congelar contratos v1 da API e publicar primeira release oficial de produção

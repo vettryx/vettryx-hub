@@ -18,9 +18,9 @@ Todos os aplicativos locais residem em `apps/` (adicionado ao `sys.path` em `vet
 | :--- | :--- |
 | **`common`** | Mixins (`NoteBase`, `IdleBase`, `ContactBase`), tabelas auxiliares, motor White-Label (`BrandTheme` + `/theme.css`), segurança M2M (`BearerLicenseAuthentication`), throttling (`LicenseRateThrottle`), Dashboard e CBVs genéricas com whitelist de ordenação |
 | **`clients`** | Cadastro de clientes com `uid` sequencial protegido contra concorrência, normalização de documentos e contatos |
-| **`modules`** | Catálogo de módulos/plugins por plataforma e categoria |
-| **`licenses`** | Licenças com `api_key` rotacionável (sem alterar PK `uuid`), permissões N:N (`LicenseModulePermission`), rastreamento de saúde (`Heartbeat`) e guia "Conectar Aplicação" |
-| **`releases`** | Central de releases SemVer 2.0, upload de pacotes (`.zip`, `.tar.gz`, `.tgz`), checksum SHA-256 automático, streaming autenticado e auditoria imutável (`ReleaseDownloadLog`) |
+| **`modules`** | Catálogo hierárquico de módulos/plugins (`parent_core`: Core Base → Addons da mesma plataforma) |
+| **`licenses`** | Licenças vinculadas ao `core_module` com travas anti-mistura Core/Addon, `api_key` rotacionável (sem alterar PK `uuid`), permissões N:N (`LicenseModulePermission`), rastreamento de saúde (`Heartbeat`) e guia "Conectar Aplicação" |
+| **`releases`** | Central de releases SemVer 2.0, publicação automática via CI/CD (`/api/v1/releases/publish/`), upload de pacotes (`.zip`, `.tar.gz`, `.tgz`), checksum SHA-256 automático, streaming autenticado e auditoria imutável (`ReleaseDownloadLog`) |
 | **`telemetry`** | Ingestão e visualização somente leitura de eventos/erros remotos com inspeção de payload JSON |
 | **`installer`** | Setup Wizard gráfico Zero-Terminal (`/setup/`) com `SetupRequiredMiddleware` e persistência atômica em `config/instance.json` |
 | **`portal`** | Portal do Cliente multi-tenant (`/portal/`) com vínculo `ClientUser` (`owner`/`member`), isolamento Anti-IDOR, `api_key` mascarada, vitrine de expansão e gestão de acessos pelo Staff |
@@ -93,11 +93,13 @@ Todos os endpoints `/api/v1/...` exigem o cabeçalho `Authorization: Bearer <api
 | `/api/v1/telemetry/logs/` | `POST` | `telemetry_api` (`300/min`) | Registra logs/erros remotos (`INFO`, `WARN`, `ERR`, `AUDIT`) com payload JSON |
 | `/api/v1/releases/check/` | `GET` | `releases_api` (`60/min`) | Verifica atualização disponível (SemVer 2.0) para módulo autorizado na licença |
 | `/api/v1/releases/<id>/download/` | `GET` | `releases_api` (`60/min`) | Streaming autenticado do pacote com header `X-Package-SHA256` e log de auditoria |
+| `/api/v1/releases/publish/` | `POST` | `releases_publish` (`30/min`) | Publicação automática CI/CD via `VETTRYX_CI_PUBLISH_TOKEN` (`multipart/form-data`, SHA-256 automático e suporte a `overwrite=true`) |
 
-### Conectores e Contratos de Integração
+### Conectores, Contratos e Automação CI/CD
 
 - **Produtos Django (ex.: RN Pinturas):** utilize o cliente Python oficial em [`integrations/django_client/vettryx_client.py`](integrations/django_client/vettryx_client.py) (`VettryxHubClient`).
 - **WordPress (`vettryx-wp-core`):** consulte a especificação formal em [`integrations/wp_core_contract.md`](integrations/wp_core_contract.md).
+- **Publicação Automática de Releases (GitHub Actions):** copie o template pronto [`integrations/github_workflows/publish-release.yml`](integrations/github_workflows/publish-release.yml) para `.github/workflows/publish-release.yml` em qualquer plugin WordPress ou módulo VETTRYX OS e configure os secrets `VETTRYX_HUB_URL` e `VETTRYX_CI_PUBLISH_TOKEN` no repositório. Ao enviar uma tag SemVer (`git tag v1.2.0 && git push origin v1.2.0`), o pacote `.zip` limpo, changelog e requisitos mínimos são publicados automaticamente na Central de Releases.
 
 ---
 
