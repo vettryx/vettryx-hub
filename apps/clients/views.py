@@ -5,6 +5,9 @@ Caminho: apps/clients/views.py
 ==============================================================================
 """
 
+import re
+
+import requests
 from common.views import (
     CommonCreateView,
     CommonDeleteView,
@@ -16,12 +19,16 @@ from common.views import (
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import ProtectedError
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.views import View
 
 from clients.forms import ClientContactFormSet, ClientForm
-from clients.models import Client
+from clients.models import CEP_LENGTH, Client
+
+VIACEP_TIMEOUT_SECONDS = 5
+HTTP_OK = 200
 
 
 class ClientListView(CommonListView):
@@ -59,6 +66,13 @@ class ClientDetailView(CommonDetailView):
             "licenses",
             "portal_users__user",
         )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["onboarding_flash"] = self.request.session.pop(
+            "portal_onboarding_flash", None
+        )
+        return context
 
 
 class ClientCreateView(CommonCreateView):
@@ -160,3 +174,40 @@ class ClientDeleteView(CommonDeleteView):
                 "Utilize a inativação lógica em vez de excluir.",
             )
             return redirect("clients:detail", pk=self.object.pk)
+
+
+class ClientCepLookupView(StaffRequiredMixin, View):
+    """Endpoint interno autenticado `GET /clients/api/cep/<cep>/` com consulta ao ViaCEP."""
+
+    def get(self, request, cep, *args, **kwargs):
+        digits = re.sub(r"[^0-9]", "", cep or "")
+        if len(digits) != CEP_LENGTH:
+            return JsonResponse({"detail": "CEP inválido. Informe 8 dígitos numéricos."}, status=400)
+
+        try:
+            resp = requests.get(
+                f"https://viacep.com.br/ws/{digits}/json/",
+                timeout=VIACEP_TIMEOUT_SECONDS,
+            )
+            if resp.status_code != HTTP_OK:
+                return JsonResponse(
+                    {"detail": "Serviço ViaCEP indisponível no momento."}, status=502
+                )
+            data = resp.json()
+        except (requests.RequestException, ValueError):
+            return JsonResponse(
+                {"detail": "Não foi possível consultar o CEP no ViaCEP."}, status=502
+            )
+
+        if not isinstance(data, dict) or data.get("erro"):
+            return JsonResponse({"detail": "CEP não encontrado."}, status=404)
+
+        return JsonResponse(
+            {
+                "cep": digits,
+                "street": (data.get("logradouro") or "").strip(),
+                "neighborhood": (data.get("bairro") or "").strip(),
+                "city": (data.get("localidade") or "").strip(),
+                "state": (data.get("uf") or "").strip().upper()[:2],
+            }
+        )

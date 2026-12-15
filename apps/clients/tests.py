@@ -8,6 +8,8 @@ Suíte de testes para geração sequencial de UID, normalização de dados e
 contatos do módulo de clientes.
 """
 
+from unittest.mock import MagicMock, patch
+
 from common.models import AuxContactType
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
@@ -71,6 +73,47 @@ class ClientModelTests(TestCase):
         )
         self.assertEqual(contact.value, "+5521999991111")
 
+    def test_expanded_client_profile_and_get_document_context(self):
+        client = Client.objects.create(
+            name="RN Pinturas Ltda",
+            fantasy_name="RN Pinturas",
+            person_type="J",
+            cpf_cnpj="12.345.678/0001-99",
+            rg_ie="111.222.333.444",
+            municipal_registration="987654",
+            tax_regime="Simples Nacional",
+            email="CONTATO@RNPINTURAS.COM.BR",
+            phone="(11) 98888-7777",
+            website="https://rnpinturas.com.br",
+            cep="01310-100",
+            street="Av. Paulista",
+            number="1000",
+            complement="Sala 42",
+            neighborhood="Bela Vista",
+            city="São Paulo",
+            state="sp",
+            legal_rep_name="João Silva",
+            legal_rep_cpf="123.456.789-01",
+            legal_rep_role="Sócio-Administrador",
+            legal_rep_email="JOAO@RNPINTURAS.COM.BR",
+            legal_rep_phone="(11) 97777-6666",
+        )
+
+        self.assertEqual(client.email, "contato@rnpinturas.com.br")
+        self.assertEqual(client.cep, "01310100")
+        self.assertEqual(client.state, "SP")
+        self.assertEqual(client.legal_rep_cpf, "12345678901")
+
+        ctx = client.get_document_context()
+        self.assertEqual(ctx["cpf_cnpj"], "12.345.678/0001-99")
+        self.assertEqual(ctx["municipal_registration"], "987654")
+        self.assertEqual(ctx["tax_regime"], "Simples Nacional")
+        self.assertEqual(ctx["address"]["cep"], "01310-100")
+        self.assertIn("Av. Paulista, 1000 (Sala 42)", ctx["address"]["full_line"])
+        self.assertIn("São Paulo/SP", ctx["address"]["full_line"])
+        self.assertEqual(ctx["legal_representative"]["cpf"], "123.456.789-01")
+        self.assertEqual(ctx["legal_representative"]["email"], "joao@rnpinturas.com.br")
+
 
 class ClientWebViewsTests(TestCase):
     """Cobre listagem, detalhe e inativação lógica de clientes pela UI web."""
@@ -97,3 +140,38 @@ class ClientWebViewsTests(TestCase):
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         self.client_obj.refresh_from_db()
         self.assertTrue(self.client_obj.idle)
+
+    def test_cep_lookup_endpoint_returns_normalized_address_and_handles_errors(self):
+        mock_ok = MagicMock()
+        mock_ok.status_code = 200
+        mock_ok.json.return_value = {
+            "logradouro": "Avenida Paulista",
+            "bairro": "Bela Vista",
+            "localidade": "São Paulo",
+            "uf": "SP",
+        }
+        with patch("clients.views.requests.get", return_value=mock_ok):
+            resp = self.client.get(reverse("clients:api_cep_lookup", args=["01310-100"]))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            resp.json(),
+            {
+                "cep": "01310100",
+                "street": "Avenida Paulista",
+                "neighborhood": "Bela Vista",
+                "city": "São Paulo",
+                "state": "SP",
+            },
+        )
+
+        # CEP inválido (< 8 dígitos) -> 400
+        bad_resp = self.client.get(reverse("clients:api_cep_lookup", args=["123"]))
+        self.assertEqual(bad_resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # CEP inexistente no ViaCEP -> 404
+        mock_404 = MagicMock()
+        mock_404.status_code = 200
+        mock_404.json.return_value = {"erro": True}
+        with patch("clients.views.requests.get", return_value=mock_404):
+            not_found_resp = self.client.get(reverse("clients:api_cep_lookup", args=["99999999"]))
+        self.assertEqual(not_found_resp.status_code, status.HTTP_404_NOT_FOUND)

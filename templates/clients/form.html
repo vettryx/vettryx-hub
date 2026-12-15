@@ -1,61 +1,198 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="mx-auto max-w-3xl space-y-6">
+<div class="mx-auto max-w-4xl space-y-6">
   <div class="flex items-center justify-between">
     <h2 class="text-xl font-bold">{{ title }}</h2>
     <a href="{{ return_url }}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-ghost">&larr; Voltar</a>
   </div>
 
-  <form method="post" class="space-y-6 rounded-2xl p-6 shadow-sm ui-card">
+  <form
+    method="post"
+    class="space-y-6 rounded-2xl p-6 shadow-sm ui-card"
+    x-data="vettryxCepLookup"
+    data-cep-url-template="{% url 'clients:api_cep_lookup' '00000000' %}"
+  >
     {% csrf_token %}
 
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      {% for field in form %}
-        <div class="{% if field.name == 'notes' or field.name == 'name' %}sm:col-span-2{% endif %}">
-          <label for="{{ field.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
-            {{ field.label }}
-          </label>
-          {{ field }}
-          {% for error in field.errors %}
-            <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
-          {% endfor %}
+    <!-- Bloco 1: Dados Cadastrais & Fiscais -->
+    <div class="space-y-4">
+      <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Dados Cadastrais &amp; Fiscais</h3>
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div class="sm:col-span-2">
+          <label for="{{ form.name.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.name.label }}</label>
+          {{ form.name }}
+          {% for error in form.name.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
         </div>
-      {% endfor %}
-    </div>
-
-    <!-- Contatos Inline -->
-    <div class="pt-4 ui-border-t">
-      <h3 class="mb-3 text-sm font-bold">Contatos do Cliente</h3>
-      {{ contact_formset.management_form }}
-      <div class="space-y-3">
-        {% for cform in contact_formset %}
-          <div class="grid grid-cols-1 gap-3 rounded-xl p-3 sm:grid-cols-3 ui-card-subtle">
-            {% for hidden in cform.hidden_fields %}{{ hidden }}{% endfor %}
-            <div>
-              <label class="mb-1 block text-xs ui-text-muted">Tipo</label>
-              {{ cform.contact_type }}
-            </div>
-            <div>
-              <label class="mb-1 block text-xs ui-text-muted">Valor</label>
-              {{ cform.value }}
-            </div>
-            <div class="flex items-end gap-2">
-              <div class="flex-1">
-                <label class="mb-1 block text-xs ui-text-muted">Obs.</label>
-                {{ cform.notes }}
-              </div>
-              {% if cform.DELETE %}
-                <label class="mb-2 flex items-center gap-1 text-xs ui-text-danger">
-                  {{ cform.DELETE }} Remover
-                </label>
-              {% endif %}
-            </div>
-          </div>
-        {% endfor %}
+        <div>
+          <label for="{{ form.fantasy_name.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.fantasy_name.label }}</label>
+          {{ form.fantasy_name }}
+          {% for error in form.fantasy_name.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+        </div>
+        <div>
+          <label for="{{ form.person_type.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.person_type.label }}</label>
+          {{ form.person_type }}
+        </div>
+        <div>
+          <label for="{{ form.cpf_cnpj.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.cpf_cnpj.label }}</label>
+          {{ form.cpf_cnpj }}
+          {% for error in form.cpf_cnpj.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+        </div>
+        <div>
+          <label for="{{ form.rg_ie.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.rg_ie.label }}</label>
+          {{ form.rg_ie }}
+        </div>
+        <div>
+          <label for="{{ form.municipal_registration.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.municipal_registration.label }}</label>
+          {{ form.municipal_registration }}
+        </div>
+        <div>
+          <label for="{{ form.tax_regime.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.tax_regime.label }}</label>
+          {{ form.tax_regime }}
+        </div>
+        <div>
+          <label for="{{ form.email.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.email.label }}</label>
+          {{ form.email }}
+          {% for error in form.email.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+        </div>
+        <div>
+          <label for="{{ form.phone.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.phone.label }}</label>
+          {{ form.phone }}
+        </div>
+        <div>
+          <label for="{{ form.website.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.website.label }}</label>
+          {{ form.website }}
+          {% for error in form.website.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+        </div>
+        <div>
+          <label for="{{ form.idle.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.idle.label }}</label>
+          {{ form.idle }}
+        </div>
       </div>
     </div>
 
-    <div class="flex justify-end gap-3">
+    <!-- Bloco 2: Endereço Completo (com busca ViaCEP) -->
+    <div class="space-y-4 pt-5 ui-border-t">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Endereço Completo</h3>
+        <span
+          x-cloak
+          x-show="feedback"
+          x-text="feedback"
+          class="rounded-full px-3 py-0.5 text-xs font-semibold"
+          :class="feedbackError ? 'ui-badge-danger' : 'ui-badge-active'"
+        ></span>
+      </div>
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
+        <div class="sm:col-span-2">
+          <label for="{{ form.cep.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.cep.label }}</label>
+          <div class="flex gap-2">
+            {{ form.cep }}
+            <button
+              type="button"
+              @click="lookup()"
+              :disabled="loading"
+              class="shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold ui-btn-secondary disabled:opacity-50"
+              x-text="loading ? '...' : 'Buscar CEP'"
+            >
+              Buscar CEP
+            </button>
+          </div>
+        </div>
+        <div class="sm:col-span-3">
+          <label for="{{ form.street.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.street.label }}</label>
+          {{ form.street }}
+        </div>
+        <div class="sm:col-span-1">
+          <label for="{{ form.number.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.number.label }}</label>
+          {{ form.number }}
+        </div>
+        <div class="sm:col-span-2">
+          <label for="{{ form.complement.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.complement.label }}</label>
+          {{ form.complement }}
+        </div>
+        <div class="sm:col-span-2">
+          <label for="{{ form.neighborhood.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.neighborhood.label }}</label>
+          {{ form.neighborhood }}
+        </div>
+        <div class="sm:col-span-1">
+          <label for="{{ form.city.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.city.label }}</label>
+          {{ form.city }}
+        </div>
+        <div class="sm:col-span-1">
+          <label for="{{ form.state.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.state.label }}</label>
+          {{ form.state }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Bloco 3: Representante Legal / Signatário -->
+    <div class="space-y-4 pt-5 ui-border-t">
+      <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Representante Legal / Signatário de Contratos</h3>
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div class="sm:col-span-2">
+          <label for="{{ form.legal_rep_name.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.legal_rep_name.label }}</label>
+          {{ form.legal_rep_name }}
+        </div>
+        <div>
+          <label for="{{ form.legal_rep_cpf.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.legal_rep_cpf.label }}</label>
+          {{ form.legal_rep_cpf }}
+        </div>
+        <div>
+          <label for="{{ form.legal_rep_role.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.legal_rep_role.label }}</label>
+          {{ form.legal_rep_role }}
+        </div>
+        <div>
+          <label for="{{ form.legal_rep_email.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.legal_rep_email.label }}</label>
+          {{ form.legal_rep_email }}
+          {% for error in form.legal_rep_email.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+        </div>
+        <div>
+          <label for="{{ form.legal_rep_phone.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.legal_rep_phone.label }}</label>
+          {{ form.legal_rep_phone }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Bloco 4: Observações & Contatos Inline -->
+    <div class="space-y-4 pt-5 ui-border-t">
+      <div>
+        <label for="{{ form.notes.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.notes.label }}</label>
+        {{ form.notes }}
+      </div>
+
+      <div>
+        <h3 class="mb-3 text-sm font-bold uppercase tracking-wider ui-text-muted">Contatos Adicionais</h3>
+        {{ contact_formset.management_form }}
+        <div class="space-y-3">
+          {% for cform in contact_formset %}
+            <div class="grid grid-cols-1 gap-3 rounded-xl p-3 sm:grid-cols-3 ui-card-subtle">
+              {% for hidden in cform.hidden_fields %}{{ hidden }}{% endfor %}
+              <div>
+                <label class="mb-1 block text-xs ui-text-muted">Tipo</label>
+                {{ cform.contact_type }}
+              </div>
+              <div>
+                <label class="mb-1 block text-xs ui-text-muted">Valor</label>
+                {{ cform.value }}
+              </div>
+              <div class="flex items-end gap-2">
+                <div class="flex-1">
+                  <label class="mb-1 block text-xs ui-text-muted">Obs.</label>
+                  {{ cform.notes }}
+                </div>
+                {% if cform.DELETE %}
+                  <label class="mb-2 flex items-center gap-1 text-xs ui-text-danger">
+                    {{ cform.DELETE }} Remover
+                  </label>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-3 pt-2">
       <a href="{{ return_url }}" class="rounded-xl px-4 py-2.5 text-sm font-medium ui-btn-ghost">Cancelar</a>
       <button type="submit" class="rounded-xl px-6 py-2.5 text-sm ui-btn-primary">Salvar Cliente</button>
     </div>

@@ -594,5 +594,62 @@
         window.dispatchEvent(new CustomEvent("vettryx-open-whats-new"));
       },
     }));
+
+    // Busca automática de endereço por CEP no formulário de Clientes (/clients/)
+    Alpine.data("vettryxCepLookup", () => ({
+      loading: false,
+      feedback: "",
+      feedbackError: false,
+      urlTemplate: "",
+      init() {
+        this.urlTemplate = this.$el.dataset.cepUrlTemplate || "";
+      },
+      async lookup() {
+        if (this.loading || !this.urlTemplate) return;
+        const cepInput = this.$el.querySelector('[name="cep"]');
+        if (!cepInput) return;
+
+        const digits = (cepInput.value || "").replace(/\D/g, "");
+        if (digits.length !== 8) {
+          this.feedback = "Informe um CEP com 8 dígitos numéricos.";
+          this.feedbackError = true;
+          return;
+        }
+
+        this.loading = true;
+        this.feedback = "";
+        this.feedbackError = false;
+
+        try {
+          const url = this.urlTemplate.replace("00000000", digits);
+          const response = await fetch(url, {
+            credentials: "same-origin",
+            headers: { "X-Requested-With": "XMLHttpRequest" },
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(data.detail || "CEP não encontrado.");
+          }
+
+          const fieldMap = {
+            street: data.street,
+            neighborhood: data.neighborhood,
+            city: data.city,
+            state: data.state,
+          };
+          Object.entries(fieldMap).forEach(([fieldName, value]) => {
+            const input = this.$el.querySelector(`[name="${fieldName}"]`);
+            if (input && value) input.value = value;
+          });
+          this.feedback = "Endereço preenchido automaticamente via ViaCEP.";
+          this.feedbackError = false;
+        } catch (err) {
+          this.feedback = err?.message || "Falha ao consultar CEP.";
+          this.feedbackError = true;
+        } finally {
+          this.loading = false;
+        }
+      },
+    }));
   });
 })();

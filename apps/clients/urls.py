@@ -15,6 +15,7 @@ app_name = "clients"
 urlpatterns = [
     path("", views.ClientListView.as_view(), name="list"),
     path("new/", views.ClientCreateView.as_view(), name="create"),
+    path("api/cep/<str:cep>/", views.ClientCepLookupView.as_view(), name="api_cep_lookup"),
     path("<int:pk>/", views.ClientDetailView.as_view(), name="detail"),
     path("<int:pk>/edit/", views.ClientUpdateView.as_view(), name="update"),
     path("<int:pk>/toggle-idle/", views.ClientToggleIdleView.as_view(), name="toggle_idle"),

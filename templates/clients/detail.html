@@ -27,30 +27,120 @@
     </div>
   </div>
 
-  <!-- Dados Cadastrais -->
-  <div class="grid grid-cols-1 gap-4 rounded-2xl p-6 ui-card sm:grid-cols-2 lg:grid-cols-4">
-    <div>
-      <p class="text-xs uppercase ui-text-muted">Nome Fantasia</p>
-      <p class="mt-1 text-sm font-medium">{{ object.fantasy_name|default:"—" }}</p>
-    </div>
-    <div>
-      <p class="text-xs uppercase ui-text-muted">Tipo de Pessoa</p>
-      <p class="mt-1 text-sm font-medium">{{ object.get_person_type_display }}</p>
-    </div>
-    <div>
-      <p class="text-xs uppercase ui-text-muted">CPF / CNPJ</p>
-      <p class="mt-1 font-mono text-sm font-medium">{{ object.cpf_cnpj|default:"—" }}</p>
-    </div>
-    <div>
-      <p class="text-xs uppercase ui-text-muted">RG / IE</p>
-      <p class="mt-1 font-mono text-sm font-medium">{{ object.rg_ie|default:"—" }}</p>
-    </div>
-    {% if object.notes %}
-      <div class="sm:col-span-2 lg:col-span-4">
-        <p class="text-xs uppercase ui-text-muted">Observações</p>
-        <p class="mt-1 text-sm">{{ object.notes }}</p>
+  <!-- Banner One-Time: Credencial / Link de Ativação do Novo Usuário do Portal -->
+  {% if onboarding_flash %}
+    <div
+      class="rounded-2xl p-5 shadow-sm ui-card ui-changelog-card-current space-y-3"
+      x-data="vettryxCopyBox"
+      data-copy-text="{{ onboarding_flash.value }}"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p class="text-sm font-bold">
+            {% if onboarding_flash.mode == 'temp_password' %}
+              Senha Temporária PCI DSS (uso único) para <code>{{ onboarding_flash.username }}</code>
+            {% else %}
+              Link Único de Ativação Zero-Knowledge (24h) para <code>{{ onboarding_flash.username }}</code>
+            {% endif %}
+          </p>
+          <p class="text-xs ui-text-muted">
+            Exibido uma única vez. Copie agora caso deseje enviar manualmente ao cliente.
+          </p>
+        </div>
+        <button
+          type="button"
+          @click="copy()"
+          class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-primary"
+          x-text="copied ? 'Copiado!' : 'Copiar'"
+        >
+          Copiar
+        </button>
       </div>
-    {% endif %}
+      <div class="overflow-x-auto rounded-xl p-3 font-mono text-xs ui-card-subtle">
+        {{ onboarding_flash.value }}
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Bloco 1: Dados Cadastrais & Fiscais -->
+  <div class="rounded-2xl p-6 ui-card space-y-4">
+    <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Dados Cadastrais &amp; Fiscais</h3>
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div>
+        <p class="text-xs uppercase ui-text-muted">Nome Fantasia</p>
+        <p class="mt-1 text-sm font-medium">{{ object.fantasy_name|default:"—" }}</p>
+      </div>
+      <div>
+        <p class="text-xs uppercase ui-text-muted">Tipo de Pessoa</p>
+        <p class="mt-1 text-sm font-medium">{{ object.get_person_type_display }}</p>
+      </div>
+      <div>
+        <p class="text-xs uppercase ui-text-muted">CPF / CNPJ</p>
+        <p class="mt-1 font-mono text-sm font-medium">{{ object.cpf_cnpj|default:"—" }}</p>
+      </div>
+      <div>
+        <p class="text-xs uppercase ui-text-muted">RG / IE</p>
+        <p class="mt-1 font-mono text-sm font-medium">{{ object.rg_ie|default:"—" }}</p>
+      </div>
+      <div>
+        <p class="text-xs uppercase ui-text-muted">Inscrição Municipal</p>
+        <p class="mt-1 font-mono text-sm font-medium">{{ object.municipal_registration|default:"—" }}</p>
+      </div>
+      <div>
+        <p class="text-xs uppercase ui-text-muted">Regime Tributário</p>
+        <p class="mt-1 text-sm font-medium">{{ object.tax_regime|default:"—" }}</p>
+      </div>
+      <div>
+        <p class="text-xs uppercase ui-text-muted">E-mail Institucional</p>
+        <p class="mt-1 text-sm font-medium">{{ object.email|default:"—" }}</p>
+      </div>
+      <div>
+        <p class="text-xs uppercase ui-text-muted">Telefone / Website</p>
+        <p class="mt-1 text-sm font-medium">
+          {{ object.phone|default:"—" }}
+          {% if object.website %}
+            <span class="block text-xs ui-text-secondary">{{ object.website }}</span>
+          {% endif %}
+        </p>
+      </div>
+      {% if object.notes %}
+        <div class="sm:col-span-2 lg:col-span-4">
+          <p class="text-xs uppercase ui-text-muted">Observações</p>
+          <p class="mt-1 text-sm">{{ object.notes }}</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Bloco 2: Endereço Completo & Representante Legal -->
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div class="rounded-2xl p-6 ui-card space-y-3">
+      <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Endereço Completo</h3>
+      {% if object.full_address %}
+        <p class="text-sm font-medium leading-relaxed">{{ object.full_address }}</p>
+      {% else %}
+        <p class="text-sm ui-text-muted">Endereço não informado.</p>
+      {% endif %}
+    </div>
+
+    <div class="rounded-2xl p-6 ui-card space-y-3">
+      <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Representante Legal / Signatário</h3>
+      {% if object.legal_rep_name %}
+        <div class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+          <div class="sm:col-span-2">
+            <span class="font-bold">{{ object.legal_rep_name }}</span>
+            {% if object.legal_rep_role %}
+              <span class="ml-1.5 text-xs ui-text-muted">({{ object.legal_rep_role }})</span>
+            {% endif %}
+          </div>
+          <div class="text-xs ui-text-muted">CPF: <span class="font-mono ui-text">{{ object.legal_rep_cpf|default:"—" }}</span></div>
+          <div class="text-xs ui-text-muted">Tel: <span class="ui-text">{{ object.legal_rep_phone|default:"—" }}</span></div>
+          <div class="text-xs ui-text-muted sm:col-span-2">E-mail: <span class="ui-text">{{ object.legal_rep_email|default:"—" }}</span></div>
+        </div>
+      {% else %}
+        <p class="text-sm ui-text-muted">Representante legal não informado.</p>
+      {% endif %}
+    </div>
   </div>
 
   <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
