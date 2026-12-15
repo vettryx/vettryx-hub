@@ -23,6 +23,47 @@ ALLOWED_NOTE_CATEGORIES = (
 
 PLATFORM_RELEASES: list[dict[str, Any]] = [
     {
+        "version": "0.11.0",
+        "title": "Chaves de Acesso (Passkeys / WebAuthn) & Recuperação Blindada",
+        "channel": "pre-release",
+        "released_at": "2026-12-15",
+        "summary": (
+            "Adiciona login sem senha via Passkeys/WebAuthn (Bitwarden, Apple, Windows Hello "
+            "e chaves FIDO2), recuperação blindada de conta com quarentena de segurança, "
+            "redefinição de senha preservando 2FA e trilha imutável de auditoria."
+        ),
+        "notes": [
+            {
+                "category": "Novidade",
+                "text": (
+                    "Cadastro, gerenciamento e login direto com Chaves de Acesso (Passkeys / "
+                    "WebAuthn FIDO2) com suporte a Discoverable Credentials e detecção de clonagem via sign_count."
+                ),
+            },
+            {
+                "category": "Infra & Segurança",
+                "text": (
+                    "Recuperação blindada de perda de autenticador ou Passkey (/account/recovery/) "
+                    "com código OTP por e-mail, quarentena de segurança de 48h e cancelamento em 1 clique."
+                ),
+            },
+            {
+                "category": "Infra & Segurança",
+                "text": (
+                    "Fluxo de esquecimento de senha (/account/password/reset/) com validade de 15 minutos, "
+                    "revogação de sessões ativas e preservação intacta de 2FA e Passkeys."
+                ),
+            },
+            {
+                "category": "Melhoria",
+                "text": (
+                    "Trilha de 'Atividade Recente de Segurança' (SecurityAuditLog) no perfil 2FA e "
+                    "comando CLI de emergência manage.py reset_user_2fa."
+                ),
+            },
+        ],
+    },
+    {
         "version": "0.10.0",
         "title": "Changelog da Plataforma & Pop-up de Novidades",
         "channel": "pre-release",

@@ -89,6 +89,14 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 - [x] Adicionar badge de versão na topbar, item "Novidades" na sidebar e modal automático "Novidades da Atualização" (zero CSS/JS inline)
 - [x] Adicionar testes automatizados cobrindo consistência SemVer, estado de leitura, modal e auditoria de templates
 
+### `v0.11.0` — Chaves de Acesso (Passkeys / WebAuthn) & Recuperação Blindada de Conta (Concluída)
+
+- [x] Instalar `webauthn` via Poetry, sincronizar `requirements.txt` e configurar variáveis WebAuthn, e-mail e quarentena em `settings.py` / `.env.example`
+- [x] Criar app `security` com `WebAuthnCredential`, `SecurityRecoveryRequest`, `SecurityAuditLog` e migrations
+- [x] Implementar fluxo completo de Passkeys/WebAuthn (cadastro, login passwordless/discoverable e gerenciamento em `static/js/webauthn.js`)
+- [x] Implementar esquecimento de senha blindado (`/account/password/reset/`), recuperação com quarentena de 48h (`/account/recovery/`) e comando CLI `reset_user_2fa`
+- [x] Atualizar telas 2FA, login e changelog (`0.11.0`) e adicionar suíte completa de testes automatizados
+
 ### `v1.0.0` — Lançamento Oficial (Produção)
 
 - [ ] Congelar contratos v1 da API e publicar primeira release oficial de produção
