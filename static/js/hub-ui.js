@@ -307,6 +307,17 @@
       copiedMessage: "",
       copiedTimer: null,
       maxColors: MAX_PALETTE_COLORS,
+      assets: {
+        logo_dark: { url: "", saved: false, pendingName: "", objectUrl: null },
+        logo_light: { url: "", saved: false, pendingName: "", objectUrl: null },
+        favicon: { url: "", saved: false, pendingName: "", objectUrl: null },
+      },
+      removeModal: { open: false, asset: "", label: "" },
+      removingAsset: false,
+      deleteUrlTemplate: "",
+      toastMessage: "",
+      toastError: false,
+      toastTimer: null,
       roleOptions: [
         { value: "primary", label: "Primária" },
         { value: "accent", label: "Destaque" },
@@ -316,8 +327,23 @@
         { value: "custom", label: "Personalizada" },
       ],
       init() {
-        const d = this.$el.dataset;
+        this.rootEl = this.$el;
+        const d = this.rootEl.dataset;
         this.brandName = d.brandName || "VETTRYX Hub";
+        this.deleteUrlTemplate = d.assetDeleteUrlTemplate || "";
+
+        const savedUrls = {
+          logo_dark: d.logoDarkUrl || "",
+          logo_light: d.logoLightUrl || "",
+          favicon: d.faviconUrl || "",
+        };
+        Object.entries(savedUrls).forEach(([key, url]) => {
+          this.assets[key].url = url;
+          this.assets[key].saved = Boolean(url);
+        });
+        this.rootEl.querySelectorAll("[data-brand-asset-input]").forEach((input) => {
+          input.addEventListener("change", () => this.onAssetSelected(input));
+        });
         try {
           const parsed = JSON.parse(d.initialPalette || "[]");
           this.palette =
@@ -415,6 +441,75 @@
         this.copiedTimer = window.setTimeout(() => {
           this.copiedMessage = "";
         }, 2500);
+      },
+      showToast(message, isError = false) {
+        this.toastMessage = message;
+        this.toastError = isError;
+        if (this.toastTimer) window.clearTimeout(this.toastTimer);
+        this.toastTimer = window.setTimeout(() => {
+          this.toastMessage = "";
+        }, 4500);
+      },
+      onAssetSelected(input) {
+        const key = input.dataset.brandAssetInput;
+        const file = input.files?.[0];
+        if (!key || !this.assets[key] || !file) return;
+        if (this.assets[key].objectUrl) {
+          URL.revokeObjectURL(this.assets[key].objectUrl);
+        }
+        const objectUrl = URL.createObjectURL(file);
+        this.assets[key].objectUrl = objectUrl;
+        this.assets[key].url = objectUrl;
+        this.assets[key].pendingName = file.name;
+      },
+      askRemoveAsset(key, label) {
+        if (!this.assets[key]) return;
+        this.removeModal = { open: true, asset: key, label: label || key };
+      },
+      closeRemoveModal() {
+        if (this.removingAsset) return;
+        this.removeModal.open = false;
+      },
+      async confirmRemoveAsset() {
+        const key = this.removeModal.asset;
+        if (this.removingAsset || !key || !this.deleteUrlTemplate) return;
+        this.removingAsset = true;
+        const url = this.deleteUrlTemplate.replace("logo_dark", key);
+
+        try {
+          const response = await fetch(url, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+              "X-CSRFToken": getCookieValue("csrftoken"),
+              "X-Requested-With": "XMLHttpRequest",
+              Accept: "application/json",
+            },
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(data.detail || "Não foi possível remover a imagem.");
+          }
+
+          if (this.assets[key].objectUrl) {
+            URL.revokeObjectURL(this.assets[key].objectUrl);
+            this.assets[key].objectUrl = null;
+          }
+          this.assets[key].url = "";
+          this.assets[key].saved = false;
+          this.assets[key].pendingName = "";
+
+          const input = this.rootEl?.querySelector(`[data-brand-asset-input="${key}"]`);
+          if (input) input.value = "";
+
+          this.removeModal.open = false;
+          this.showToast(data.message || "Imagem removida com sucesso.");
+        } catch (err) {
+          this.removeModal.open = false;
+          this.showToast(err?.message || "Erro ao remover a imagem.", true);
+        } finally {
+          this.removingAsset = false;
+        }
       },
     }));
 
@@ -774,7 +869,7 @@
           this.previewUrl = "";
           this.hasSavedAvatar = false;
           this.pendingFileName = "";
-          const fileInput = this.$el.querySelector('input[type="file"][name="avatar"]');
+          const fileInput = this.$root.querySelector('input[type="file"][name="avatar"]');
           if (fileInput) fileInput.value = "";
 
           // Atualiza também a miniatura do avatar na topbar sem reload
@@ -807,6 +902,7 @@
       ];
 
       return {
+        formEl: null,
         isInternational: false,
         personType: "J",
         legalRepSameAsClient: false,
@@ -843,13 +939,14 @@
           return this.isPersonPF && this.legalRepSameAsClient;
         },
         init() {
-          const d = this.$el.dataset;
+          this.formEl = this.$el;
+          const d = this.formEl.dataset;
           this.cepUrlTemplate = d.cepUrlTemplate || "";
           this.addressSearchUrl = d.addressSearchUrl || "";
           this.contactDeleteUrlTemplate = d.contactDeleteUrlTemplate || "";
           this.formsetPrefix = d.formsetPrefix || "contacts";
 
-          const intlToggle = this.$el.querySelector('input[name="is_international"]');
+          const intlToggle = this.formEl.querySelector('input[name="is_international"]');
           if (intlToggle) {
             this.isInternational = Boolean(intlToggle.checked);
             intlToggle.addEventListener("change", () => {
@@ -858,21 +955,21 @@
             });
           }
 
-          const personSelect = this.$el.querySelector('select[name="person_type"]');
+          const personSelect = this.formEl.querySelector('select[name="person_type"]');
           if (personSelect) {
             this.personType = personSelect.value || "J";
             personSelect.addEventListener("change", () => {
               this.personType = personSelect.value || "J";
               if (!this.isPersonPF) {
                 this.legalRepSameAsClient = false;
-                const sameBox = this.$el.querySelector('input[name="legal_rep_same_as_client"]');
+                const sameBox = this.formEl.querySelector('input[name="legal_rep_same_as_client"]');
                 if (sameBox) sameBox.checked = false;
               }
               this.applyLegalRepSync();
             });
           }
 
-          const sameCheckbox = this.$el.querySelector('input[name="legal_rep_same_as_client"]');
+          const sameCheckbox = this.formEl.querySelector('input[name="legal_rep_same_as_client"]');
           if (sameCheckbox) {
             this.legalRepSameAsClient = Boolean(sameCheckbox.checked) && this.isPersonPF;
             sameCheckbox.addEventListener("change", () => {
@@ -882,7 +979,7 @@
           }
 
           MIRRORED_FIELDS.forEach(([srcName]) => {
-            const srcInput = this.$el.querySelector(`[name="${srcName}"]`);
+            const srcInput = this.formEl.querySelector(`[name="${srcName}"]`);
             if (srcInput) {
               srcInput.addEventListener("input", () => {
                 if (this.isLegalRepSynced) this.mirrorLegalRepValues();
@@ -893,18 +990,18 @@
             }
           });
 
-          const cepInput = this.$el.querySelector('[name="cep"]');
+          const cepInput = this.formEl.querySelector('[name="cep"]');
           if (cepInput) {
             cepInput.addEventListener("input", () => this.onCepInput());
             cepInput.addEventListener("blur", () => this.onCepBlur());
           }
 
-          const streetInput = this.$el.querySelector('[name="street"]');
+          const streetInput = this.formEl.querySelector('[name="street"]');
           if (streetInput) {
             streetInput.addEventListener("input", () => this.onStreetInput());
           }
 
-          this.$el.addEventListener("vettryx-request-delete-contact", (event) => {
+          this.formEl.addEventListener("vettryx-request-delete-contact", (event) => {
             const { row, contactId } = event.detail || {};
             if (row && contactId) {
               this.openDeleteContactModal(row, contactId);
@@ -912,12 +1009,12 @@
           });
 
           if (window.VettryxMasks && typeof window.VettryxMasks.syncInternationalMode === "function") {
-            window.VettryxMasks.syncInternationalMode(this.$el, this.isInternational);
+            window.VettryxMasks.syncInternationalMode(this.formEl, this.isInternational);
           }
           this.applyLegalRepSync();
         },
         onInternationalToggle() {
-          const countryInput = this.$el.querySelector('[name="country"]');
+          const countryInput = this.formEl.querySelector('[name="country"]');
           if (countryInput) {
             if (this.isInternational && countryInput.value.trim().toLowerCase() === "brasil") {
               countryInput.value = "";
@@ -931,7 +1028,7 @@
           this.lastLookedUpCep = "";
 
           if (window.VettryxMasks && typeof window.VettryxMasks.syncInternationalMode === "function") {
-            window.VettryxMasks.syncInternationalMode(this.$el, this.isInternational);
+            window.VettryxMasks.syncInternationalMode(this.formEl, this.isInternational);
           }
           if (this.isLegalRepSynced) {
             this.mirrorLegalRepValues();
@@ -939,13 +1036,13 @@
         },
         mirrorLegalRepValues() {
           MIRRORED_FIELDS.forEach(([srcName, dstName]) => {
-            const src = this.$el.querySelector(`[name="${srcName}"]`);
-            const dst = this.$el.querySelector(`[name="${dstName}"]`);
+            const src = this.formEl.querySelector(`[name="${srcName}"]`);
+            const dst = this.formEl.querySelector(`[name="${dstName}"]`);
             if (src && dst) {
               dst.value = src.value;
             }
           });
-          const roleInput = this.$el.querySelector('[name="legal_rep_role"]');
+          const roleInput = this.formEl.querySelector('[name="legal_rep_role"]');
           if (roleInput && !roleInput.value.trim()) {
             roleInput.value = "Titular / Contratante";
           }
@@ -956,7 +1053,7 @@
             this.mirrorLegalRepValues();
           }
           MIRRORED_FIELDS.forEach(([, dstName]) => {
-            const dst = this.$el.querySelector(`[name="${dstName}"]`);
+            const dst = this.formEl.querySelector(`[name="${dstName}"]`);
             if (dst instanceof HTMLInputElement) {
               dst.readOnly = synced;
               dst.classList.toggle("ui-input-synced", synced);
@@ -964,7 +1061,7 @@
           });
         },
         setFieldValue(fieldName, value, { allowEmpty = false } = {}) {
-          const input = this.$el.querySelector(`[name="${fieldName}"]`);
+          const input = this.formEl.querySelector(`[name="${fieldName}"]`);
           if (!input) return;
           let clean = value == null ? "" : String(value).trim();
           if (fieldName === "cep" && (clean === "00000-000" || clean === "00000000")) {
@@ -992,7 +1089,7 @@
         },
         onCepInput() {
           if (this.suppressCepAutoLookup || this.isInternational) return;
-          const cepInput = this.$el.querySelector('[name="cep"]');
+          const cepInput = this.formEl.querySelector('[name="cep"]');
           if (!cepInput) return;
           const digits = (cepInput.value || "").replace(/\D/g, "").slice(0, 8);
           if (digits.length === 8 && digits !== "00000000" && digits !== this.lastLookedUpCep) {
@@ -1003,7 +1100,7 @@
         },
         onCepBlur() {
           if (this.suppressCepAutoLookup || this.isInternational) return;
-          const cepInput = this.$el.querySelector('[name="cep"]');
+          const cepInput = this.formEl.querySelector('[name="cep"]');
           if (!cepInput) return;
           const digits = (cepInput.value || "").replace(/\D/g, "");
           if (digits.length === 8 && digits !== "00000000" && digits !== this.lastLookedUpCep) {
@@ -1012,7 +1109,7 @@
         },
         async lookupCep(force = true) {
           if (this.isInternational || this.loadingCep || !this.cepUrlTemplate) return;
-          const cepInput = this.$el.querySelector('[name="cep"]');
+          const cepInput = this.formEl.querySelector('[name="cep"]');
           if (!cepInput) return;
 
           const digits = (cepInput.value || "").replace(/\D/g, "");
@@ -1060,7 +1157,7 @@
             this.feedback = "Endereço preenchido automaticamente pelo CEP.";
             this.feedbackError = false;
 
-            const numberInput = this.$el.querySelector('[name="number"]');
+            const numberInput = this.formEl.querySelector('[name="number"]');
             if (numberInput) numberInput.focus();
           } catch (err) {
             this.feedback = err?.message || "Falha ao consultar CEP.";
@@ -1075,7 +1172,7 @@
         onStreetInput() {
           if (this.suppressStreetSearch) return;
           if (this.searchTimer) window.clearTimeout(this.searchTimer);
-          const streetInput = this.$el.querySelector('[name="street"]');
+          const streetInput = this.formEl.querySelector('[name="street"]');
           const query = (streetInput?.value || "").trim();
           if (query.length < 3) {
             this.suggestions = [];
@@ -1095,8 +1192,8 @@
           this.searchAbortController = new AbortController();
           this.searchingAddress = true;
 
-          const cityVal = (this.$el.querySelector('[name="city"]')?.value || "").trim();
-          const stateVal = (this.$el.querySelector('[name="state"]')?.value || "").trim();
+          const cityVal = (this.formEl.querySelector('[name="city"]')?.value || "").trim();
+          const stateVal = (this.formEl.querySelector('[name="state"]')?.value || "").trim();
           const params = new URLSearchParams({ q: query });
           if (cityVal) params.set("city", cityVal);
           if (stateVal) params.set("state", stateVal);
@@ -1150,7 +1247,7 @@
           this.feedback = "Endereço preenchido! Informe o número e complemento.";
           this.feedbackError = false;
 
-          const numberInput = this.$el.querySelector('[name="number"]');
+          const numberInput = this.formEl.querySelector('[name="number"]');
           if (numberInput) numberInput.focus();
         },
         closeSuggestions() {
@@ -1201,7 +1298,7 @@
 
             const rowEl = this.deleteTarget.rowEl;
             const removedLabel = `${this.deleteTarget.typeLabel}: ${this.deleteTarget.valueLabel}`;
-            const formEl = this.$el;
+            const formEl = this.formEl;
             this.deleteModalOpen = false;
 
             if (rowEl) {

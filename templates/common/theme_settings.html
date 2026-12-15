@@ -5,7 +5,23 @@
   x-data="vettryxThemeEditor"
   data-brand-name="{{ form.brand_name.value|default:brand_theme.brand_name }}"
   data-initial-palette="{{ initial_palette_json }}"
+  data-asset-delete-url-template="{% url 'common:theme_asset_delete' 'logo_dark' %}"
+  data-logo-dark-url="{% if object.logo_dark %}{{ object.logo_dark.url }}{% endif %}"
+  data-logo-light-url="{% if object.logo_light %}{{ object.logo_light.url }}{% endif %}"
+  data-favicon-url="{% if object.favicon %}{{ object.favicon.url }}{% endif %}"
 >
+  <!-- Toast de ações instantâneas (remoção de imagens) -->
+  <div
+    x-cloak
+    x-show="toastMessage"
+    x-transition
+    class="xl:col-span-3 flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm shadow-sm ui-card"
+    :class="toastError ? 'ui-badge-danger' : 'ui-badge-active'"
+    role="status"
+  >
+    <span x-text="toastMessage"></span>
+    <button type="button" @click="toastMessage = ''" class="opacity-70 hover:opacity-100">&times;</button>
+  </div>
   <!-- Coluna Principal: Editor de Paleta & Matriz Estilo Office -->
   <div class="xl:col-span-2 space-y-6">
     <div class="rounded-2xl p-6 shadow-sm ui-card">
@@ -171,31 +187,11 @@
           </div>
         </div>
 
-        <!-- Logos & Favicon -->
+        <!-- Logos & Favicon (remoção instantânea com modal) -->
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div class="rounded-xl p-3 ui-card-subtle">
-            <label for="{{ form.logo_dark.id_for_label }}" class="mb-1.5 block text-xs font-semibold">Logo (Fundos Escuros)</label>
-            {% if object.logo_dark %}
-              <img src="{{ object.logo_dark.url }}" alt="Logo escuro" class="mb-2 h-10 object-contain" />
-            {% endif %}
-            {{ form.logo_dark }}
-          </div>
-
-          <div class="rounded-xl p-3 ui-card-subtle">
-            <label for="{{ form.logo_light.id_for_label }}" class="mb-1.5 block text-xs font-semibold">Logo (Fundos Claros)</label>
-            {% if object.logo_light %}
-              <img src="{{ object.logo_light.url }}" alt="Logo claro" class="mb-2 h-10 object-contain" />
-            {% endif %}
-            {{ form.logo_light }}
-          </div>
-
-          <div class="rounded-xl p-3 ui-card-subtle">
-            <label for="{{ form.favicon.id_for_label }}" class="mb-1.5 block text-xs font-semibold">Favicon</label>
-            {% if object.favicon %}
-              <img src="{{ object.favicon.url }}" alt="Favicon" class="mb-2 h-8 w-8 object-contain" />
-            {% endif %}
-            {{ form.favicon }}
-          </div>
+          {% include "common/partials/brand_asset_card.html" with field=form.logo_dark key="logo_dark" label="Logo (Fundos Escuros)" preview_class="ui-preview-dark" %}
+          {% include "common/partials/brand_asset_card.html" with field=form.logo_light key="logo_light" label="Logo (Fundos Claros)" preview_class="ui-preview-light" %}
+          {% include "common/partials/brand_asset_card.html" with field=form.favicon key="favicon" label="Favicon" preview_class="ui-card" %}
         </div>
 
         <div>
@@ -271,8 +267,17 @@
       <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Preview ao Vivo</h3>
 
       <div class="rounded-xl p-4 ui-preview-dark">
-        <div class="flex items-center justify-between">
-          <span class="font-bold tracking-wide" x-text="brandName"></span>
+        <div class="flex items-center justify-between gap-3">
+          <span class="flex min-w-0 items-center gap-2">
+            <img
+              x-cloak
+              x-show="assets.logo_dark.url"
+              :src="assets.logo_dark.url"
+              alt="Logo"
+              class="h-7 max-w-[120px] object-contain"
+            />
+            <span class="truncate font-bold tracking-wide" x-text="brandName"></span>
+          </span>
           <span class="rounded-full px-2.5 py-0.5 text-xs font-bold ui-preview-badge">Ativo</span>
         </div>
         <p class="mt-2 text-xs opacity-80">Simulação de cabeçalho / sidebar com os tokens semânticos derivados da paleta.</p>
@@ -330,6 +335,49 @@
       <p class="text-[11px] ui-text-muted">
         API JSON disponível em <code>GET /api/v1/theme/</code> e CSS dinâmico em <code>GET /theme.css</code>.
       </p>
+    </div>
+  </div>
+
+  <!-- Modal de Confirmação — Remover Imagem da Marca -->
+  <div
+    x-cloak
+    x-show="removeModal.open"
+    x-transition.opacity
+    @keydown.escape.window="closeRemoveModal()"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 ui-modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="remove-brand-asset-title"
+  >
+    <div @click.outside="closeRemoveModal()" class="w-full max-w-md space-y-4 rounded-2xl p-6 shadow-2xl ui-card">
+      <div class="flex items-start gap-3">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ui-badge-danger">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+          </svg>
+        </span>
+        <div>
+          <h3 id="remove-brand-asset-title" class="text-base font-bold">Remover imagem?</h3>
+          <p class="mt-1 text-xs leading-relaxed ui-text-muted">
+            Tem certeza que deseja remover esta imagem (<strong x-text="removeModal.label"></strong>)?
+            A remoção será aplicada imediatamente.
+          </p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" @click="closeRemoveModal()" :disabled="removingAsset" class="rounded-xl px-4 py-2 text-xs font-medium ui-btn-ghost">
+          Cancelar
+        </button>
+        <button
+          type="button"
+          @click="confirmRemoveAsset()"
+          :disabled="removingAsset"
+          class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-danger disabled:opacity-50"
+          x-text="removingAsset ? 'Removendo...' : 'Sim, remover imagem'"
+        >
+          Sim, remover imagem
+        </button>
+      </div>
     </div>
   </div>
 </div>

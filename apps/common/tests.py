@@ -8,8 +8,10 @@ Suíte de testes para autenticação M2M (BearerLicenseAuthentication) e
 normalização semântica de contatos (AuxContactType / ContactBase).
 """
 
+import io
 import json
 import re
+import tempfile
 import tomllib
 import uuid
 from datetime import timedelta
@@ -18,10 +20,12 @@ from clients.models import Client, ClientContact
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from licenses.models import License
+from PIL import Image
 from releases.models import parse_semver
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -29,7 +33,10 @@ from rest_framework.test import APITestCase
 from common.changelog_data import (
     ALLOWED_NOTE_CATEGORIES,
     PLATFORM_RELEASES,
+    clear_changelog_cache,
     get_current_version,
+    get_platform_releases,
+    parse_changelog_markdown,
 )
 from common.color_engine import (
     DEFAULT_VETTRYX_PALETTE,
@@ -663,6 +670,86 @@ class PlatformChangelogAndWhatsNewTests(TestCase):
         # Abrir /changelog/ marca automaticamente a versão atual como lida
         state = UserChangelogState.objects.get(user=self.staff_user)
         self.assertEqual(state.last_seen_version, get_current_version())
+
+    def test_changelog_markdown_parser_channels_and_cache_invalidation(self):
+        sample_md = """# Changelog — Teste
+
+## [1.0.0] - 2027-01-10 — Lançamento Oficial
+> Primeira versão estável de produção.
+
+### Novidade
+- Contratos v1 congelados.
+
+## [0.16.0] - 2026-12-15 — Pré-lançamento
+> Melhorias finais antes da v1.
+
+### Correção
+- Corrige autocomplete de endereço.
+"""
+        parsed = parse_changelog_markdown(sample_md)
+        self.assertEqual(len(parsed), 2)
+        self.assertEqual(parsed[0]["version"], "1.0.0")
+        self.assertEqual(parsed[0]["channel"], "stable")
+        self.assertEqual(parsed[0]["notes"][0]["category"], "Novidade")
+        self.assertEqual(parsed[1]["version"], "0.16.0")
+        self.assertEqual(parsed[1]["channel"], "pre-release")
+        self.assertEqual(parsed[1]["notes"][0]["category"], "Correção")
+
+        clear_changelog_cache()
+        reloaded = get_platform_releases()
+        self.assertEqual(reloaded[0]["version"], get_current_version())
+
+    def test_brand_theme_asset_delete_api_removes_file_and_enforces_permissions(self):
+        img_buffer = io.BytesIO()
+        Image.new("RGB", (64, 64), color=(2, 48, 71)).save(img_buffer, format="PNG")
+        logo_file = SimpleUploadedFile(
+            "logo_dark_test.png",
+            img_buffer.getvalue(),
+            content_type="image/png",
+        )
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                theme = BrandTheme.objects.create(
+                    brand_name="Marca Assets",
+                    logo_dark=logo_file,
+                )
+                self.assertTrue(bool(theme.logo_dark))
+
+                # Tela /settings/theme/ não usa ClearableFileInput (-clear) e traz botão Remover
+                self.client.force_login(self.staff_user)
+                page_resp = self.client.get(reverse("common:theme_settings"))
+                self.assertEqual(page_resp.status_code, status.HTTP_200_OK)
+                self.assertContains(page_resp, 'data-remove-brand-asset="logo_dark"')
+                self.assertContains(page_resp, "Selecionar Imagem")
+                self.assertNotContains(page_resp, "logo_dark-clear")
+
+                # Campo inválido -> 400
+                bad_resp = self.client.post(
+                    reverse("common:theme_asset_delete", args=["brand_name"])
+                )
+                self.assertEqual(bad_resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+                # Usuário não-staff -> 403 (não remove a imagem)
+                non_staff = User.objects.create_user(username="theme_non_staff", is_staff=False)
+                self.client.force_login(non_staff)
+                forbidden_resp = self.client.post(
+                    reverse("common:theme_asset_delete", args=["logo_dark"])
+                )
+                self.assertEqual(forbidden_resp.status_code, status.HTTP_403_FORBIDDEN)
+                theme.refresh_from_db()
+                self.assertTrue(bool(theme.logo_dark))
+
+                # Staff remove imediatamente -> 200
+                self.client.force_login(self.staff_user)
+                ok_resp = self.client.post(
+                    reverse("common:theme_asset_delete", args=["logo_dark"])
+                )
+                self.assertEqual(ok_resp.status_code, status.HTTP_200_OK)
+                self.assertEqual(ok_resp.json()["status"], "ok")
+                self.assertEqual(ok_resp.json()["asset"], "logo_dark")
+                theme.refresh_from_db()
+                self.assertFalse(bool(theme.logo_dark))
 
 
 class FormattingTemplateFiltersTests(TestCase):

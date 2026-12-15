@@ -394,6 +394,38 @@ class BrandThemeResetView(StaffRequiredMixin, View):
         return redirect("common:theme_settings")
 
 
+class BrandThemeAssetDeleteAPIView(LoginRequiredMixin, View):
+    """
+    `POST /settings/theme/assets/<asset_field>/delete/`: remove imediatamente
+    Logo Escura, Logo Clara ou Favicon do tema ativo (arquivo + referência).
+    """
+
+    allowed_assets = ("logo_dark", "logo_light", "favicon")
+
+    def post(self, request, asset_field, *args, **kwargs):
+        if not request.user.is_staff:
+            return JsonResponse({"detail": "Acesso restrito à equipe administrativa."}, status=403)
+
+        if asset_field not in self.allowed_assets:
+            return JsonResponse({"detail": "Campo de imagem inválido."}, status=400)
+
+        theme = BrandTheme.objects.filter(is_active=True).first()
+        if theme is not None:
+            field_file = getattr(theme, asset_field)
+            if field_file:
+                field_file.delete(save=False)
+            setattr(theme, asset_field, None)
+            theme.save()
+
+        return JsonResponse(
+            {
+                "status": "ok",
+                "asset": asset_field,
+                "message": "Imagem removida com sucesso.",
+            }
+        )
+
+
 class PostLoginRedirectView(LoginRequiredMixin, View):
     """Roteia usuários pós-login: Staff -> Dashboard (/), Cliente -> Portal (/portal/)."""
 

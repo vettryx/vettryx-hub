@@ -22,4 +22,9 @@ urlpatterns = [
     path("changelog/ack/", views.ChangelogAckAPIView.as_view(), name="changelog_ack"),
     path("settings/theme/", views.BrandThemeUpdateView.as_view(), name="theme_settings"),
     path("settings/theme/reset/", views.BrandThemeResetView.as_view(), name="theme_reset"),
+    path(
+        "settings/theme/assets/<str:asset_field>/delete/",
+        views.BrandThemeAssetDeleteAPIView.as_view(),
+        name="theme_asset_delete",
+    ),
 ]

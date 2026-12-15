@@ -1,0 +1,42 @@
+<div class="space-y-3 rounded-xl p-3 ui-card-subtle">
+  <p class="text-xs font-semibold">{{ label }}</p>
+
+  <div class="flex h-20 items-center justify-center overflow-hidden rounded-lg px-2 {{ preview_class }}">
+    <img
+      x-cloak
+      x-show="assets.{{ key }}.url"
+      :src="assets.{{ key }}.url"
+      alt="{{ label }}"
+      class="max-h-full max-w-full object-contain"
+    />
+    <span x-show="!assets.{{ key }}.url" class="text-center text-[11px] opacity-70">
+      Nenhuma imagem cadastrada
+    </span>
+  </div>
+
+  <p x-cloak x-show="assets.{{ key }}.pendingName" class="text-[11px] ui-text-secondary">
+    Nova imagem: <span class="font-semibold" x-text="assets.{{ key }}.pendingName"></span>
+    &mdash; salve para aplicar.
+  </p>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <label
+      for="{{ field.id_for_label }}"
+      class="cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold ui-btn-secondary"
+    >
+      Selecionar Imagem
+    </label>
+    {{ field }}
+    <button
+      type="button"
+      x-cloak
+      x-show="assets.{{ key }}.saved"
+      data-remove-brand-asset="{{ key }}"
+      @click="askRemoveAsset('{{ key }}', '{{ label }}')"
+      class="rounded-xl px-3 py-1.5 text-xs font-semibold ui-btn-danger"
+    >
+      Remover
+    </button>
+  </div>
+  {% for error in field.errors %}<p class="text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+</div>

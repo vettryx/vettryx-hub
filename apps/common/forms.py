@@ -43,9 +43,27 @@ class BrandThemeForm(forms.ModelForm):
         widgets = {
             "brand_name": forms.TextInput(attrs={"class": INPUT_CLASSES}),
             "default_mode": forms.Select(attrs={"class": INPUT_CLASSES}),
-            "logo_light": forms.ClearableFileInput(attrs={"class": FILE_CLASSES}),
-            "logo_dark": forms.ClearableFileInput(attrs={"class": FILE_CLASSES}),
-            "favicon": forms.ClearableFileInput(attrs={"class": FILE_CLASSES}),
+            "logo_light": forms.FileInput(
+                attrs={
+                    "class": "sr-only",
+                    "accept": "image/*",
+                    "data-brand-asset-input": "logo_light",
+                }
+            ),
+            "logo_dark": forms.FileInput(
+                attrs={
+                    "class": "sr-only",
+                    "accept": "image/*",
+                    "data-brand-asset-input": "logo_dark",
+                }
+            ),
+            "favicon": forms.FileInput(
+                attrs={
+                    "class": "sr-only",
+                    "accept": "image/*,.ico",
+                    "data-brand-asset-input": "favicon",
+                }
+            ),
             "notes": forms.Textarea(attrs={"class": INPUT_CLASSES, "rows": 3}),
         }
 
