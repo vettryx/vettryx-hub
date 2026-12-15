@@ -1,5 +1,13 @@
 # Roadmap — VETTRYX Hub
 
+## Ecossistema Oficial VETTRYX Tech
+
+O ecossistema é estruturado em uma tríade complementar:
+
+- **VETTRYX Hub** (*Control Plane*): gestão centralizada de clientes, licenças, *feature toggles*, telemetria, releases com SHA-256, Portal do Cliente e temas White-Label.
+- **VETTRYX WP Core** (*WordPress*): núcleo de plugins WordPress acoplado ao Hub via API v1 (licenciamento, heartbeat, telemetria e auto-update em 1 clique).
+- **VETTRYX OS** (*Plataforma Python/Django*): plataforma modular SaaS em Python/Django (a partir da RN Pinturas) acoplada ao Hub via `VettryxHubClient`.
+
 ## Política de Versionamento (SemVer)
 
 Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita de pré-lançamento:
@@ -51,6 +59,12 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 - [x] Ativar 2FA (`django-two-factor-auth`), revisar headers de segurança, CORS e rate limiting
 - [x] Executar testes ponta a ponta de instalação limpa e atualização automática
 - [x] Finalizar documentação técnica e `README.md`
+
+### `v0.7.0` — Portal do Cliente (Concluída)
+
+- [x] Criar app `portal` (`ClientUser`) com vínculo Usuário ↔ Cliente e papéis (`owner` / `member`)
+- [x] Implementar isolamento rigoroso Staff vs. Cliente (`StaffRequiredMixin`, `PortalClientRequiredMixin`, proteção Anti-IDOR e roteamento pós-login)
+- [x] Construir interface White-Label do Portal (`/portal/`) com Dashboard isolado, detalhe de licença, revelação/rotação segura de `api_key`, vitrine de expansão e gestão de acessos pelo Staff
 
 ### `v1.0.0` — Lançamento Oficial (Produção)
 

@@ -1,6 +1,12 @@
 # VETTRYX Hub
 
-Painel central (*Control Plane*) e API RESTful de gestão SaaS da **VETTRYX Tech** para licenciamento de sistemas, *feature toggles* por cliente, central de releases com auto-update validado por SHA-256, telemetria remota, interface web White-Label e instalador gráfico Zero-Terminal.
+Painel central (*Control Plane*) e API RESTful de gestão SaaS da **VETTRYX Tech** para licenciamento de sistemas, *feature toggles* por cliente, central de releases com auto-update validado por SHA-256, telemetria remota, Portal do Cliente multi-tenant, interface web White-Label e instalador gráfico Zero-Terminal.
+
+### Tríade do Ecossistema VETTRYX
+
+- **VETTRYX Hub** (*Control Plane*): painel administrativo, API M2M v1, Central de Releases, Portal do Cliente (`/portal/`) e motor White-Label.
+- **VETTRYX WP Core** (*WordPress*): ecossistema de plugins WordPress integrado via contrato v1 (`integrations/wp_core_contract.md`).
+- **VETTRYX OS** (*Plataforma Python/Django*): produtos e ERPs SaaS em Python/Django (como RN Pinturas) integrados via `VettryxHubClient` (`integrations/django_client/`).
 
 ---
 
@@ -17,6 +23,7 @@ Todos os aplicativos locais residem em `apps/` (adicionado ao `sys.path` em `vet
 | **`releases`** | Central de releases SemVer 2.0, upload de pacotes (`.zip`, `.tar.gz`, `.tgz`), checksum SHA-256 automático, streaming autenticado e auditoria imutável (`ReleaseDownloadLog`) |
 | **`telemetry`** | Ingestão e visualização somente leitura de eventos/erros remotos com inspeção de payload JSON |
 | **`installer`** | Setup Wizard gráfico Zero-Terminal (`/setup/`) com `SetupRequiredMiddleware` e persistência atômica em `config/instance.json` |
+| **`portal`** | Portal do Cliente multi-tenant (`/portal/`) com vínculo `ClientUser` (`owner`/`member`), isolamento Anti-IDOR, `api_key` mascarada, vitrine de expansão e gestão de acessos pelo Staff |
 
 ---
 
