@@ -143,6 +143,7 @@ class ModuleDetailView(CommonDetailView):
             "addons__platform",
             "addons__module_type",
             "releases",
+            "audit_events",
         )
 
     def get_context_data(self, **kwargs):

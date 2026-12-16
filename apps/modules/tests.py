@@ -8,16 +8,19 @@ Suíte de testes para regras do catálogo de módulos.
 """
 
 import hashlib
+import importlib
 import json
 import tempfile
 from unittest.mock import MagicMock, patch
 
 from common.models import AuxModuleType, AuxPlatform
+from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 from releases.models import Release
 from rest_framework import status
 
@@ -285,6 +288,8 @@ class ModuleModelTests(TestCase):
                 "zipball_url": "https://api.github.com/repos/vettryx/vettryx-wp-core/zipball/v2.1.0",
             }
         ]
+        mock_empty_tags = MagicMock(status_code=200, headers={})
+        mock_empty_tags.json.return_value = []
         mock_zip = MagicMock(status_code=200, content=b"PK\x03\x04github-release-v2.1.0")
 
         with tempfile.TemporaryDirectory() as tmp_media:
@@ -292,7 +297,7 @@ class ModuleModelTests(TestCase):
                 override_settings(MEDIA_ROOT=tmp_media),
                 patch(
                     "modules.services.requests.get",
-                    side_effect=[mock_repo, mock_release, mock_zip],
+                    side_effect=[mock_repo, mock_release, mock_empty_tags, mock_zip],
                 ),
             ):
                 sync_resp = self.client.post(
@@ -444,6 +449,9 @@ class ModuleModelTests(TestCase):
         zip_beta = b"PK\x03\x04wp-core-1.2.0-beta.1"
         zip_090 = b"PK\x03\x04wp-core-0.9.0"
 
+        mock_empty_tags = MagicMock(status_code=200, headers={})
+        mock_empty_tags.json.return_value = []
+
         with tempfile.TemporaryDirectory() as tmp_media:
             with (
                 override_settings(MEDIA_ROOT=tmp_media),
@@ -453,6 +461,7 @@ class ModuleModelTests(TestCase):
                         mock_repo,
                         mock_page_1,
                         mock_page_2,
+                        mock_empty_tags,
                         MagicMock(status_code=200, content=zip_120),
                         MagicMock(status_code=200, content=zip_beta),
                         MagicMock(status_code=200, content=zip_090),
@@ -503,7 +512,7 @@ class ModuleModelTests(TestCase):
                 override_settings(MEDIA_ROOT=tmp_media),
                 patch(
                     "modules.services.requests.get",
-                    side_effect=[mock_repo, mock_page_1_updated, mock_page_2],
+                    side_effect=[mock_repo, mock_page_1_updated, mock_page_2, mock_empty_tags],
                 ) as mock_get,
             ):
                 second_result = sync_module_from_github(self.wp_core)
@@ -512,7 +521,7 @@ class ModuleModelTests(TestCase):
             self.assertEqual(second_result["releases_imported"], 0)
             self.assertEqual(second_result["releases_updated"], 1)
             self.assertEqual(Release.objects.filter(module=self.wp_core).count(), 3)
-            self.assertEqual(mock_get.call_count, 3)
+            self.assertEqual(mock_get.call_count, 4)
             rel_120.refresh_from_db()
             self.assertIn("revisada", rel_120.changelog)
             self.assertEqual(rel_120.sha256, hashlib.sha256(zip_120).hexdigest())
@@ -565,6 +574,8 @@ class ModuleModelTests(TestCase):
             },
         ]
 
+        mock_empty_tags = MagicMock(status_code=200, headers={})
+        mock_empty_tags.json.return_value = []
         zip_050 = b"PK\x03\x04zipball-0.5.0"
         zip_100 = b"PK\x03\x04private-asset-1.0.0"
 
@@ -576,6 +587,7 @@ class ModuleModelTests(TestCase):
                     side_effect=[
                         mock_repo,
                         mock_releases,
+                        mock_empty_tags,
                         MagicMock(status_code=200, content=zip_050),
                         MagicMock(status_code=404, content=b""),
                         MagicMock(status_code=200, content=zip_100),
@@ -665,6 +677,9 @@ class ModuleModelTests(TestCase):
             }
         ]
 
+        mock_empty_tags = MagicMock(status_code=200, headers={})
+        mock_empty_tags.json.return_value = []
+
         with tempfile.TemporaryDirectory() as tmp_media:
             with (
                 override_settings(MEDIA_ROOT=tmp_media),
@@ -673,9 +688,11 @@ class ModuleModelTests(TestCase):
                     side_effect=[
                         mock_core_repo,
                         mock_core_rels,
+                        mock_empty_tags,
                         MagicMock(status_code=200, content=b"PK\x03\x04core"),
                         mock_child_repo,
                         mock_child_rels,
+                        mock_empty_tags,
                         MagicMock(status_code=200, content=b"PK\x03\x04addon"),
                     ],
                 ),
@@ -801,3 +818,127 @@ class ModuleModelTests(TestCase):
         self.assertContains(detail_resp, "Histórico do Módulo")
         self.assertContains(detail_resp, "Auditoria técnica recebida via CI/CD")
         self.assertContains(detail_resp, "Release v1.0.0 (stable) publicada via CI/CD")
+
+    def test_github_sync_imports_plain_git_tags_without_formal_releases_and_survives_storage_error(
+        self,
+    ):
+        self.wp_core.repository_url = "https://github.com/vettryx/vettryx-wp-core"
+        self.wp_core.save(update_fields=["repository_url"])
+
+        mock_repo = MagicMock(status_code=200)
+        mock_repo.json.return_value = {
+            "html_url": "https://github.com/vettryx/vettryx-wp-core",
+            "description": "Core WP",
+            "language": "PHP",
+        }
+        mock_releases = MagicMock(status_code=200, headers={})
+        mock_releases.json.return_value = [
+            {
+                "tag_name": "v0.8.0",
+                "body": "- Release formal",
+                "prerelease": False,
+                "draft": False,
+                "published_at": "2026-08-01T10:00:00Z",
+                "assets": [],
+                "zipball_url": "https://api.github.com/zip/v0.8.0",
+            }
+        ]
+        mock_tags = MagicMock(status_code=200, headers={})
+        mock_tags.json.return_value = [
+            {"name": "v0.8.0", "zipball_url": "https://api.github.com/zip/tag-v0.8.0"},
+            {"name": "v0.7.0", "zipball_url": "https://api.github.com/zip/tag-v0.7.0"},
+            {"name": "v0.1.0", "zipball_url": "https://api.github.com/zip/tag-v0.1.0"},
+        ]
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with (
+                override_settings(MEDIA_ROOT=tmp_media),
+                patch(
+                    "modules.services.requests.get",
+                    side_effect=[
+                        mock_repo,
+                        mock_releases,
+                        mock_tags,
+                        MagicMock(status_code=200, content=b"PK\x03\x04zip-0.8.0"),
+                        MagicMock(status_code=200, content=b"PK\x03\x04zip-0.7.0"),
+                        MagicMock(status_code=200, content=b"PK\x03\x04zip-0.1.0"),
+                    ],
+                ),
+                patch(
+                    "django.db.models.fields.files.FieldFile.save",
+                    side_effect=[None, None, OSError("SFTP offline")],
+                ),
+            ):
+                result = sync_module_from_github(self.wp_core, actor="andre")
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["releases_imported"], 3)
+        self.assertEqual(result["release_version"], "0.8.0")
+        self.assertEqual(self.wp_core.latest_release.version, "0.8.0")
+        self.assertEqual(Release.objects.filter(module=self.wp_core).count(), 3)
+
+        rel_010 = Release.objects.get(module=self.wp_core, version="0.1.0")
+        self.assertFalse(bool(rel_010.package_file))
+        self.assertEqual(rel_010.sha256, "")
+        self.assertEqual(rel_010.file_size, 0)
+        self.assertTrue(
+            ModuleAuditEvent.objects.filter(
+                module=self.wp_core,
+                event_type=ModuleAuditEvent.EventType.GITHUB_SYNC,
+                actor="andre",
+            ).exists()
+        )
+
+    def test_github_sync_records_audit_event_on_api_failure(self):
+        self.wp_core.repository_url = "https://github.com/vettryx/inexistente"
+        self.wp_core.save(update_fields=["repository_url"])
+
+        mock_404 = MagicMock(status_code=404)
+        with patch("modules.services.requests.get", return_value=mock_404):
+            result = sync_module_from_github(self.wp_core, actor="andre")
+
+        self.assertFalse(result["ok"])
+        event = ModuleAuditEvent.objects.filter(
+            module=self.wp_core,
+            event_type=ModuleAuditEvent.EventType.GITHUB_SYNC,
+            title="Sincronização com GitHub falhou",
+            actor="andre",
+        ).first()
+        self.assertIsNotNone(event)
+        self.assertIn("404", event.details)
+
+    def test_backfill_migration_populates_audit_events_idempotently(self):
+        mod = Module.objects.create(
+            name="Modulo Legado",
+            platform=self.platform_wp,
+            module_type=self.core_type,
+            slug="modulo-legado",
+            repository_url="https://github.com/vettryx/modulo-legado",
+            metadata_synced_at=timezone.now(),
+        )
+        Release.objects.create(
+            module=mod,
+            version="0.9.0",
+            channel=Release.Channel.STABLE,
+            is_published=True,
+        )
+        ModuleAuditEvent.objects.filter(module=mod).delete()
+
+        migration_mod = importlib.import_module("modules.migrations.0007_populate_module_audit_events")
+        migration_mod.populate_initial_module_audit_events(django_apps, None)
+
+        first_count = ModuleAuditEvent.objects.filter(module=mod).count()
+        self.assertEqual(first_count, 3)
+        self.assertTrue(
+            ModuleAuditEvent.objects.filter(module=mod, event_type="created").exists()
+        )
+        self.assertTrue(
+            ModuleAuditEvent.objects.filter(module=mod, event_type="github_sync").exists()
+        )
+        self.assertTrue(
+            ModuleAuditEvent.objects.filter(module=mod, event_type="release_published").exists()
+        )
+
+        # Segunda execução deve ser idempotente (zero duplicatas)
+        migration_mod.populate_initial_module_audit_events(django_apps, None)
+        self.assertEqual(ModuleAuditEvent.objects.filter(module=mod).count(), first_count)

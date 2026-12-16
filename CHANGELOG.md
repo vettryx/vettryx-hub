@@ -10,6 +10,20 @@ Histórico oficial da série ativa (`1.x.x`) da **VETTRYX Hub**.
 
 Nenhuma alteração pendente de publicação.
 
+## [1.0.3] - 2026-12-16 — Importação de Tags Históricas do GitHub, Resiliência de Persistência & Backfill de Eventos
+
+> Corrige a importação de tags Git históricas sem release formal no GitHub, blinda a persistência contra falhas de storage e popula o `Histórico do Módulo` para módulos e releases pré-existentes.
+
+### Correção
+
+- Incluída paginação de `/repos/{owner}/{repo}/tags?per_page=100` em `sync_module_from_github` para importar tags SemVer antigas (`v0.1.0` em diante) mesmo quando não possuem objeto Release formal no GitHub.
+- Adicionado tratamento seguro de falhas de armazenamento (`_attach_package_safely`) e isolamento por release para garantir que todas as versões históricas sejam gravadas com valores válidos mesmo sem pacote `.zip`.
+- Garantido registro automático de eventos `ModuleAuditEvent` tanto no sucesso quanto em falhas de conexão/API da sincronização com o GitHub.
+
+### Melhoria
+
+- Adicionada data migration idempotente (`0007_populate_module_audit_events`) populando eventos iniciais (`created`, `github_sync`, `metadata_sync`, `release_published`) para módulos e releases já existentes no banco.
+
 ## [1.0.2] - 2026-12-16 — Histórico Completo do Módulo, Sincronização Integral de Releases & Herança para Addons
 
 > Garante a importação integral de todas as releases históricas do GitHub (inclusive em repositórios privados ou sem asset `.zip`), propaga sincronização e exibe releases herdadas em módulos Addon Filho, e introduz a linha do tempo de auditoria `Histórico do Módulo`.

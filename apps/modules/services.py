@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 GITHUB_API_BASE = "https://api.github.com"
 GITHUB_API_TIMEOUT_SECONDS = 8
+GITHUB_DOWNLOAD_TIMEOUT_SECONDS = 15
 GITHUB_RELEASES_PER_PAGE = 100
 GITHUB_MAX_RELEASE_PAGES = 50
 HTTP_OK = 200
@@ -197,7 +198,7 @@ def extract_github_owner_repo(repository_url: str) -> tuple[str, str] | None:
 def _build_github_headers() -> dict[str, str]:
     headers = {
         "Accept": "application/vnd.github+json",
-        "User-Agent": "VETTRYX-Hub/1.0.2",
+        "User-Agent": "VETTRYX-Hub/1.0.3",
     }
     token = getattr(settings, "GITHUB_TOKEN", "") or ""
     if token:
@@ -243,17 +244,14 @@ def _fetch_github_json(url: str, headers: dict[str, str]) -> tuple[int | None, d
         return None, None
 
 
-def _fetch_all_github_releases(
-    owner: str,
-    repo: str,
+def _fetch_github_paginated_list(
+    initial_url: str,
     headers: dict[str, str],
     max_pages: int = GITHUB_MAX_RELEASE_PAGES,
 ) -> list[dict[str, Any]]:
-    """Pagina todas as releases do repositório via GitHub API seguindo `Link: rel=\"next\"`."""
-    all_releases: list[dict[str, Any]] = []
-    next_url: str | None = (
-        f"{GITHUB_API_BASE}/repos/{owner}/{repo}/releases?per_page={GITHUB_RELEASES_PER_PAGE}"
-    )
+    """Pagina listas da API do GitHub seguindo o header `Link: rel=\"next\"`."""
+    all_items: list[dict[str, Any]] = []
+    next_url: str | None = initial_url
 
     for _ in range(max_pages):
         if not next_url:
@@ -271,12 +269,76 @@ def _fetch_all_github_releases(
         if not isinstance(page_data, list):
             break
 
-        all_releases.extend(item for item in page_data if isinstance(item, dict))
+        all_items.extend(item for item in page_data if isinstance(item, dict))
         resp_headers = getattr(resp, "headers", None)
         link_header = resp_headers.get("Link") if hasattr(resp_headers, "get") else None
         next_url = _extract_next_link(link_header)
 
-    return all_releases
+    return all_items
+
+
+def _fetch_all_github_releases(
+    owner: str,
+    repo: str,
+    headers: dict[str, str],
+    max_pages: int = GITHUB_MAX_RELEASE_PAGES,
+) -> list[dict[str, Any]]:
+    """Pagina todas as releases formais do repositório via GitHub API."""
+    url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/releases?per_page={GITHUB_RELEASES_PER_PAGE}"
+    return _fetch_github_paginated_list(url, headers, max_pages=max_pages)
+
+
+def _fetch_all_github_tags(
+    owner: str,
+    repo: str,
+    headers: dict[str, str],
+    max_pages: int = GITHUB_MAX_RELEASE_PAGES,
+) -> list[dict[str, Any]]:
+    """Pagina todas as tags Git do repositório (inclusive tags sem release formal)."""
+    url = f"{GITHUB_API_BASE}/repos/{owner}/{repo}/tags?per_page={GITHUB_RELEASES_PER_PAGE}"
+    return _fetch_github_paginated_list(url, headers, max_pages=max_pages)
+
+
+def _merge_releases_and_tags(
+    raw_releases: list[dict[str, Any]],
+    raw_tags: list[dict[str, Any]],
+    owner: str,
+    repo: str,
+) -> list[dict[str, Any]]:
+    """Combina releases formais com tags SemVer que ainda não possuem objeto Release."""
+    combined = list(raw_releases)
+    seen_versions: set[str] = set()
+    for rel in raw_releases:
+        ver = str(rel.get("tag_name") or "").strip().lstrip("vV")
+        if ver:
+            seen_versions.add(ver)
+
+    for tag in raw_tags:
+        tag_name = str(tag.get("name") or "").strip()
+        version = tag_name.lstrip("vV")
+        if not version or version in seen_versions:
+            continue
+        try:
+            parse_semver(version)
+        except ValueError:
+            continue
+        seen_versions.add(version)
+        combined.append(
+            {
+                "tag_name": tag_name,
+                "body": "",
+                "prerelease": "-" in version,
+                "draft": False,
+                "published_at": None,
+                "assets": [],
+                "zipball_url": str(
+                    tag.get("zipball_url")
+                    or f"{GITHUB_API_BASE}/repos/{owner}/{repo}/zipball/{tag_name}"
+                ),
+            }
+        )
+
+    return combined
 
 
 def _build_github_download_candidates(
@@ -322,7 +384,7 @@ def _download_github_release_artifact(
             pkg_resp = requests.get(
                 url,
                 headers=req_headers,
-                timeout=GITHUB_API_TIMEOUT_SECONDS,
+                timeout=GITHUB_DOWNLOAD_TIMEOUT_SECONDS,
                 allow_redirects=True,
             )
             if pkg_resp.status_code == HTTP_OK and pkg_resp.content:
@@ -364,6 +426,27 @@ def _update_existing_github_release(
     return True
 
 
+def _attach_package_safely(release: Release, filename: str, package_bytes: bytes) -> bool:
+    """Anexa o pacote na Release tratando falhas de storage para não abortar a gravação."""
+    if not package_bytes or not filename:
+        return False
+    try:
+        release.package_file.save(filename, ContentFile(package_bytes), save=False)
+    except Exception as exc:
+        logger.warning(
+            "Falha de storage ao salvar pacote %s da release %s v%s (%s); mantendo registro histórico sem arquivo.",
+            filename,
+            release.module.slug,
+            release.version,
+            exc,
+        )
+        release.package_file = None
+        release.sha256 = ""
+        release.file_size = 0
+        return False
+    return True
+
+
 def _sync_single_github_release(
     module: Module,
     rel_data: dict[str, Any],
@@ -399,8 +482,7 @@ def _sync_single_github_release(
             pkg_bytes, filename = _download_github_release_artifact(
                 rel_data, module.slug, version, headers
             )
-            if pkg_bytes and filename:
-                existing.package_file.save(filename, ContentFile(pkg_bytes), save=False)
+            if _attach_package_safely(existing, filename, pkg_bytes):
                 existing.save()
                 changed = True
         return version, ("updated" if changed else "unchanged")
@@ -417,8 +499,7 @@ def _sync_single_github_release(
         published_at=published_at,
         idle=False,
     )
-    if package_bytes and filename:
-        release.package_file.save(filename, ContentFile(package_bytes), save=False)
+    _attach_package_safely(release, filename, package_bytes)
     release.save()
     return version, "imported"
 
@@ -429,15 +510,28 @@ def _sync_github_releases(
     repo: str,
     headers: dict[str, str],
 ) -> dict[str, Any]:
-    """Importa e atualiza de forma idempotente todas as releases publicadas do GitHub."""
+    """Importa e atualiza de forma idempotente todas as releases e tags SemVer do GitHub."""
     raw_releases = _fetch_all_github_releases(owner, repo, headers)
+    raw_tags = _fetch_all_github_tags(owner, repo, headers)
+    combined = _merge_releases_and_tags(raw_releases, raw_tags, owner, repo)
+
     imported_count = 0
     updated_count = 0
-    latest_version: str | None = None
-    latest_semver = None
+    failed_count = 0
 
-    for rel_data in raw_releases:
-        version, outcome = _sync_single_github_release(module, rel_data, headers)
+    for rel_data in combined:
+        try:
+            version, outcome = _sync_single_github_release(module, rel_data, headers)
+        except Exception as exc:
+            failed_count += 1
+            logger.warning(
+                "Falha ao persistir release %s do módulo %s: %s",
+                rel_data.get("tag_name"),
+                module.slug,
+                exc,
+            )
+            continue
+
         if version is None:
             continue
         if outcome == "imported":
@@ -445,16 +539,16 @@ def _sync_github_releases(
         elif outcome == "updated":
             updated_count += 1
 
-        parsed_ver = parse_semver(version)
-        if latest_semver is None or parsed_ver > latest_semver:
-            latest_semver = parsed_ver
-            latest_version = version
+    if hasattr(module, "_prefetched_objects_cache"):
+        module._prefetched_objects_cache.pop("releases", None)
+    latest_rel = module.latest_release
 
     return {
         "imported": imported_count,
         "updated": updated_count,
+        "failed": failed_count,
         "total": imported_count + updated_count,
-        "latest_version": latest_version,
+        "latest_version": latest_rel.version if latest_rel else None,
     }
 
 
@@ -527,6 +621,29 @@ def _propagate_github_sync_to_children(module: Module, *, actor: str) -> int:
     return children_synced
 
 
+def _fail_github_sync(
+    module: Module,
+    message: str,
+    *,
+    actor: str,
+) -> dict[str, Any]:
+    record_module_event(
+        module,
+        ModuleAuditEvent.EventType.GITHUB_SYNC,
+        title="Sincronização com GitHub falhou",
+        details=message,
+        actor=actor,
+    )
+    return {
+        "ok": False,
+        "message": message,
+        "release_imported": False,
+        "releases_imported": 0,
+        "releases_updated": 0,
+        "children_synced": 0,
+    }
+
+
 def sync_module_from_github(
     module: Module,
     *,
@@ -535,7 +652,7 @@ def sync_module_from_github(
 ) -> dict[str, Any]:
     """
     Sincroniza metadados do repositório GitHub, importa/atualiza todas as releases
-    publicadas de forma idempotente, registra evento em ModuleAuditEvent e propaga
+    e tags SemVer de forma idempotente, registra evento em ModuleAuditEvent e propaga
     para addons filhos com repositório próprio.
     """
     target_url = (module.repository_url or "").strip() or (
@@ -543,44 +660,36 @@ def sync_module_from_github(
     )
     owner_repo = extract_github_owner_repo(target_url)
     if owner_repo is None:
-        return {
-            "ok": False,
-            "message": "Informe uma URL válida do GitHub (ex.: https://github.com/vettryx/repo) antes de sincronizar.",
-            "release_imported": False,
-            "releases_imported": 0,
-            "releases_updated": 0,
-            "children_synced": 0,
-        }
+        return _fail_github_sync(
+            module,
+            "Informe uma URL válida do GitHub (ex.: https://github.com/vettryx/repo) antes de sincronizar.",
+            actor=actor,
+        )
 
     owner, repo = owner_repo
     headers = _build_github_headers()
     status_code, repo_data = _fetch_github_json(f"{GITHUB_API_BASE}/repos/{owner}/{repo}", headers)
     if status_code is None:
-        return {
-            "ok": False,
-            "message": "Falha de conexão com a API do GitHub. Tente novamente em instantes.",
-            "release_imported": False,
-            "releases_imported": 0,
-            "releases_updated": 0,
-            "children_synced": 0,
-        }
+        return _fail_github_sync(
+            module,
+            "Falha de conexão com a API do GitHub. Tente novamente em instantes.",
+            actor=actor,
+        )
     if status_code != HTTP_OK or not repo_data:
-        return {
-            "ok": False,
-            "message": (
+        return _fail_github_sync(
+            module,
+            (
                 f"GitHub retornou HTTP {status_code} ao consultar {owner}/{repo}. "
                 "Verifique a URL ou configure GITHUB_TOKEN para repositórios privados."
             ),
-            "release_imported": False,
-            "releases_imported": 0,
-            "releases_updated": 0,
-            "children_synced": 0,
-        }
+            actor=actor,
+        )
 
     _apply_github_repo_fields(module, repo_data, target_url)
     summary = _sync_github_releases(module, owner, repo, headers)
     imported = summary["imported"]
     updated = summary["updated"]
+    failed = summary["failed"]
     latest_version = summary["latest_version"]
 
     stack_lang = (module.tech_stack or {}).get("language") if isinstance(module.tech_stack, dict) else ""
@@ -589,6 +698,8 @@ def sync_module_from_github(
         f"Importadas: {imported}",
         f"Atualizadas: {updated}",
     ]
+    if failed:
+        detail_parts.append(f"Avisos: {failed}")
     if latest_version:
         detail_parts.append(f"Última versão: v{latest_version}")
     if stack_lang:
