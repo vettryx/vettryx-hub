@@ -29,6 +29,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from releases.models import Release, ReleaseDownloadLog, parse_semver
+from releases.templatetags.release_extras import render_release_inline, render_release_notes
 
 User = get_user_model()
 
@@ -532,3 +533,78 @@ class ReleasePublishCIAPITests(TempMediaMixin, APITestCase):
             rel = Release.objects.get()
             self.assertEqual(rel.sha256, expected_new_hash)
             self.assertIn("hotfix", rel.changelog)
+
+
+class ReleaseNotesRenderFilterTests(TempMediaMixin, TestCase):
+    """Cobre conversão segura de Markdown para HTML nas notas de release e proteção XSS."""
+
+    def test_render_release_notes_converts_markdown_and_blocks_xss(self):
+        md_text = (
+            "### Novidades\n"
+            "#### Subseção\n"
+            "- Suporte a **negrito**, `codigo_inline` e [Docs](https://vettryx.com.br)\n"
+            "* Outro item com `<script>alert(1)</script>`\n"
+            "> Nota importante\n"
+            "Texto com <script>alert('xss')</script> e <img src=x onerror=alert(1)> "
+            "e [link ruim](javascript:alert(1))"
+        )
+        rendered = str(render_release_notes(md_text))
+
+        self.assertIn('<h3 class="ui-md-h3">Novidades</h3>', rendered)
+        self.assertIn('<h4 class="ui-md-h4">Subseção</h4>', rendered)
+        self.assertIn('<ul class="ui-md-list">', rendered)
+        self.assertIn("<strong>negrito</strong>", rendered)
+        self.assertIn('<code class="ui-md-code">codigo_inline</code>', rendered)
+        self.assertIn(
+            '<a href="https://vettryx.com.br" target="_blank" rel="noopener noreferrer" class="ui-md-link">Docs</a>',
+            rendered,
+        )
+        self.assertIn('<blockquote class="ui-md-quote">Nota importante</blockquote>', rendered)
+
+        # Nenhum style inline e nenhuma tag/link XSS executável
+        self.assertNotIn("style=", rendered)
+        self.assertNotIn("<script>", rendered)
+        self.assertNotIn("<img ", rendered)
+        self.assertNotIn('href="javascript:', rendered)
+        self.assertIn("&lt;script&gt;alert(&#x27;xss&#x27;)&lt;/script&gt;", rendered)
+
+        inline_html = str(
+            render_release_inline("Texto **seguro** com `cmd` e <script>x</script>")
+        )
+        self.assertIn("<strong>seguro</strong>", inline_html)
+        self.assertIn('<code class="ui-md-code">cmd</code>', inline_html)
+        self.assertNotIn("<script>", inline_html)
+
+    def test_module_and_release_detail_views_render_markdown_release_notes(self):
+        staff_user = User.objects.create_user(username="rel_md_staff", is_staff=True)
+        self.client.force_login(staff_user)
+
+        platform = AuxPlatform.objects.create(name="WordPress")
+        mod_type = AuxModuleType.objects.create(name="Core")
+        module = Module.objects.create(
+            name="VETTRYX WP Core",
+            platform=platform,
+            module_type=mod_type,
+            slug="vettryx-wp-core-md",
+        )
+        release = Release.objects.create(
+            module=module,
+            version="1.4.0",
+            channel=Release.Channel.STABLE,
+            changelog="### Correções\n- Ajuste com **segurança** e `nonce`.\n<script>alert(1)</script>",
+            package_file=SimpleUploadedFile("core-1.4.0.zip", b"PK\x03\x04zip"),
+            is_published=True,
+        )
+
+        rel_resp = self.client.get(reverse("releases_web:detail", args=[release.pk]))
+        self.assertEqual(rel_resp.status_code, status.HTTP_200_OK)
+        self.assertContains(rel_resp, '<h3 class="ui-md-h3">Correções</h3>')
+        self.assertContains(rel_resp, "<strong>segurança</strong>")
+        self.assertContains(rel_resp, '<code class="ui-md-code">nonce</code>')
+        self.assertNotContains(rel_resp, "<script>alert(1)</script>")
+
+        mod_resp = self.client.get(reverse("modules:detail", args=[module.pk]))
+        self.assertEqual(mod_resp.status_code, status.HTTP_200_OK)
+        self.assertContains(mod_resp, '<h3 class="ui-md-h3">Correções</h3>')
+        self.assertContains(mod_resp, "<strong>segurança</strong>")
+        self.assertNotContains(mod_resp, "<script>alert(1)</script>")

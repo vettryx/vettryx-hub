@@ -7,6 +7,7 @@ Caminho: apps/modules/tests.py
 Suíte de testes para regras do catálogo de módulos.
 """
 
+import hashlib
 import json
 import tempfile
 from unittest.mock import MagicMock, patch
@@ -22,6 +23,7 @@ from rest_framework import status
 
 from modules.forms import ModuleForm
 from modules.models import Module
+from modules.services import sync_module_from_github
 
 User = get_user_model()
 
@@ -271,15 +273,18 @@ class ModuleModelTests(TestCase):
             "description": "Plugin core oficial da VETTRYX Tech",
             "language": "PHP",
         }
-        mock_release = MagicMock(status_code=200)
-        mock_release.json.return_value = {
-            "tag_name": "v2.1.0",
-            "body": "- Suporte ao PHP 8.3",
-            "prerelease": False,
-            "draft": False,
-            "assets": [],
-            "zipball_url": "https://api.github.com/repos/vettryx/vettryx-wp-core/zipball/v2.1.0",
-        }
+        mock_release = MagicMock(status_code=200, headers={})
+        mock_release.json.return_value = [
+            {
+                "tag_name": "v2.1.0",
+                "body": "- Suporte ao PHP 8.3",
+                "prerelease": False,
+                "draft": False,
+                "published_at": "2026-12-15T12:00:00Z",
+                "assets": [],
+                "zipball_url": "https://api.github.com/repos/vettryx/vettryx-wp-core/zipball/v2.1.0",
+            }
+        ]
         mock_zip = MagicMock(status_code=200, content=b"PK\x03\x04github-release-v2.1.0")
 
         with tempfile.TemporaryDirectory() as tmp_media:
@@ -363,3 +368,151 @@ class ModuleModelTests(TestCase):
                 HTTP_AUTHORIZATION=f"Bearer {ci_token}",
             )
             self.assertEqual(cross_resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_github_sync_paginates_all_historical_releases_and_is_idempotent(self):
+        self.wp_core.repository_url = "https://github.com/vettryx/vettryx-wp-core"
+        self.wp_core.save(update_fields=["repository_url"])
+
+        mock_repo = MagicMock(status_code=200)
+        mock_repo.json.return_value = {
+            "html_url": "https://github.com/vettryx/vettryx-wp-core",
+            "description": "Core WP",
+            "language": "PHP",
+        }
+
+        page_2_url = "https://api.github.com/repos/vettryx/vettryx-wp-core/releases?per_page=100&page=2"
+        mock_page_1 = MagicMock(
+            status_code=200,
+            headers={"Link": f'<{page_2_url}>; rel="next"'},
+        )
+        mock_page_1.json.return_value = [
+            {
+                "tag_name": "v1.2.0",
+                "body": "### Novidades\n- Integração completa",
+                "prerelease": False,
+                "draft": False,
+                "published_at": "2026-12-10T15:30:00Z",
+                "assets": [
+                    {
+                        "name": "vettryx-wp-core-1.2.0.zip",
+                        "browser_download_url": "https://github.com/vettryx/vettryx-wp-core/releases/download/v1.2.0/vettryx-wp-core-1.2.0.zip",
+                    }
+                ],
+                "zipball_url": "https://api.github.com/repos/vettryx/vettryx-wp-core/zipball/v1.2.0",
+            },
+            {
+                "tag_name": "v1.2.0-beta.1",
+                "body": "- Beta inicial",
+                "prerelease": True,
+                "draft": False,
+                "published_at": "2026-12-05T10:00:00Z",
+                "assets": [],
+                "zipball_url": "https://api.github.com/repos/vettryx/vettryx-wp-core/zipball/v1.2.0-beta.1",
+            },
+            {
+                "tag_name": "v9.9.9",
+                "body": "Rascunho ignorado",
+                "prerelease": False,
+                "draft": True,
+                "assets": [],
+                "zipball_url": "https://api.github.com/zip/draft",
+            },
+            {
+                "tag_name": "nightly",
+                "body": "Tag não SemVer ignorada",
+                "prerelease": False,
+                "draft": False,
+                "assets": [],
+                "zipball_url": "https://api.github.com/zip/nightly",
+            },
+        ]
+
+        mock_page_2 = MagicMock(status_code=200, headers={})
+        mock_page_2.json.return_value = [
+            {
+                "tag_name": "v0.9.0",
+                "body": "- Primeira versão histórica",
+                "prerelease": False,
+                "draft": False,
+                "published_at": "2026-06-01T10:00:00Z",
+                "assets": [],
+                "zipball_url": "https://api.github.com/repos/vettryx/vettryx-wp-core/zipball/v0.9.0",
+            }
+        ]
+
+        zip_120 = b"PK\x03\x04wp-core-1.2.0"
+        zip_beta = b"PK\x03\x04wp-core-1.2.0-beta.1"
+        zip_090 = b"PK\x03\x04wp-core-0.9.0"
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with (
+                override_settings(MEDIA_ROOT=tmp_media),
+                patch(
+                    "modules.services.requests.get",
+                    side_effect=[
+                        mock_repo,
+                        mock_page_1,
+                        mock_page_2,
+                        MagicMock(status_code=200, content=zip_120),
+                        MagicMock(status_code=200, content=zip_beta),
+                        MagicMock(status_code=200, content=zip_090),
+                    ],
+                ),
+            ):
+                result = sync_module_from_github(self.wp_core)
+
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["releases_imported"], 3)
+            self.assertEqual(result["releases_updated"], 0)
+            self.assertEqual(result["release_version"], "1.2.0")
+            self.assertEqual(Release.objects.filter(module=self.wp_core).count(), 3)
+
+            rel_120 = Release.objects.get(module=self.wp_core, version="1.2.0")
+            self.assertEqual(rel_120.channel, Release.Channel.STABLE)
+            self.assertEqual(rel_120.sha256, hashlib.sha256(zip_120).hexdigest())
+            self.assertEqual(rel_120.published_at.year, 2026)
+            self.assertEqual(rel_120.published_at.month, 12)
+            self.assertEqual(rel_120.published_at.day, 10)
+
+            rel_beta = Release.objects.get(module=self.wp_core, version="1.2.0-beta.1")
+            self.assertEqual(rel_beta.channel, Release.Channel.BETA)
+
+            rel_090 = Release.objects.get(module=self.wp_core, version="0.9.0")
+            self.assertEqual(rel_090.channel, Release.Channel.STABLE)
+            self.assertEqual(rel_090.published_at.month, 6)
+
+            # Segunda execução idempotente: atualiza apenas changelog alterado sem baixar zips de novo
+            mock_page_1_updated = MagicMock(
+                status_code=200,
+                headers={"Link": f'<{page_2_url}>; rel="next"'},
+            )
+            mock_page_1_updated.json.return_value = [
+                {
+                    "tag_name": "v1.2.0",
+                    "body": "### Novidades\n- Integração completa revisada",
+                    "prerelease": False,
+                    "draft": False,
+                    "published_at": "2026-12-10T15:30:00Z",
+                    "assets": [],
+                    "zipball_url": "https://api.github.com/zip/v1.2.0",
+                },
+                mock_page_1.json.return_value[1],
+            ]
+
+            with (
+                override_settings(MEDIA_ROOT=tmp_media),
+                patch(
+                    "modules.services.requests.get",
+                    side_effect=[mock_repo, mock_page_1_updated, mock_page_2],
+                ) as mock_get,
+            ):
+                second_result = sync_module_from_github(self.wp_core)
+
+            self.assertTrue(second_result["ok"])
+            self.assertEqual(second_result["releases_imported"], 0)
+            self.assertEqual(second_result["releases_updated"], 1)
+            self.assertEqual(Release.objects.filter(module=self.wp_core).count(), 3)
+            self.assertEqual(mock_get.call_count, 3)
+            rel_120.refresh_from_db()
+            self.assertIn("revisada", rel_120.changelog)
+            self.assertEqual(rel_120.sha256, hashlib.sha256(zip_120).hexdigest())
