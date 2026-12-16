@@ -22,7 +22,7 @@ from releases.models import Release
 from rest_framework import status
 
 from modules.forms import ModuleForm
-from modules.models import Module
+from modules.models import Module, ModuleAuditEvent
 from modules.services import sync_module_from_github
 
 User = get_user_model()
@@ -516,3 +516,288 @@ class ModuleModelTests(TestCase):
             rel_120.refresh_from_db()
             self.assertIn("revisada", rel_120.changelog)
             self.assertEqual(rel_120.sha256, hashlib.sha256(zip_120).hexdigest())
+
+    def test_github_sync_handles_private_api_assets_zipball_fallback_and_failed_download(self):
+        self.wp_core.repository_url = "https://github.com/vettryx/vettryx-wp-core"
+        self.wp_core.save(update_fields=["repository_url"])
+
+        mock_repo = MagicMock(status_code=200)
+        mock_repo.json.return_value = {
+            "html_url": "https://github.com/vettryx/vettryx-wp-core",
+            "description": "Core WP Privado",
+            "language": "PHP",
+        }
+        # Ordem propositalmente embaralhada + sem asset em v0.5.0 e falha de download em v0.1.0
+        mock_releases = MagicMock(status_code=200, headers={})
+        mock_releases.json.return_value = [
+            {
+                "tag_name": "v0.5.0",
+                "body": "- Release intermediária sem asset",
+                "prerelease": False,
+                "draft": False,
+                "published_at": "2026-03-01T10:00:00Z",
+                "assets": [],
+                "zipball_url": "https://api.github.com/repos/vettryx/vettryx-wp-core/zipball/v0.5.0",
+            },
+            {
+                "tag_name": "v0.1.0",
+                "body": "- Release histórica sem arquivo disponível",
+                "prerelease": False,
+                "draft": False,
+                "published_at": "2026-01-10T09:00:00Z",
+                "assets": [],
+                "zipball_url": "https://api.github.com/repos/vettryx/vettryx-wp-core/zipball/v0.1.0",
+            },
+            {
+                "tag_name": "v1.0.0",
+                "body": "- Asset privado via API",
+                "prerelease": False,
+                "draft": False,
+                "published_at": "2026-06-01T12:00:00Z",
+                "assets": [
+                    {
+                        "name": "vettryx-wp-core-1.0.0.zip",
+                        "url": "https://api.github.com/repos/vettryx/vettryx-wp-core/releases/assets/99",
+                        "browser_download_url": "https://github.com/vettryx/vettryx-wp-core/releases/download/v1.0.0/vettryx-wp-core-1.0.0.zip",
+                    }
+                ],
+                "zipball_url": "https://api.github.com/repos/vettryx/vettryx-wp-core/zipball/v1.0.0",
+            },
+        ]
+
+        zip_050 = b"PK\x03\x04zipball-0.5.0"
+        zip_100 = b"PK\x03\x04private-asset-1.0.0"
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with (
+                override_settings(MEDIA_ROOT=tmp_media),
+                patch(
+                    "modules.services.requests.get",
+                    side_effect=[
+                        mock_repo,
+                        mock_releases,
+                        MagicMock(status_code=200, content=zip_050),
+                        MagicMock(status_code=404, content=b""),
+                        MagicMock(status_code=200, content=zip_100),
+                    ],
+                ) as mock_get,
+            ):
+                result = sync_module_from_github(self.wp_core)
+
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["releases_imported"], 3)
+            self.assertEqual(result["release_version"], "1.0.0")
+            self.assertEqual(self.wp_core.latest_release.version, "1.0.0")
+
+            rel_010 = Release.objects.get(module=self.wp_core, version="0.1.0")
+            self.assertFalse(bool(rel_010.package_file))
+            self.assertEqual(rel_010.sha256, "")
+            self.assertTrue(rel_010.is_published)
+
+            rel_050 = Release.objects.get(module=self.wp_core, version="0.5.0")
+            self.assertEqual(rel_050.sha256, hashlib.sha256(zip_050).hexdigest())
+
+            rel_100 = Release.objects.get(module=self.wp_core, version="1.0.0")
+            self.assertEqual(rel_100.sha256, hashlib.sha256(zip_100).hexdigest())
+
+            # Confirma header Accept: application/octet-stream na URL da API do asset privado
+            asset_call = mock_get.call_args_list[-1]
+            self.assertIn("/releases/assets/99", asset_call.args[0])
+            self.assertEqual(asset_call.kwargs["headers"]["Accept"], "application/octet-stream")
+            self.assertTrue(asset_call.kwargs["allow_redirects"])
+
+    def test_core_sync_propagates_to_addons_with_repo_and_addon_without_repo_inherits_releases(self):
+        self.wp_core.repository_url = "https://github.com/vettryx/vettryx-wp-core"
+        self.wp_core.save(update_fields=["repository_url"])
+
+        addon_with_repo = Module.objects.create(
+            name="WP Pro Addon",
+            platform=self.platform_wp,
+            module_type=self.addon_type,
+            parent_core=self.wp_core,
+            slug="wp-pro-addon",
+            repository_url="https://github.com/vettryx/wp-pro-addon",
+        )
+        addon_no_repo = Module.objects.create(
+            name="WP Embedded Addon",
+            platform=self.platform_wp,
+            module_type=self.addon_type,
+            parent_core=self.wp_core,
+            slug="wp-embedded-addon",
+            repository_url="",
+        )
+
+        mock_core_repo = MagicMock(status_code=200)
+        mock_core_repo.json.return_value = {
+            "html_url": "https://github.com/vettryx/vettryx-wp-core",
+            "description": "Core",
+            "language": "PHP",
+        }
+        mock_core_rels = MagicMock(status_code=200, headers={})
+        mock_core_rels.json.return_value = [
+            {
+                "tag_name": "v1.5.0",
+                "body": "- Release do Core",
+                "prerelease": False,
+                "draft": False,
+                "published_at": "2026-11-01T10:00:00Z",
+                "assets": [],
+                "zipball_url": "https://api.github.com/zip/core-1.5.0",
+            }
+        ]
+
+        mock_child_repo = MagicMock(status_code=200)
+        mock_child_repo.json.return_value = {
+            "html_url": "https://github.com/vettryx/wp-pro-addon",
+            "description": "Addon",
+            "language": "PHP",
+        }
+        mock_child_rels = MagicMock(status_code=200, headers={})
+        mock_child_rels.json.return_value = [
+            {
+                "tag_name": "v2.0.0",
+                "body": "- Release própria do Addon",
+                "prerelease": False,
+                "draft": False,
+                "published_at": "2026-11-02T10:00:00Z",
+                "assets": [],
+                "zipball_url": "https://api.github.com/zip/addon-2.0.0",
+            }
+        ]
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with (
+                override_settings(MEDIA_ROOT=tmp_media),
+                patch(
+                    "modules.services.requests.get",
+                    side_effect=[
+                        mock_core_repo,
+                        mock_core_rels,
+                        MagicMock(status_code=200, content=b"PK\x03\x04core"),
+                        mock_child_repo,
+                        mock_child_rels,
+                        MagicMock(status_code=200, content=b"PK\x03\x04addon"),
+                    ],
+                ),
+            ):
+                result = sync_module_from_github(self.wp_core, actor="andre")
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["children_synced"], 1)
+        self.assertTrue(Release.objects.filter(module=self.wp_core, version="1.5.0").exists())
+        self.assertTrue(Release.objects.filter(module=addon_with_repo, version="2.0.0").exists())
+
+        # Addon sem repositório próprio herda releases do Core Pai com badge "Via <Core Pai>"
+        staff_user = User.objects.create_user(username="modules_inherit_staff", is_staff=True)
+        self.client.force_login(staff_user)
+        resp = self.client.get(reverse("modules:detail", args=[addon_no_repo.pk]))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertContains(resp, "v1.5.0")
+        self.assertContains(resp, "Via VETTRYX WP Core")
+
+    def test_module_audit_events_recorded_and_rendered_in_history_tab(self):
+        staff_user = User.objects.create_user(username="modules_staff", is_staff=True)
+        self.client.force_login(staff_user)
+
+        # 1. Criação via web -> event_type="created"
+        create_resp = self.client.post(
+            reverse("modules:create"),
+            data={
+                "name": "WP Auditoria",
+                "platform": self.platform_wp.pk,
+                "module_type": self.addon_type.pk,
+                "parent_core": self.wp_core.pk,
+                "slug": "wp-auditoria",
+                "repository_url": "https://github.com/vettryx/wp-auditoria",
+                "idle": "False",
+                "notes": "Módulo inicial",
+            },
+            follow=True,
+        )
+        self.assertEqual(create_resp.status_code, status.HTTP_200_OK)
+        mod = Module.objects.get(slug="wp-auditoria")
+        self.assertTrue(
+            ModuleAuditEvent.objects.filter(
+                module=mod,
+                event_type=ModuleAuditEvent.EventType.CREATED,
+                actor="modules_staff",
+            ).exists()
+        )
+
+        # 2. Edição via web adicionando dependência -> "updated" + "dependency_changed"
+        edit_resp = self.client.post(
+            reverse("modules:update", args=[mod.pk]),
+            data={
+                "name": "WP Auditoria",
+                "platform": self.platform_wp.pk,
+                "module_type": self.addon_type.pk,
+                "parent_core": self.wp_core.pk,
+                "slug": "wp-auditoria",
+                "repository_url": "https://github.com/vettryx/wp-auditoria",
+                "depends_on": [self.wp_core.pk],
+                "idle": "False",
+                "notes": "Módulo editado",
+            },
+            follow=True,
+        )
+        self.assertEqual(edit_resp.status_code, status.HTTP_200_OK)
+        self.assertTrue(
+            ModuleAuditEvent.objects.filter(
+                module=mod, event_type=ModuleAuditEvent.EventType.UPDATED
+            ).exists()
+        )
+        self.assertTrue(
+            ModuleAuditEvent.objects.filter(
+                module=mod, event_type=ModuleAuditEvent.EventType.DEPENDENCY_CHANGED
+            ).exists()
+        )
+
+        # 3. Auditoria técnica CI/CD -> "metadata_sync"
+        ci_token = f"ci-audit-{mod.pk}-token"
+        with override_settings(VETTRYX_CI_PUBLISH_TOKEN=ci_token):
+            meta_resp = self.client.post(
+                reverse("modules_api:api_sync_metadata"),
+                data=json.dumps(
+                    {
+                        "module_slug": mod.slug,
+                        "dependencies_health": [
+                            {"name": "pkg/a", "current": "1.0", "latest": "2.0", "outdated": True}
+                        ],
+                    }
+                ),
+                content_type="application/json",
+                HTTP_AUTHORIZATION=f"Bearer {ci_token}",
+            )
+            self.assertEqual(meta_resp.status_code, status.HTTP_200_OK)
+
+            # 4. Publicação via CI/CD -> "release_published"
+            with tempfile.TemporaryDirectory() as tmp_media:
+                with override_settings(MEDIA_ROOT=tmp_media):
+                    pub_resp = self.client.post(
+                        reverse("releases:api_publish"),
+                        data={
+                            "module_slug": mod.slug,
+                            "version": "1.0.0",
+                            "package_file": SimpleUploadedFile("aud-1.0.0.zip", b"PK\x03\x04zip"),
+                        },
+                        format="multipart",
+                        HTTP_AUTHORIZATION=f"Bearer {ci_token}",
+                    )
+                    self.assertEqual(pub_resp.status_code, status.HTTP_201_CREATED)
+
+        self.assertTrue(
+            ModuleAuditEvent.objects.filter(
+                module=mod, event_type=ModuleAuditEvent.EventType.METADATA_SYNC, actor="CI/CD"
+            ).exists()
+        )
+        self.assertTrue(
+            ModuleAuditEvent.objects.filter(
+                module=mod, event_type=ModuleAuditEvent.EventType.RELEASE_PUBLISHED, actor="CI/CD"
+            ).exists()
+        )
+
+        detail_resp = self.client.get(reverse("modules:detail", args=[mod.pk]))
+        self.assertEqual(detail_resp.status_code, status.HTTP_200_OK)
+        self.assertContains(detail_resp, "Histórico do Módulo")
+        self.assertContains(detail_resp, "Auditoria técnica recebida via CI/CD")
+        self.assertContains(detail_resp, "Release v1.0.0 (stable) publicada via CI/CD")
