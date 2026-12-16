@@ -10,6 +10,19 @@ Histórico oficial da série ativa (`1.x.x`) da **VETTRYX Hub**.
 
 Nenhuma alteração pendente de publicação.
 
+## [1.0.2] - 2026-12-16 — Histórico Completo do Módulo, Sincronização Integral de Releases & Herança para Addons
+
+> Garante a importação integral de todas as releases históricas do GitHub (inclusive em repositórios privados ou sem asset `.zip`), propaga sincronização e exibe releases herdadas em módulos Addon Filho, e introduz a linha do tempo de auditoria `Histórico do Módulo`.
+
+### Novidade
+
+- Novo modelo `ModuleAuditEvent` com registro automático de criação/edição de módulos, sincronizações com o GitHub, auditorias via CI/CD (`sync-metadata`) e publicações de releases, exibido na nova aba `Histórico do Módulo` em `/modules/<pk>/`.
+- Propagação da sincronização GitHub do Core para Addons Filho com `repository_url` própria e exibição de releases herdadas do Core Pai com badge `Via <Core Pai>` em addons sem repositório próprio.
+
+### Correção
+
+- Corrigido o download de assets em repositórios privados do GitHub utilizando a URL da API do asset com `Accept: application/octet-stream` e fallback para `zipball_url` seguindo redirecionamentos, preservando o registro histórico da `Release` mesmo quando o download do pacote falhar.
+
 ## [1.0.1] - 2026-12-16 — Histórico Completo de Releases do GitHub, Release Notes em HTML & Governança Markdown
 
 > Renderiza release notes Markdown em HTML sanitizado na Hub, importa todo o histórico paginado de releases do GitHub, rotaciona o changelog por série major e implanta validação automática com `markdownlint`.
