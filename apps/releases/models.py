@@ -133,6 +133,8 @@ class Release(IdleBase):
     package_file = models.FileField(
         upload_to="releases/%Y/%m/",
         validators=[validate_package_extension],
+        blank=True,
+        null=True,
         verbose_name="Pacote",
     )
     sha256 = models.CharField(
@@ -200,6 +202,8 @@ class Release(IdleBase):
 
     @property
     def download_filename(self) -> str:
+        if not self.package_file or not self.package_file.name:
+            return "—"
         ext = extract_package_extension(self.package_file.name)
         return f"{self.module.slug}-{self.version}{ext}"
 

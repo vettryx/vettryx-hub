@@ -201,3 +201,46 @@ class Module(IdleBase):
 
     def __str__(self):
         return f"[{self.platform.name}] {self.name} ({self.module_type.name})"
+
+
+class ModuleAuditEvent(models.Model):
+    """Trilha cronológica imutável de atividades e eventos técnicos de um Módulo."""
+
+    class EventType(models.TextChoices):
+        CREATED = "created", "Módulo Criado"
+        UPDATED = "updated", "Módulo Atualizado"
+        GITHUB_SYNC = "github_sync", "Sincronização GitHub"
+        METADATA_SYNC = "metadata_sync", "Auditoria CI/CD"
+        RELEASE_PUBLISHED = "release_published", "Release Publicada"
+        DEPENDENCY_CHANGED = "dependency_changed", "Dependências Alteradas"
+
+    module = models.ForeignKey(
+        Module,
+        on_delete=models.CASCADE,
+        related_name="audit_events",
+        verbose_name="Módulo",
+    )
+    event_type = models.CharField(
+        max_length=30,
+        choices=EventType.choices,
+        db_index=True,
+        verbose_name="Tipo de Evento",
+    )
+    title = models.CharField(max_length=255, verbose_name="Título")
+    details = models.TextField(blank=True, default="", verbose_name="Detalhes")
+    actor = models.CharField(
+        max_length=150,
+        blank=True,
+        default="Sistema",
+        verbose_name="Autor",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Registrado em")
+
+    class Meta:
+        verbose_name = "Evento de Auditoria de Módulo"
+        verbose_name_plural = "Eventos de Auditoria de Módulos"
+        db_table = "module_audit_events"
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self) -> str:
+        return f"{self.module.slug} [{self.event_type}] {self.title}"
