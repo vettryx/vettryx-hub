@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import UTC
 from typing import Any
 from urllib.parse import urlparse
 
@@ -20,14 +21,18 @@ import requests
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from releases.models import Release, parse_semver
 
 from modules.models import Module
 
 GITHUB_API_BASE = "https://api.github.com"
 GITHUB_API_TIMEOUT_SECONDS = 8
+GITHUB_RELEASES_PER_PAGE = 100
+GITHUB_MAX_RELEASE_PAGES = 50
 HTTP_OK = 200
 GITHUB_REPO_PARTS = 2
+_LINK_NEXT_RE = re.compile(r'<([^>]+)>;\s*rel="next"')
 
 
 def parse_json_payload(raw_value: Any, expected_type: type) -> tuple[Any, str | None]:
@@ -172,7 +177,7 @@ def extract_github_owner_repo(repository_url: str) -> tuple[str, str] | None:
 def _build_github_headers() -> dict[str, str]:
     headers = {
         "Accept": "application/vnd.github+json",
-        "User-Agent": "VETTRYX-Hub/0.17.0",
+        "User-Agent": "VETTRYX-Hub/1.0.1",
     }
     token = getattr(settings, "GITHUB_TOKEN", "") or ""
     if token:
@@ -189,6 +194,24 @@ def _infer_channel_from_version(version: str, prerelease: bool = False) -> str:
     return Release.Channel.STABLE
 
 
+def _extract_next_link(link_header: str | None) -> str | None:
+    if not link_header:
+        return None
+    match = _LINK_NEXT_RE.search(link_header)
+    return match.group(1) if match else None
+
+
+def _parse_github_datetime(raw_value: Any):
+    if not raw_value:
+        return None
+    parsed = parse_datetime(str(raw_value).strip())
+    if parsed is None:
+        return None
+    if timezone.is_naive(parsed):
+        return timezone.make_aware(parsed, UTC)
+    return parsed
+
+
 def _fetch_github_json(url: str, headers: dict[str, str]) -> tuple[int | None, dict | None]:
     try:
         resp = requests.get(url, headers=headers, timeout=GITHUB_API_TIMEOUT_SECONDS)
@@ -198,6 +221,42 @@ def _fetch_github_json(url: str, headers: dict[str, str]) -> tuple[int | None, d
         return (HTTP_OK, data) if isinstance(data, dict) else (HTTP_OK, None)
     except (requests.RequestException, ValueError):
         return None, None
+
+
+def _fetch_all_github_releases(
+    owner: str,
+    repo: str,
+    headers: dict[str, str],
+    max_pages: int = GITHUB_MAX_RELEASE_PAGES,
+) -> list[dict[str, Any]]:
+    """Pagina todas as releases do repositório via GitHub API seguindo `Link: rel=\"next\"`."""
+    all_releases: list[dict[str, Any]] = []
+    next_url: str | None = (
+        f"{GITHUB_API_BASE}/repos/{owner}/{repo}/releases?per_page={GITHUB_RELEASES_PER_PAGE}"
+    )
+
+    for _ in range(max_pages):
+        if not next_url:
+            break
+        try:
+            resp = requests.get(next_url, headers=headers, timeout=GITHUB_API_TIMEOUT_SECONDS)
+        except requests.RequestException:
+            break
+        if resp.status_code != HTTP_OK:
+            break
+        try:
+            page_data = resp.json()
+        except ValueError:
+            break
+        if not isinstance(page_data, list):
+            break
+
+        all_releases.extend(item for item in page_data if isinstance(item, dict))
+        resp_headers = getattr(resp, "headers", None)
+        link_header = resp_headers.get("Link") if hasattr(resp_headers, "get") else None
+        next_url = _extract_next_link(link_header)
+
+    return all_releases
 
 
 def _select_github_release_download(
@@ -214,56 +273,129 @@ def _select_github_release_download(
     return str(rel_data.get("zipball_url") or ""), f"{module_slug}-{version}.zip"
 
 
-def _sync_latest_github_release(
+def _download_github_release_bytes(download_url: str, headers: dict[str, str]) -> bytes:
+    if not download_url:
+        return b""
+    try:
+        pkg_resp = requests.get(download_url, headers=headers, timeout=GITHUB_API_TIMEOUT_SECONDS)
+        if pkg_resp.status_code == HTTP_OK:
+            return pkg_resp.content
+    except requests.RequestException:
+        return b""
+    return b""
+
+
+def _update_existing_github_release(
+    existing: Release,
+    *,
+    channel: str,
+    changelog: str,
+    published_at: Any,
+) -> bool:
+    update_fields: list[str] = []
+    if existing.changelog != changelog:
+        existing.changelog = changelog
+        update_fields.append("changelog")
+    if existing.channel != channel:
+        existing.channel = channel
+        update_fields.append("channel")
+    if not existing.is_published:
+        existing.is_published = True
+        update_fields.append("is_published")
+    if published_at is not None and existing.published_at != published_at:
+        existing.published_at = published_at
+        update_fields.append("published_at")
+    if not update_fields:
+        return False
+    existing.save(update_fields=update_fields)
+    return True
+
+
+def _sync_single_github_release(
     module: Module,
-    owner: str,
-    repo: str,
+    rel_data: dict[str, Any],
     headers: dict[str, str],
-) -> tuple[Release | None, bool]:
-    """Importa a última release publicada do GitHub caso ainda não exista na Hub."""
-    _, rel_data = _fetch_github_json(
-        f"{GITHUB_API_BASE}/repos/{owner}/{repo}/releases/latest",
-        headers,
-    )
-    if not rel_data:
-        return None, False
+) -> tuple[str | None, str]:
+    """Processa uma única release do GitHub; retorna `(version, 'imported' | 'updated' | 'unchanged' | 'skipped')`."""
+    if bool(rel_data.get("draft")):
+        return None, "skipped"
 
     version = str(rel_data.get("tag_name") or "").strip().lstrip("vV")
+    if not version:
+        return None, "skipped"
     try:
-        if not version:
-            return None, False
         parse_semver(version)
     except ValueError:
-        return None, False
+        return None, "skipped"
+
+    channel = _infer_channel_from_version(version, bool(rel_data.get("prerelease")))
+    changelog = str(rel_data.get("body") or "").strip()
+    published_at = _parse_github_datetime(
+        rel_data.get("published_at") or rel_data.get("created_at")
+    )
 
     existing = Release.objects.filter(module=module, version=version).first()
     if existing is not None:
-        return existing, False
+        changed = _update_existing_github_release(
+            existing,
+            channel=channel,
+            changelog=changelog,
+            published_at=published_at,
+        )
+        return version, ("updated" if changed else "unchanged")
 
     download_url, filename = _select_github_release_download(rel_data, module.slug, version)
-    package_bytes = b""
-    if download_url:
-        try:
-            pkg_resp = requests.get(download_url, headers=headers, timeout=GITHUB_API_TIMEOUT_SECONDS)
-            if pkg_resp.status_code == HTTP_OK:
-                package_bytes = pkg_resp.content
-        except requests.RequestException:
-            package_bytes = b""
-
+    package_bytes = _download_github_release_bytes(download_url, headers)
     if not package_bytes:
-        return None, False
+        return None, "skipped"
 
     release = Release(
         module=module,
         version=version,
-        channel=_infer_channel_from_version(version, bool(rel_data.get("prerelease"))),
-        changelog=str(rel_data.get("body") or "").strip(),
-        is_published=not bool(rel_data.get("draft")),
+        channel=channel,
+        changelog=changelog,
+        is_published=True,
+        published_at=published_at,
         idle=False,
     )
     release.package_file.save(filename, ContentFile(package_bytes), save=False)
     release.save()
-    return release, True
+    return version, "imported"
+
+
+def _sync_github_releases(
+    module: Module,
+    owner: str,
+    repo: str,
+    headers: dict[str, str],
+) -> dict[str, Any]:
+    """Importa e atualiza de forma idempotente todas as releases publicadas do GitHub."""
+    raw_releases = _fetch_all_github_releases(owner, repo, headers)
+    imported_count = 0
+    updated_count = 0
+    latest_version: str | None = None
+    latest_semver = None
+
+    for rel_data in raw_releases:
+        version, outcome = _sync_single_github_release(module, rel_data, headers)
+        if version is None:
+            continue
+        if outcome == "imported":
+            imported_count += 1
+        elif outcome == "updated":
+            updated_count += 1
+
+        parsed_ver = parse_semver(version)
+        if latest_semver is None or parsed_ver > latest_semver:
+            latest_semver = parsed_ver
+            latest_version = version
+
+    return {
+        "imported": imported_count,
+        "updated": updated_count,
+        "total": imported_count + updated_count,
+        "latest_version": latest_version,
+    }
 
 
 def _apply_github_repo_fields(module: Module, repo_data: dict[str, Any], fallback_url: str) -> None:
@@ -292,10 +424,30 @@ def _apply_github_repo_fields(module: Module, repo_data: dict[str, Any], fallbac
     module.save(update_fields=update_fields)
 
 
+def _format_github_sync_message(owner: str, repo: str, summary: dict[str, Any]) -> str:
+    imported = summary["imported"]
+    updated = summary["updated"]
+    latest_version = summary["latest_version"]
+    if imported and updated:
+        return (
+            f"Sincronizado com GitHub ({owner}/{repo}): "
+            f"{imported} release(s) importada(s) e {updated} atualizada(s)."
+        )
+    if imported:
+        if imported == 1 and latest_version:
+            return f"Sincronizado com GitHub ({owner}/{repo}) e release v{latest_version} importada!"
+        return f"Sincronizado com GitHub ({owner}/{repo}): {imported} release(s) importada(s)."
+    if updated:
+        return f"Sincronizado com GitHub ({owner}/{repo}): {updated} release(s) atualizada(s)."
+    if latest_version:
+        return f"Sincronizado com GitHub ({owner}/{repo}). Releases já estavam atualizadas (v{latest_version})."
+    return f"Metadados sincronizados com GitHub ({owner}/{repo})."
+
+
 def sync_module_from_github(module: Module) -> dict[str, Any]:
     """
-    Sincroniza metadados do repositório GitHub e importa a última release publicada
-    caso ainda não exista na VETTRYX Hub.
+    Sincroniza metadados do repositório GitHub e importa/atualiza todas as releases
+    publicadas na VETTRYX Hub de forma paginada e idempotente.
     """
     target_url = (module.repository_url or "").strip() or (
         f"https://github.com/vettryx/{module.slug}" if module.slug else ""
@@ -306,6 +458,8 @@ def sync_module_from_github(module: Module) -> dict[str, Any]:
             "ok": False,
             "message": "Informe uma URL válida do GitHub (ex.: https://github.com/vettryx/repo) antes de sincronizar.",
             "release_imported": False,
+            "releases_imported": 0,
+            "releases_updated": 0,
         }
 
     owner, repo = owner_repo
@@ -316,6 +470,8 @@ def sync_module_from_github(module: Module) -> dict[str, Any]:
             "ok": False,
             "message": "Falha de conexão com a API do GitHub. Tente novamente em instantes.",
             "release_imported": False,
+            "releases_imported": 0,
+            "releases_updated": 0,
         }
     if status_code != HTTP_OK or not repo_data:
         return {
@@ -325,20 +481,21 @@ def sync_module_from_github(module: Module) -> dict[str, Any]:
                 "Verifique a URL ou configure GITHUB_TOKEN para repositórios privados."
             ),
             "release_imported": False,
+            "releases_imported": 0,
+            "releases_updated": 0,
         }
 
     _apply_github_repo_fields(module, repo_data, target_url)
-    release, imported = _sync_latest_github_release(module, owner, repo, headers)
-    if imported and release is not None:
-        msg = f"Sincronizado com GitHub ({owner}/{repo}) e release v{release.version} importada!"
-    elif release is not None:
-        msg = f"Sincronizado com GitHub ({owner}/{repo}). Release v{release.version} já estava atualizada."
-    else:
-        msg = f"Metadados sincronizados com GitHub ({owner}/{repo})."
+    summary = _sync_github_releases(module, owner, repo, headers)
+    imported = summary["imported"]
+    updated = summary["updated"]
+    latest_version = summary["latest_version"]
 
     return {
         "ok": True,
-        "message": msg,
-        "release_imported": imported,
-        "release_version": release.version if release else None,
+        "message": _format_github_sync_message(owner, repo, summary),
+        "release_imported": imported > 0,
+        "releases_imported": imported,
+        "releases_updated": updated,
+        "release_version": latest_version,
     }
