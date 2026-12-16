@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     "axes",
     "rest_framework",
     "storages",
+    "vettryx_ui_core",
     # Aplicativos locais
     "common",
     "clients",
@@ -109,7 +110,8 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
-                "common.context_processors.brand_theme",
+                "vettryx_ui_core.context_processors.brand_theme",
+                "vettryx_ui_core.context_processors.ui_navigation",
                 "common.context_processors.platform_changelog",
                 "common.context_processors.user_profile_meta",
             ],
@@ -351,6 +353,24 @@ AXES_RESET_ON_SUCCESS = True
 # Mensagem de erro que aparece para o usuário (Opcional, mas boa prática)
 AXES_LOCKOUT_TEMPLATE = None  # Usa o padrão do Django ou define um template seu depois
 AXES_LOCKOUT_PARAMETERS = ["username", "ip_address"]
+
+# --- CONFIGURAÇÃO DO VETTRYX UI CORE ---
+VETTRYX_UI_APP_TITLE = "VETTRYX Hub"
+VETTRYX_UI_NAVIGATION = [
+    {"label": "Dashboard", "url_name": "common:dashboard", "icon": "home", "staff_only": True},
+    {"label": "Clientes", "url_name": "clients:list", "icon": "users", "staff_only": True},
+    {"label": "Módulos", "url_name": "modules:list", "icon": "layers", "staff_only": True},
+    {"label": "Licenças", "url_name": "licenses:list", "icon": "key", "staff_only": True},
+    {"label": "Releases", "url_name": "releases:list", "icon": "package", "staff_only": True},
+    {"label": "Telemetria", "url_name": "telemetry:list", "icon": "activity", "staff_only": True},
+    {"label": "Usuários", "url_name": "users:list", "icon": "shield", "staff_only": True},
+    {
+        "label": "Personalização",
+        "url_name": "vettryx_ui:theme_settings",
+        "icon": "palette",
+        "staff_only": True,
+    },
+]
 
 # --- TOKEN CI/CD DE PUBLICAÇÃO AUTOMÁTICA DE RELEASES & GITHUB SYNC ---
 VETTRYX_CI_PUBLISH_TOKEN = os.getenv("VETTRYX_CI_PUBLISH_TOKEN", "").strip()

@@ -4,10 +4,12 @@ Módulo: Roteamento (Common URLs)
 Caminho: apps/common/urls.py
 ==============================================================================
 
-Define as rotas web principais do Hub: Dashboard e Personalização White-Label.
+Define as rotas web principais do Hub: Dashboard, Changelog e aliases
+retrocompatíveis para as rotas de tema servidas pelo `vettryx-ui-core`.
 """
 
 from django.urls import path
+from vettryx_ui_core import views as ui_views
 
 from . import views
 
@@ -16,8 +18,6 @@ app_name = "common"
 urlpatterns = [
     path("", views.DashboardView.as_view(), name="dashboard"),
     path("post-login/", views.PostLoginRedirectView.as_view(), name="post_login_redirect"),
-    path("theme.css", views.ThemeCSSView.as_view(), name="theme_css"),
-    path("api/v1/theme/", views.ThemePaletteAPIView.as_view(), name="api_theme"),
     path(
         "api/dashboard/metrics/",
         views.DashboardMetricsAPIView.as_view(),
@@ -25,11 +25,14 @@ urlpatterns = [
     ),
     path("changelog/", views.ChangelogListView.as_view(), name="changelog"),
     path("changelog/ack/", views.ChangelogAckAPIView.as_view(), name="changelog_ack"),
-    path("settings/theme/", views.BrandThemeUpdateView.as_view(), name="theme_settings"),
-    path("settings/theme/reset/", views.BrandThemeResetView.as_view(), name="theme_reset"),
+    # Aliases retrocompatíveis delegando para o pacote oficial vettryx-ui-core
+    path("theme.css", ui_views.ThemeCSSView.as_view(), name="theme_css"),
+    path("api/v1/theme/", ui_views.ThemePaletteAPIView.as_view(), name="api_theme"),
+    path("settings/theme/", ui_views.BrandThemeUpdateView.as_view(), name="theme_settings"),
+    path("settings/theme/reset/", ui_views.BrandThemeResetView.as_view(), name="theme_reset"),
     path(
         "settings/theme/assets/<str:asset_field>/delete/",
-        views.BrandThemeAssetDeleteAPIView.as_view(),
+        ui_views.BrandThemeAssetDeleteAPIView.as_view(),
         name="theme_asset_delete",
     ),
 ]

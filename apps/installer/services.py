@@ -288,7 +288,7 @@ def provision_instance(
             password=password,
         )
 
-    # 3. Identidade Visual (BrandTheme)
+    # 3. Identidade Visual (BrandTheme legado + vettryx-ui-core)
     theme = BrandTheme.objects.filter(is_active=True).first() or BrandTheme()
     theme.brand_name = branding_cfg["brand_name"].strip()
     theme.primary_color = branding_cfg["primary_color"].strip().upper()
@@ -299,6 +299,21 @@ def provision_instance(
     theme.default_mode = branding_cfg["default_mode"]
     theme.is_active = True
     theme.save()
+
+    from vettryx_ui_core.models import BrandTheme as UIBrandTheme  # noqa: PLC0415
+
+    ui_theme = UIBrandTheme.objects.filter(is_active=True).first() or UIBrandTheme()
+    ui_theme.name = theme.brand_name
+    ui_theme.default_mode = theme.default_mode
+    ui_theme.palette = [
+        theme.primary_color,
+        theme.accent_color,
+        theme.secondary_color,
+        theme.surface_color,
+        theme.muted_color,
+    ]
+    ui_theme.is_active = True
+    ui_theme.save()
 
     # 4. collectstatic somente em produção fora de testes
     if not settings.DEBUG and not getattr(settings, "TESTING", False):
