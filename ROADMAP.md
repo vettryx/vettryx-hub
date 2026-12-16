@@ -142,6 +142,13 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 - [x] Criar endpoint analítico `GET /api/dashboard/metrics/` e gráficos de uso no Dashboard com Chart.js local (`static/vendor/chartjs/chart.umd.min.js`) compatíveis com Light/Dark
 - [x] Adicionar suíte completa de testes automatizados
 
+### `v0.18.0` — Adoção do `vettryx-ui-core` (`v1.0.0`) & Desduplicação da Camada de UI (Concluída)
+
+- [x] Adicionar `vettryx-ui-core` (`v1.0.0`) às dependências, registrar `vettryx_ui_core` em `settings.py` / `urls.py` e criar data migration preservando o `BrandTheme` de produção
+- [x] Refatorar `templates/base.html`, telas de autenticação (`two_factor` / `registration`) e `templates/portal/base_portal.html` para reutilizar os shells e includes do `vettryx_ui_core`
+- [x] Remover CSS/JS duplicados em `static/` mantendo apenas `static/css/hub.css` e `static/js/hub-ui.js` exclusivos da Hub, alinhando `templates/clients/form.html` aos contratos da `v1.0.0`
+- [x] Validar testes, auditoria de templates (zero inline), migrations e linter
+
 ### `v1.0.0` — Lançamento Oficial (Produção)
 
 - [ ] Congelar contratos v1 da API e publicar primeira release oficial de produção

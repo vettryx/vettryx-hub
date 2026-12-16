@@ -1,5 +1,13 @@
 # Changelog — VETTRYX Hub
 
+## [0.18.0] - 2026-12-16 — Adoção do `vettryx-ui-core` (`v1.0.0`) & Desduplicação da Camada de UI
+> Substitui a camada de UI e o motor White-Label duplicados pelo pacote oficial `vettryx-ui-core` (`v1.0.0`), preservando todos os fluxos de negócio, Passkeys/2FA e a identidade visual de produção.
+
+### Melhoria
+- Integrado o pacote oficial `vettryx-ui-core` (`v1.0.0`) para servir `/theme.css`, `/settings/theme/`, `/api/v1/theme/`, shells `vettryx_ui/base.html` e `vettryx_ui/auth_base.html`, máscaras automáticas e autocomplete de endereço.
+- Adicionada data migration em `common` migrando o registro ativo de `common.BrandTheme` (nome, paleta, modo e logos/favicon) para `vettryx_ui_core.BrandTheme` sem perda em produção.
+- Removidos CSS/JS duplicados de `static/`, mantendo apenas `static/css/hub.css` e `static/js/hub-ui.js` com recursos exclusivos da VETTRYX Hub.
+
 ## [0.17.0] - 2026-12-15 — Inteligência de Módulos, Grafo de Dependências & Gráficos Analíticos de Uso
 > Transforma o catálogo de módulos em uma central de inteligência técnica (repositório Git, grafo de dependências, auditoria de bibliotecas e timeline de releases), automatiza a sincronização via CI/CD e GitHub API, e adiciona gráficos analíticos de uso no Dashboard.
 
