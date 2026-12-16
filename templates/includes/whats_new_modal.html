@@ -1,3 +1,4 @@
+{% load release_extras %}
 {% if user.is_authenticated and latest_platform_release %}
 <div
   x-data="vettryxWhatsNewModal"
@@ -56,7 +57,7 @@
       <!-- Conteúdo -->
       <div class="flex-1 space-y-4 overflow-y-auto px-6 py-5">
         <p class="text-sm leading-relaxed ui-text-muted">
-          {{ latest_platform_release.summary }}
+          {{ latest_platform_release.summary|render_release_inline }}
         </p>
 
         <div class="space-y-2.5">
@@ -71,7 +72,7 @@
                 >
                   {{ note.category }}
                 </span>
-                <span class="leading-relaxed">{{ note.text }}</span>
+                <span class="leading-relaxed">{{ note.text|render_release_inline }}</span>
               </li>
             {% endfor %}
           </ul>

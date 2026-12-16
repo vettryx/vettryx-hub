@@ -1,4 +1,5 @@
 {% extends base_template %}
+{% load release_extras %}
 {% block content %}
 <div class="mx-auto max-w-4xl space-y-6">
   <!-- Cabeçalho -->
@@ -83,7 +84,7 @@
 
         <div>
           <h3 class="text-lg font-bold">{{ rel.title }}</h3>
-          <p class="mt-1 text-sm leading-relaxed ui-text-muted">{{ rel.summary }}</p>
+          <p class="mt-1 text-sm leading-relaxed ui-text-muted">{{ rel.summary|render_release_inline }}</p>
         </div>
 
         <div class="space-y-2.5 border-t border-[var(--ui-border)] pt-4">
@@ -98,7 +99,7 @@
                 >
                   {{ note.category }}
                 </span>
-                <span class="leading-relaxed">{{ note.text }}</span>
+                <span class="leading-relaxed">{{ note.text|render_release_inline }}</span>
               </li>
             {% endfor %}
           </ul>

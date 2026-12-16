@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load release_extras %}
 {% block content %}
 <div class="space-y-6">
   <!-- Cabeçalho -->
@@ -74,7 +75,13 @@
 
     <div class="pt-4 ui-border-t">
       <p class="mb-2 text-xs font-bold uppercase tracking-wider ui-text-muted">Changelog</p>
-      <div class="rounded-xl p-4 text-sm whitespace-pre-line ui-card-subtle">{{ object.changelog|default:"Sem notas de versão cadastradas." }}</div>
+      <div class="rounded-xl p-4 text-sm ui-card-subtle">
+        {% if object.changelog %}
+          {{ object.changelog|render_release_notes }}
+        {% else %}
+          <p class="ui-text-muted">Sem notas de versão cadastradas.</p>
+        {% endif %}
+      </div>
     </div>
   </div>
 

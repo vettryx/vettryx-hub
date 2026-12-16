@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load release_extras %}
 {% block content %}
 <div class="space-y-6" x-data="vettryxTabs" data-default-tab="overview">
   <!-- Cabeçalho & Ações -->
@@ -319,8 +320,8 @@
         </div>
 
         {% if rel.changelog %}
-          <div class="whitespace-pre-line rounded-xl p-3.5 text-xs leading-relaxed ui-card-subtle">
-            {{ rel.changelog }}
+          <div class="rounded-xl p-4 text-xs leading-relaxed ui-card-subtle">
+            {{ rel.changelog|render_release_notes }}
           </div>
         {% endif %}
 
