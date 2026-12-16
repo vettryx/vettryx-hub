@@ -29,8 +29,8 @@ from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views import View
 from licenses.models import LicenseModulePermission
-from modules.models import Module
-from modules.services import apply_module_metadata, parse_json_payload
+from modules.models import Module, ModuleAuditEvent
+from modules.services import apply_module_metadata, parse_json_payload, record_module_event
 from rest_framework import status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
@@ -151,6 +151,9 @@ class ReleaseCheckAPIView(APIView):
 
         latest_release = max(published_releases, key=lambda rel: parse_semver(rel.version))
         download_path = reverse("releases:api_download", args=[latest_release.pk])
+        download_url = (
+            request.build_absolute_uri(download_path) if latest_release.package_file else None
+        )
         return Response(
             {
                 "module": module.slug,
@@ -164,7 +167,7 @@ class ReleaseCheckAPIView(APIView):
                 "sha256": latest_release.sha256,
                 "file_size": latest_release.file_size,
                 "published_at": latest_release.published_at,
-                "download_url": request.build_absolute_uri(download_path),
+                "download_url": download_url,
             }
         )
 
@@ -377,6 +380,18 @@ class ReleasePublishAPIView(APIView):
             dependencies_health=parsed["dependencies_health"],
         )
 
+        if release.is_published:
+            record_module_event(
+                module,
+                ModuleAuditEvent.EventType.RELEASE_PUBLISHED,
+                title=f"Release v{release.version} ({release.channel}) publicada via CI/CD",
+                details=(
+                    f"SHA-256: {release.sha256[:16]}... | "
+                    f"Tamanho: {release.formatted_file_size}"
+                ),
+                actor="CI/CD",
+            )
+
         return Response(
             {
                 "id": release.pk,
@@ -482,6 +497,18 @@ class ReleaseCreateView(CommonCreateView):
     def get_success_url(self):
         return reverse("releases_web:detail", kwargs={"pk": self.object.pk})
 
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        if self.object.is_published:
+            record_module_event(
+                self.object.module,
+                ModuleAuditEvent.EventType.RELEASE_PUBLISHED,
+                title=f"Release v{self.object.version} ({self.object.channel}) publicada",
+                details=f"Cadastrada pelo painel web ({self.object.formatted_file_size}).",
+                actor=self.request.user.get_username(),
+            )
+        return response
+
 
 class ReleaseUpdateView(CommonUpdateView):
     model = Release
@@ -493,6 +520,18 @@ class ReleaseUpdateView(CommonUpdateView):
 
     def get_success_url(self):
         return reverse("releases_web:detail", kwargs={"pk": self.object.pk})
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        if self.object.is_published:
+            record_module_event(
+                self.object.module,
+                ModuleAuditEvent.EventType.RELEASE_PUBLISHED,
+                title=f"Release v{self.object.version} ({self.object.channel}) publicada",
+                details=f"Cadastrada pelo painel web ({self.object.formatted_file_size}).",
+                actor=self.request.user.get_username(),
+            )
+        return response
 
 
 class ReleaseTogglePublishView(StaffRequiredMixin, View):
@@ -506,6 +545,15 @@ class ReleaseTogglePublishView(StaffRequiredMixin, View):
             release.published_at = timezone.now()
             update_fields.append("published_at")
         release.save(update_fields=update_fields)
+
+        if release.is_published:
+            record_module_event(
+                release.module,
+                ModuleAuditEvent.EventType.RELEASE_PUBLISHED,
+                title=f"Release v{release.version} ({release.channel}) publicada",
+                details="Publicação ativada pelo painel web.",
+                actor=request.user.get_username(),
+            )
 
         state_label = "publicada" if release.is_published else "movida para rascunho"
         messages.success(request, f"Release {release.module.slug} v{release.version} {state_label}.")

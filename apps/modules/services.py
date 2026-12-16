@@ -12,6 +12,7 @@ a API oficial do GitHub (`repos/<owner>/<repo>` e `/releases/latest`).
 from __future__ import annotations
 
 import json
+import logging
 import re
 from datetime import UTC
 from typing import Any
@@ -24,7 +25,9 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from releases.models import Release, parse_semver
 
-from modules.models import Module
+from modules.models import Module, ModuleAuditEvent
+
+logger = logging.getLogger(__name__)
 
 GITHUB_API_BASE = "https://api.github.com"
 GITHUB_API_TIMEOUT_SECONDS = 8
@@ -33,6 +36,23 @@ GITHUB_MAX_RELEASE_PAGES = 50
 HTTP_OK = 200
 GITHUB_REPO_PARTS = 2
 _LINK_NEXT_RE = re.compile(r'<([^>]+)>;\s*rel="next"')
+
+
+def record_module_event(
+    module: Module,
+    event_type: str,
+    title: str,
+    details: str = "",
+    actor: str = "Sistema",
+) -> ModuleAuditEvent:
+    """Registra um evento cronológico imutável na trilha de auditoria do Módulo."""
+    return ModuleAuditEvent.objects.create(
+        module=module,
+        event_type=event_type,
+        title=title[:255],
+        details=details,
+        actor=(actor or "Sistema")[:150],
+    )
 
 
 def parse_json_payload(raw_value: Any, expected_type: type) -> tuple[Any, str | None]:
@@ -177,7 +197,7 @@ def extract_github_owner_repo(repository_url: str) -> tuple[str, str] | None:
 def _build_github_headers() -> dict[str, str]:
     headers = {
         "Accept": "application/vnd.github+json",
-        "User-Agent": "VETTRYX-Hub/1.0.1",
+        "User-Agent": "VETTRYX-Hub/1.0.2",
     }
     token = getattr(settings, "GITHUB_TOKEN", "") or ""
     if token:
@@ -259,30 +279,63 @@ def _fetch_all_github_releases(
     return all_releases
 
 
-def _select_github_release_download(
+def _build_github_download_candidates(
     rel_data: dict[str, Any],
     module_slug: str,
     version: str,
-) -> tuple[str, str]:
+) -> list[tuple[str, str, bool]]:
+    """Lista URLs candidatas de download: asset API (privado), browser_download_url e zipball_url."""
+    candidates: list[tuple[str, str, bool]] = []
     for asset in rel_data.get("assets") or []:
         if not isinstance(asset, dict):
             continue
         asset_name = str(asset.get("name") or "")
-        if asset_name.lower().endswith((".zip", ".tar.gz", ".tgz")):
-            return str(asset.get("browser_download_url") or ""), asset_name
-    return str(rel_data.get("zipball_url") or ""), f"{module_slug}-{version}.zip"
+        if not asset_name.lower().endswith((".zip", ".tar.gz", ".tgz")):
+            continue
+        api_asset_url = str(asset.get("url") or "").strip()
+        if api_asset_url:
+            candidates.append((api_asset_url, asset_name, True))
+        browser_url = str(asset.get("browser_download_url") or "").strip()
+        if browser_url:
+            candidates.append((browser_url, asset_name, False))
+
+    zipball_url = str(rel_data.get("zipball_url") or "").strip()
+    if zipball_url:
+        candidates.append((zipball_url, f"{module_slug}-{version}.zip", False))
+    return candidates
 
 
-def _download_github_release_bytes(download_url: str, headers: dict[str, str]) -> bytes:
-    if not download_url:
-        return b""
-    try:
-        pkg_resp = requests.get(download_url, headers=headers, timeout=GITHUB_API_TIMEOUT_SECONDS)
-        if pkg_resp.status_code == HTTP_OK:
-            return pkg_resp.content
-    except requests.RequestException:
-        return b""
-    return b""
+def _download_github_release_artifact(
+    rel_data: dict[str, Any],
+    module_slug: str,
+    version: str,
+    headers: dict[str, str],
+) -> tuple[bytes, str]:
+    """Tenta baixar o artefato da release em ordem de prioridade; retorna `(b'', '')` se falhar."""
+    for url, filename, is_api_asset in _build_github_download_candidates(
+        rel_data, module_slug, version
+    ):
+        req_headers = (
+            {**headers, "Accept": "application/octet-stream"} if is_api_asset else dict(headers)
+        )
+        try:
+            pkg_resp = requests.get(
+                url,
+                headers=req_headers,
+                timeout=GITHUB_API_TIMEOUT_SECONDS,
+                allow_redirects=True,
+            )
+            if pkg_resp.status_code == HTTP_OK and pkg_resp.content:
+                return pkg_resp.content, filename
+        except requests.RequestException:
+            continue
+
+    logger.warning(
+        "Falha ao baixar artefato da release %s v%s no GitHub; gravando registro histórico sem pacote.",
+        module_slug,
+        version,
+    )
+    return b"", ""
 
 
 def _update_existing_github_release(
@@ -316,7 +369,7 @@ def _sync_single_github_release(
     rel_data: dict[str, Any],
     headers: dict[str, str],
 ) -> tuple[str | None, str]:
-    """Processa uma única release do GitHub; retorna `(version, 'imported' | 'updated' | 'unchanged' | 'skipped')`."""
+    """Processa uma única release do GitHub sem ignorar histórico sem asset."""
     if bool(rel_data.get("draft")):
         return None, "skipped"
 
@@ -342,13 +395,19 @@ def _sync_single_github_release(
             changelog=changelog,
             published_at=published_at,
         )
+        if not existing.package_file:
+            pkg_bytes, filename = _download_github_release_artifact(
+                rel_data, module.slug, version, headers
+            )
+            if pkg_bytes and filename:
+                existing.package_file.save(filename, ContentFile(pkg_bytes), save=False)
+                existing.save()
+                changed = True
         return version, ("updated" if changed else "unchanged")
 
-    download_url, filename = _select_github_release_download(rel_data, module.slug, version)
-    package_bytes = _download_github_release_bytes(download_url, headers)
-    if not package_bytes:
-        return None, "skipped"
-
+    package_bytes, filename = _download_github_release_artifact(
+        rel_data, module.slug, version, headers
+    )
     release = Release(
         module=module,
         version=version,
@@ -358,7 +417,8 @@ def _sync_single_github_release(
         published_at=published_at,
         idle=False,
     )
-    release.package_file.save(filename, ContentFile(package_bytes), save=False)
+    if package_bytes and filename:
+        release.package_file.save(filename, ContentFile(package_bytes), save=False)
     release.save()
     return version, "imported"
 
@@ -424,30 +484,59 @@ def _apply_github_repo_fields(module: Module, repo_data: dict[str, Any], fallbac
     module.save(update_fields=update_fields)
 
 
-def _format_github_sync_message(owner: str, repo: str, summary: dict[str, Any]) -> str:
+def _format_github_sync_message(
+    owner: str,
+    repo: str,
+    summary: dict[str, Any],
+    children_synced: int = 0,
+) -> str:
     imported = summary["imported"]
     updated = summary["updated"]
     latest_version = summary["latest_version"]
     if imported and updated:
-        return (
+        base_msg = (
             f"Sincronizado com GitHub ({owner}/{repo}): "
             f"{imported} release(s) importada(s) e {updated} atualizada(s)."
         )
-    if imported:
+    elif imported:
         if imported == 1 and latest_version:
-            return f"Sincronizado com GitHub ({owner}/{repo}) e release v{latest_version} importada!"
-        return f"Sincronizado com GitHub ({owner}/{repo}): {imported} release(s) importada(s)."
-    if updated:
-        return f"Sincronizado com GitHub ({owner}/{repo}): {updated} release(s) atualizada(s)."
-    if latest_version:
-        return f"Sincronizado com GitHub ({owner}/{repo}). Releases já estavam atualizadas (v{latest_version})."
-    return f"Metadados sincronizados com GitHub ({owner}/{repo})."
+            base_msg = f"Sincronizado com GitHub ({owner}/{repo}) e release v{latest_version} importada!"
+        else:
+            base_msg = f"Sincronizado com GitHub ({owner}/{repo}): {imported} release(s) importada(s)."
+    elif updated:
+        base_msg = f"Sincronizado com GitHub ({owner}/{repo}): {updated} release(s) atualizada(s)."
+    elif latest_version:
+        base_msg = f"Sincronizado com GitHub ({owner}/{repo}). Releases já estavam atualizadas (v{latest_version})."
+    else:
+        base_msg = f"Metadados sincronizados com GitHub ({owner}/{repo})."
+
+    if children_synced > 0:
+        return f"{base_msg} {children_synced} addon(s) filho(s) também sincronizado(s)."
+    return base_msg
 
 
-def sync_module_from_github(module: Module) -> dict[str, Any]:
+def _propagate_github_sync_to_children(module: Module, *, actor: str) -> int:
+    if not module.is_core:
+        return 0
+    children_synced = 0
+    child_addons = module.addons.filter(idle=False).exclude(repository_url="")
+    for addon in child_addons:
+        child_res = sync_module_from_github(addon, actor=actor, propagate_children=False)
+        if child_res.get("ok"):
+            children_synced += 1
+    return children_synced
+
+
+def sync_module_from_github(
+    module: Module,
+    *,
+    actor: str = "Sistema",
+    propagate_children: bool = True,
+) -> dict[str, Any]:
     """
-    Sincroniza metadados do repositório GitHub e importa/atualiza todas as releases
-    publicadas na VETTRYX Hub de forma paginada e idempotente.
+    Sincroniza metadados do repositório GitHub, importa/atualiza todas as releases
+    publicadas de forma idempotente, registra evento em ModuleAuditEvent e propaga
+    para addons filhos com repositório próprio.
     """
     target_url = (module.repository_url or "").strip() or (
         f"https://github.com/vettryx/{module.slug}" if module.slug else ""
@@ -460,6 +549,7 @@ def sync_module_from_github(module: Module) -> dict[str, Any]:
             "release_imported": False,
             "releases_imported": 0,
             "releases_updated": 0,
+            "children_synced": 0,
         }
 
     owner, repo = owner_repo
@@ -472,6 +562,7 @@ def sync_module_from_github(module: Module) -> dict[str, Any]:
             "release_imported": False,
             "releases_imported": 0,
             "releases_updated": 0,
+            "children_synced": 0,
         }
     if status_code != HTTP_OK or not repo_data:
         return {
@@ -483,6 +574,7 @@ def sync_module_from_github(module: Module) -> dict[str, Any]:
             "release_imported": False,
             "releases_imported": 0,
             "releases_updated": 0,
+            "children_synced": 0,
         }
 
     _apply_github_repo_fields(module, repo_data, target_url)
@@ -491,11 +583,34 @@ def sync_module_from_github(module: Module) -> dict[str, Any]:
     updated = summary["updated"]
     latest_version = summary["latest_version"]
 
+    stack_lang = (module.tech_stack or {}).get("language") if isinstance(module.tech_stack, dict) else ""
+    detail_parts = [
+        f"Repositório: {owner}/{repo}",
+        f"Importadas: {imported}",
+        f"Atualizadas: {updated}",
+    ]
+    if latest_version:
+        detail_parts.append(f"Última versão: v{latest_version}")
+    if stack_lang:
+        detail_parts.append(f"Stack detectada: {stack_lang}")
+    record_module_event(
+        module,
+        ModuleAuditEvent.EventType.GITHUB_SYNC,
+        title=f"Sincronização com GitHub ({owner}/{repo})",
+        details=" | ".join(detail_parts),
+        actor=actor,
+    )
+
+    children_synced = (
+        _propagate_github_sync_to_children(module, actor=actor) if propagate_children else 0
+    )
+
     return {
         "ok": True,
-        "message": _format_github_sync_message(owner, repo, summary),
+        "message": _format_github_sync_message(owner, repo, summary, children_synced=children_synced),
         "release_imported": imported > 0,
         "releases_imported": imported,
         "releases_updated": updated,
         "release_version": latest_version,
+        "children_synced": children_synced,
     }

@@ -31,12 +31,15 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from modules.forms import ModuleForm
-from modules.models import Module
+from modules.models import Module, ModuleAuditEvent
 from modules.services import (
     apply_module_metadata,
     parse_json_payload,
+    record_module_event,
     sync_module_from_github,
 )
+
+AUDIT_EVENTS_LIMIT = 100
 
 
 class ModuleHierarchyContextMixin:
@@ -145,13 +148,34 @@ class ModuleDetailView(CommonDetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         mod: Module = self.object
-        releases_qs = mod.releases.annotate(download_count=Count("download_logs"))
+        own_releases = list(mod.releases.annotate(download_count=Count("download_logs")))
+        for rel in own_releases:
+            rel.inherited_from = None
+
+        combined_releases = list(own_releases)
+        can_inherit = bool(mod.parent_core_id and not (mod.repository_url or "").strip())
+        if can_inherit:
+            own_versions = {rel.version for rel in own_releases}
+            parent_releases = (
+                mod.parent_core.releases.filter(is_published=True, idle=False)
+                .annotate(download_count=Count("download_logs"))
+            )
+            for p_rel in parent_releases:
+                if p_rel.version not in own_versions:
+                    p_rel.inherited_from = mod.parent_core
+                    combined_releases.append(p_rel)
+
         ordered_releases = sorted(
-            releases_qs,
+            combined_releases,
             key=lambda rel: parse_semver(rel.version),
             reverse=True,
         )
         latest_rel = mod.latest_release
+        latest_release_inherited = False
+        if latest_rel is None and can_inherit:
+            latest_rel = mod.parent_core.latest_release
+            latest_release_inherited = latest_rel is not None
+
         active_licenses_count = LicenseModulePermission.objects.filter(
             module=mod,
             is_enabled=True,
@@ -164,7 +188,9 @@ class ModuleDetailView(CommonDetailView):
             {
                 "title": mod.name,
                 "latest_release": latest_rel,
+                "latest_release_inherited": latest_release_inherited,
                 "ordered_releases": ordered_releases,
+                "audit_events": list(mod.audit_events.all()[:AUDIT_EVENTS_LIMIT]),
                 "dependencies_list": mod.depends_on.filter(idle=False).select_related(
                     "platform", "module_type"
                 ),
@@ -187,11 +213,11 @@ class ModuleDetailView(CommonDetailView):
 
 
 class ModuleSyncGitHubView(StaffRequiredMixin, View):
-    """Sincroniza metadados e última release do módulo diretamente via API do GitHub."""
+    """Sincroniza metadados e histórico completo de releases diretamente via API do GitHub."""
 
     def post(self, request, pk, *args, **kwargs):
         module = get_object_or_404(Module, pk=pk)
-        result = sync_module_from_github(module)
+        result = sync_module_from_github(module, actor=request.user.get_username())
         if result["ok"]:
             messages.success(request, result["message"])
         else:
@@ -261,6 +287,16 @@ class ModuleMetadataSyncAPIView(APIView):
             return Response({"detail": apply_err}, status=status.HTTP_400_BAD_REQUEST)
 
         module.refresh_from_db()
+        record_module_event(
+            module,
+            ModuleAuditEvent.EventType.METADATA_SYNC,
+            title="Auditoria técnica recebida via CI/CD",
+            details=(
+                f"Bibliotecas monitoradas: {module.monitored_libraries_count} | "
+                f"Desatualizadas: {module.outdated_libraries_count}"
+            ),
+            actor="CI/CD",
+        )
         return Response(
             {
                 "status": "ok",
@@ -285,6 +321,17 @@ class ModuleCreateView(ModuleHierarchyContextMixin, CommonCreateView):
     return_url = reverse_lazy("modules:list")
     success_url = reverse_lazy("modules:list")
 
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        record_module_event(
+            self.object,
+            ModuleAuditEvent.EventType.CREATED,
+            title=f"Módulo '{self.object.name}' cadastrado",
+            details=f"Plataforma: {self.object.platform.name} | Tipo: {self.object.module_type.name}",
+            actor=self.request.user.get_username(),
+        )
+        return response
+
 
 class ModuleUpdateView(ModuleHierarchyContextMixin, CommonUpdateView):
     model = Module
@@ -294,6 +341,29 @@ class ModuleUpdateView(ModuleHierarchyContextMixin, CommonUpdateView):
     active_menu = "modules"
     return_url = reverse_lazy("modules:list")
     success_url = reverse_lazy("modules:list")
+
+    def form_valid(self, form):
+        previous_dep_ids = set(self.object.depends_on.values_list("pk", flat=True))
+        response = super().form_valid(form)
+        actor = self.request.user.get_username()
+        record_module_event(
+            self.object,
+            ModuleAuditEvent.EventType.UPDATED,
+            title=f"Módulo '{self.object.name}' atualizado",
+            details=f"Plataforma: {self.object.platform.name} | Tipo: {self.object.module_type.name}",
+            actor=actor,
+        )
+        current_dep_ids = set(self.object.depends_on.values_list("pk", flat=True))
+        if current_dep_ids != previous_dep_ids:
+            dep_slugs = ", ".join(self.object.depends_on.values_list("slug", flat=True)) or "Nenhuma"
+            record_module_event(
+                self.object,
+                ModuleAuditEvent.EventType.DEPENDENCY_CHANGED,
+                title="Grafo de dependências atualizado",
+                details=f"Dependências atuais: {dep_slugs}",
+                actor=actor,
+            )
+        return response
 
 
 class ModuleToggleIdleView(StaffRequiredMixin, View):

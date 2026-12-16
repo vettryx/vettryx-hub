@@ -78,6 +78,9 @@
         <p class="mt-1 font-mono text-lg font-extrabold ui-text-accent">
           {% if latest_release %}v{{ latest_release.version }}{% else %}Sem release{% endif %}
         </p>
+        {% if latest_release_inherited and object.parent_core %}
+          <p class="mt-0.5 text-[11px] ui-text-muted">Via {{ object.parent_core.name }}</p>
+        {% endif %}
       </div>
       <div class="rounded-xl p-3.5 ui-card-subtle">
         <p class="text-[11px] font-semibold uppercase tracking-wider ui-text-muted">Licenças Ativas</p>
@@ -121,6 +124,14 @@
       :class="isActive('releases') ? 'ui-btn-primary' : 'ui-btn-ghost'"
     >
       Releases &amp; Histórico ({{ ordered_releases|length }})
+    </button>
+    <button
+      type="button"
+      @click="select('history')"
+      class="rounded-xl px-4 py-2 text-xs font-semibold transition"
+      :class="isActive('history') ? 'ui-btn-primary' : 'ui-btn-ghost'"
+    >
+      Histórico do Módulo ({{ audit_events|length }})
     </button>
   </div>
 
@@ -307,6 +318,11 @@
             {% if not rel.is_published %}
               <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Rascunho</span>
             {% endif %}
+            {% if rel.inherited_from %}
+              <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-info">
+                Via {{ rel.inherited_from.name }}
+              </span>
+            {% endif %}
           </div>
 
           <div class="flex flex-wrap items-center gap-3 text-xs ui-text-muted">
@@ -343,11 +359,50 @@
               Copiar SHA-256
             </button>
           </div>
+        {% elif not rel.package_file %}
+          <p class="text-[11px] ui-text-muted">Registro histórico sem artefato <code>.zip</code> anexado.</p>
         {% endif %}
       </div>
     {% empty %}
       <div class="rounded-2xl p-8 text-center text-sm ui-card ui-text-muted">
         Nenhuma release cadastrada para este módulo ainda.
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- Aba 4: Histórico Completo de Atividades do Módulo (ModuleAuditEvent) -->
+  <div x-cloak x-show="isActive('history')" class="space-y-4">
+    <div>
+      <h3 class="text-base font-bold">Histórico do Módulo</h3>
+      <p class="text-xs ui-text-muted">Linha do tempo cronológica de alterações cadastrais, sincronizações GitHub, auditorias CI/CD e releases publicadas.</p>
+    </div>
+
+    {% for event in audit_events %}
+      <div class="rounded-2xl p-5 shadow-sm ui-card space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span
+              class="rounded-full px-2.5 py-0.5 text-xs font-semibold {% if event.event_type == 'created' or event.event_type == 'release_published' %}ui-badge-active{% elif event.event_type == 'github_sync' or event.event_type == 'metadata_sync' %}ui-badge-info{% elif event.event_type == 'dependency_changed' %}ui-badge-warning{% else %}ui-badge-muted{% endif %}"
+            >
+              {{ event.get_event_type_display }}
+            </span>
+            <h4 class="text-sm font-bold">{{ event.title }}</h4>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 text-xs ui-text-muted">
+            <span class="font-medium ui-text">{{ event.actor|default:"Sistema" }}</span>
+            <span>&middot;</span>
+            <time datetime="{{ event.created_at|date:'c' }}">{{ event.created_at|date:"d/m/Y H:i:s" }}</time>
+          </div>
+        </div>
+
+        {% if event.details %}
+          <p class="rounded-xl px-3.5 py-2.5 text-xs ui-card-subtle ui-text-muted">{{ event.details }}</p>
+        {% endif %}
+      </div>
+    {% empty %}
+      <div class="rounded-2xl p-8 text-center text-sm ui-card ui-text-muted">
+        Nenhum evento registrado para este módulo até o momento.
       </div>
     {% endfor %}
   </div>
