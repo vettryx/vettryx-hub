@@ -45,6 +45,9 @@ jobs:
       - name: Executar linter (Ruff)
         run: poetry run ruff check .
 
+      - name: Validar governança Markdown (markdownlint)
+        run: npx --yes markdownlint-cli2 "**/*.md"
+
       - name: Verificar integridade do Django
         run: poetry run python manage.py check
 

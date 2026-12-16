@@ -27,6 +27,8 @@ from pathlib import Path
 from typing import Any
 
 CHANGELOG_PATH = Path(__file__).resolve().parents[2] / "CHANGELOG.md"
+CHANGELOG_ARCHIVE_DIR = Path(__file__).resolve().parents[2] / "docs" / "changelogs"
+_ARCHIVE_MAJOR_RE = re.compile(r"^CHANGELOG-v(\d+)\.md$")
 
 ALLOWED_NOTE_CATEGORIES = (
     "Novidade",
@@ -92,10 +94,35 @@ def parse_changelog_markdown(content: str) -> list[dict[str, Any]]:
     return releases
 
 
+def _archive_sort_key(path: Path) -> int:
+    match = _ARCHIVE_MAJOR_RE.match(path.name)
+    return int(match.group(1)) if match else -1
+
+
 @functools.lru_cache(maxsize=1)
 def _load_platform_releases() -> tuple[dict[str, Any], ...]:
-    content = CHANGELOG_PATH.read_text(encoding="utf-8")
-    return tuple(parse_changelog_markdown(content))
+    releases: list[dict[str, Any]] = []
+    seen_versions: set[str] = set()
+
+    if CHANGELOG_PATH.is_file():
+        for item in parse_changelog_markdown(CHANGELOG_PATH.read_text(encoding="utf-8")):
+            if item["version"] not in seen_versions:
+                seen_versions.add(item["version"])
+                releases.append(item)
+
+    if CHANGELOG_ARCHIVE_DIR.is_dir():
+        archive_files = sorted(
+            CHANGELOG_ARCHIVE_DIR.glob("CHANGELOG-v*.md"),
+            key=_archive_sort_key,
+            reverse=True,
+        )
+        for archive_file in archive_files:
+            for item in parse_changelog_markdown(archive_file.read_text(encoding="utf-8")):
+                if item["version"] not in seen_versions:
+                    seen_versions.add(item["version"])
+                    releases.append(item)
+
+    return tuple(releases)
 
 
 def clear_changelog_cache() -> None:

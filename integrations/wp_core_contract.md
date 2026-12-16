@@ -136,6 +136,7 @@ Valores aceitos em `level`: `INFO`, `WARN`, `ERR`, `AUDIT`.
 Verifica se existe uma nova versão publicada (comparação SemVer 2.0) para um módulo autorizado na licença.
 
 **Query Params:**
+
 - `module` *(obrigatório)*: slug do módulo (ex.: `vettryx-wp-core`)
 - `current_version` *(obrigatório)*: SemVer instalada (ex.: `1.0.0`)
 - `channel` *(opcional, padrão `stable`)*: `stable`, `rc` ou `beta`

@@ -20,6 +20,7 @@ Este documento define as regras permanentes de engenharia, governança e qualida
 - **Padrão de commits:** utilizar **Conventional Commits** com mensagens escritas em **Português do Brasil (pt-BR)** — ex.: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`.
 - **Rastreabilidade de entregas:** consultar e atualizar os checkboxes do `ROADMAP.md` a cada entrega concluída.
 - **Política de versão:** seguir SemVer (`0.x.y` durante a evolução até a estabilização completa para `v1.0.0`).
+- **Rotação de Changelog:** o `CHANGELOG.md` na raiz mantém apenas a seção `[Unreleased]`, links rápidos de índice e a série major ativa (`1.x.x`). Ao iniciar uma nova série major ou congelar uma anterior, mover o histórico completo da série encerrada para `docs/changelogs/CHANGELOG-v<major>.md` (ex.: `docs/changelogs/CHANGELOG-v0.md`).
 
 ---
 

@@ -2,7 +2,7 @@
 
 Painel central (*Control Plane*) e API RESTful de gestão SaaS da **VETTRYX Tech** para licenciamento de sistemas, *feature toggles* por cliente, central de releases com auto-update validado por SHA-256, telemetria remota, Portal do Cliente multi-tenant, interface web White-Label e instalador gráfico Zero-Terminal.
 
-### Tríade do Ecossistema VETTRYX
+## Tríade do Ecossistema VETTRYX
 
 - **VETTRYX Hub** (*Control Plane*): painel administrativo, API M2M v1, Central de Releases, Portal do Cliente (`/portal/`) e motor White-Label.
 - **VETTRYX WP Core** (*WordPress*): ecossistema de plugins WordPress integrado via contrato v1 (`integrations/wp_core_contract.md`).
@@ -54,6 +54,7 @@ poetry run python manage.py runserver
 ```
 
 Acesse `http://127.0.0.1:8000/` no navegador. Você será redirecionado automaticamente para **`/setup/`**, onde poderá:
+
 1. Validar requisitos do ambiente e drivers de banco;
 2. Escolher SQLite, PostgreSQL ou MySQL e testar a conexão em tempo real;
 3. Definir nome da marca, `ALLOWED_HOSTS` e paleta de cores White-Label;
@@ -66,16 +67,21 @@ Acesse `http://127.0.0.1:8000/` no navegador. Você será redirecionado automati
 ## Deploy e Atualização em Produção (Debian + Gunicorn + systemd)
 
 1. Instale dependências de produção a partir do Poetry (ou `requirements.txt` sincronizado via Poetry):
+
    ```bash
    poetry install --only main
    ```
+
 2. Configure `.env` (ou conclua o `/setup/` via navegador) com `DEBUG=False`, `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `USE_PROXY_SSL_HEADER=True` (atrás de Nginx/Caddy) e credenciais SFTP (se usar mídia remota).
 3. Colete os arquivos estáticos (servidos via WhiteNoise com `CompressedManifestStaticFilesStorage`) e aplique migrations:
+
    ```bash
    poetry run python manage.py migrate --noinput
    poetry run python manage.py collectstatic --noinput
    ```
+
 4. Execute o servidor WSGI via Gunicorn (gerenciado por `systemd`):
+
    ```bash
    poetry run gunicorn vettryx_hub.wsgi:application --bind 127.0.0.1:8000 --workers 3
    ```
