@@ -12,8 +12,11 @@ if (typeof tailwind !== "undefined") {
         colors: {
           brand: {
             primary: "var(--brand-primary)",
+            "primary-fg": "var(--brand-primary-fg)",
             accent: "var(--brand-accent)",
+            "accent-fg": "var(--brand-accent-fg)",
             secondary: "var(--brand-secondary)",
+            "secondary-fg": "var(--brand-secondary-fg)",
             surface: "var(--brand-surface)",
             muted: "var(--brand-muted)",
           },

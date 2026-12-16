@@ -1,5 +1,16 @@
 # Changelog — VETTRYX Hub
 
+## [0.18.1] - 2026-12-16 — Shell Unificado em Personalização, Contraste Automático & Gráficos Dinâmicos
+> Atualiza o `vettryx-ui-core` para `v1.0.1`, integra `/settings/theme/` ao shell completo da VETTRYX Hub (`VETTRYX_UI_BASE_TEMPLATE = "base.html"`), garante contraste automático em botões de ação e conecta os gráficos do Dashboard aos tokens CSS do tema ativo.
+
+### Correção
+- Configurado `VETTRYX_UI_BASE_TEMPLATE = "base.html"` para que `/settings/theme/` renderize dentro da sidebar e topbar oficiais da VETTRYX Hub (com badge de versão, Admin, avatar, Sair, Segurança 2FA e Novidades).
+- Corrigido o contraste de texto em botões e badges com fundo `--brand-accent` e `--brand-secondary` utilizando `var(--brand-accent-fg)` e `var(--brand-secondary-fg)` (ex.: `+ Novo Cliente`).
+- Removidas sobrescritas de cores fixas em `static/css/hub.css` e conectados os gráficos do Dashboard (`Chart.js`) à leitura dinâmica de `--brand-primary`, `--brand-accent` e `--brand-secondary`.
+
+### Melhoria
+- Atualizada dependência oficial `vettryx-ui-core` para `v1.0.1`.
+
 ## [0.18.0] - 2026-12-16 — Adoção do `vettryx-ui-core` (`v1.0.0`) & Desduplicação da Camada de UI
 > Substitui a camada de UI e o motor White-Label duplicados pelo pacote oficial `vettryx-ui-core` (`v1.0.0`), preservando todos os fluxos de negócio, Passkeys/2FA e a identidade visual de produção.
 

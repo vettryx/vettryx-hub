@@ -356,6 +356,7 @@ AXES_LOCKOUT_PARAMETERS = ["username", "ip_address"]
 
 # --- CONFIGURAÇÃO DO VETTRYX UI CORE ---
 VETTRYX_UI_APP_TITLE = "VETTRYX Hub"
+VETTRYX_UI_BASE_TEMPLATE = "base.html"
 VETTRYX_UI_NAVIGATION = [
     {"label": "Dashboard", "url_name": "common:dashboard", "icon": "home", "staff_only": True},
     {"label": "Clientes", "url_name": "clients:list", "icon": "users", "staff_only": True},

@@ -291,6 +291,9 @@ class WebUIAuthThemeAndOrderingTests(TestCase):
 
         get_resp = self.client.get(theme_url)
         self.assertEqual(get_resp.status_code, status.HTTP_200_OK)
+        self.assertTemplateUsed(get_resp, "base.html")
+        self.assertContains(get_resp, "Segurança (2FA)")
+        self.assertContains(get_resp, "Novidades")
 
         post_resp = self.client.post(
             theme_url,

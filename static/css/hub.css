@@ -5,27 +5,27 @@
  * ============================================================================ */
 
 :root {
-  --status-danger: var(--cor-status-danger, #E53E3E);
-  --status-warning: var(--cor-status-warning, #D69E2E);
+  --status-danger: var(--cor-status-danger);
+  --status-warning: var(--cor-status-warning);
 
-  --ui-bg: var(--bg-body, var(--brand-surface));
-  --ui-card: var(--bg-card, #FFFFFF);
-  --ui-card-subtle: var(--bg-subtle, #F8FAFC);
-  --ui-border: var(--borda-suave, color-mix(in srgb, var(--brand-muted) 25%, transparent));
-  --ui-text: var(--text-primary, var(--brand-primary));
-  --ui-text-muted: var(--text-secondary, var(--brand-muted));
+  --ui-bg: var(--bg-body);
+  --ui-card: var(--bg-card);
+  --ui-card-subtle: var(--bg-subtle);
+  --ui-border: var(--borda-suave);
+  --ui-text: var(--text-primary);
+  --ui-text-muted: var(--text-secondary);
   --ui-sidebar-border: color-mix(in srgb, var(--brand-surface) 12%, transparent);
-  --ui-input-bg: var(--bg-input, #FFFFFF);
+  --ui-input-bg: var(--bg-input);
 }
 
 [data-theme="dark"] {
-  --ui-bg: var(--bg-body, #0A1014);
-  --ui-card: var(--bg-card, #15202B);
-  --ui-card-subtle: var(--bg-subtle, #1C2938);
-  --ui-border: var(--borda-suave, #2C3E50);
-  --ui-text: var(--text-primary, #E4E7EB);
-  --ui-text-muted: var(--text-secondary, #A0AEC0);
-  --ui-input-bg: var(--bg-input, #0F1821);
+  --ui-bg: var(--bg-body);
+  --ui-card: var(--bg-card);
+  --ui-card-subtle: var(--bg-subtle);
+  --ui-border: var(--borda-suave);
+  --ui-text: var(--text-primary);
+  --ui-text-muted: var(--text-secondary);
+  --ui-input-bg: var(--bg-input);
 }
 
 [x-cloak] {
@@ -90,7 +90,7 @@
 
 .ui-brand-mark {
   background-color: var(--brand-accent);
-  color: var(--brand-primary);
+  color: var(--brand-accent-fg);
 }
 
 /* Formulários & Inputs Hub */
@@ -109,22 +109,25 @@
 /* Botões Hub */
 .ui-btn-primary {
   background-color: var(--brand-accent);
-  color: var(--brand-primary);
+  color: var(--brand-accent-fg);
   font-weight: 600;
 }
 
 .ui-btn-primary:hover {
   filter: brightness(1.06);
+  color: var(--brand-accent-fg);
 }
 
 .ui-btn-secondary {
-  background-color: color-mix(in srgb, var(--brand-secondary) 16%, transparent);
-  color: var(--brand-secondary);
-  border: 1px solid color-mix(in srgb, var(--brand-secondary) 35%, transparent);
+  background-color: var(--brand-secondary);
+  color: var(--brand-secondary-fg);
+  border: 1px solid color-mix(in srgb, var(--brand-secondary) 80%, transparent);
+  font-weight: 600;
 }
 
 .ui-btn-secondary:hover {
-  background-color: color-mix(in srgb, var(--brand-secondary) 26%, transparent);
+  filter: brightness(1.06);
+  color: var(--brand-secondary-fg);
 }
 
 .ui-btn-ghost {
@@ -278,7 +281,7 @@
 /* Avatar do Usuário, Autocomplete de Endereço, Contatos & Gráficos */
 .ui-avatar-fallback {
   background-color: var(--brand-primary);
-  color: var(--brand-accent);
+  color: var(--brand-primary-fg);
 }
 
 .ui-avatar-ring {
@@ -332,22 +335,22 @@
 /* Preview de Branding no Setup Wizard */
 .ui-preview-dark {
   background-color: var(--brand-primary);
-  color: var(--brand-surface);
+  color: var(--brand-primary-fg);
 }
 
 .ui-preview-badge {
   background-color: var(--brand-accent);
-  color: var(--brand-primary);
+  color: var(--brand-accent-fg);
 }
 
 .ui-preview-btn-primary {
   background-color: var(--brand-accent);
-  color: var(--brand-primary);
+  color: var(--brand-accent-fg);
 }
 
 .ui-preview-btn-secondary {
   background-color: var(--brand-secondary);
-  color: var(--brand-primary);
+  color: var(--brand-secondary-fg);
 }
 
 .ui-preview-light {

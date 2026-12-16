@@ -997,13 +997,13 @@
         const css = getComputedStyle(document.documentElement);
         const pick = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
         return {
-          accent: pick("--brand-accent", "#39E74F"),
-          secondary: pick("--brand-secondary", "#00C2FF"),
-          primary: pick("--brand-primary", "#023047"),
-          muted: pick("--brand-muted", "#64748B"),
-          warning: "#F59E0B",
-          text: pick("--ui-text", "#E2E8F0"),
-          grid: pick("--ui-border", "rgba(148, 163, 184, 0.2)"),
+          primary: pick("--brand-primary", pick("--cor-brand-primary", "#023047")),
+          accent: pick("--brand-accent", pick("--cor-accent", "#39E74F")),
+          secondary: pick("--brand-secondary", pick("--cor-brand-secondary", "#00C2FF")),
+          muted: pick("--brand-muted", pick("--cor-status-neutral", "#64748B")),
+          warning: pick("--cor-status-warning", "#D69E2E"),
+          text: pick("--text-primary", pick("--ui-text", "#E2E8F0")),
+          grid: pick("--borda-suave", pick("--ui-border", "rgba(148, 163, 184, 0.2)")),
         };
       },
       async loadMetrics() {
@@ -1042,7 +1042,8 @@
                   {
                     label: "Licenças ativas",
                     data: items.length ? items.map((i) => i.count) : [0],
-                    backgroundColor: t.secondary,
+                    backgroundColor: t.primary,
+                    hoverBackgroundColor: t.secondary,
                     borderRadius: 6,
                   },
                 ],
