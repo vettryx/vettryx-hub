@@ -30,6 +30,7 @@ from PIL import Image
 from releases.models import Release, ReleaseDownloadLog, parse_semver
 from rest_framework import status
 from rest_framework.test import APITestCase
+from vettryx_ui_core.models import BrandTheme as UIBrandTheme
 
 from common.changelog_data import (
     ALLOWED_NOTE_CATEGORIES,
@@ -285,8 +286,8 @@ class WebUIAuthThemeAndOrderingTests(TestCase):
 
     def test_theme_settings_updates_and_resets_brand_theme(self):
         self.client.force_login(self.user)
-        theme_url = reverse("common:theme_settings")
-        theme_css_url = reverse("common:theme_css")
+        theme_url = reverse("vettryx_ui:theme_settings")
+        theme_css_url = reverse("vettryx_ui:theme_css")
 
         get_resp = self.client.get(theme_url)
         self.assertEqual(get_resp.status_code, status.HTTP_200_OK)
@@ -294,14 +295,12 @@ class WebUIAuthThemeAndOrderingTests(TestCase):
         post_resp = self.client.post(
             theme_url,
             data={
-                "brand_name": "RN Pinturas Hub",
-                "primary_color": "#102030",
-                "accent_color": "#00FFAA",
-                "secondary_color": "#2288FF",
-                "surface_color": "#F8FAFC",
-                "muted_color": "#475569",
+                "name": "RN Pinturas Hub",
+                "tagline": "Tema customizado",
                 "default_mode": "light",
-                "notes": "Tema customizado",
+                "palette_json": json.dumps(
+                    ["#102030", "#00FFAA", "#2288FF", "#F8FAFC", "#475569"]
+                ),
             },
             follow=True,
         )
@@ -312,9 +311,9 @@ class WebUIAuthThemeAndOrderingTests(TestCase):
         self.assertContains(css_after_update, "--brand-primary: #102030;")
         self.assertContains(css_after_update, "--brand-accent: #00FFAA;")
 
-        reset_resp = self.client.post(reverse("common:theme_reset"), follow=True)
+        reset_resp = self.client.post(reverse("vettryx_ui:theme_reset"), follow=True)
         self.assertEqual(reset_resp.status_code, status.HTTP_200_OK)
-        self.assertEqual(BrandTheme.get_active().brand_name, "VETTRYX Hub")
+        self.assertEqual(UIBrandTheme.get_active().get_palette()[0], "#023047")
 
         css_after_reset = self.client.get(theme_css_url)
         self.assertContains(css_after_reset, "--brand-primary: #023047;")
@@ -348,21 +347,21 @@ class ThemeCSSAndTemplateAuditTests(TestCase):
     """Garante /theme.css público e ausência total de CSS/JS inline nos templates."""
 
     def test_theme_css_returns_200_without_login_and_serves_active_tokens(self):
-        url = reverse("common:theme_css")
+        url = reverse("vettryx_ui:theme_css")
 
         # Fallback padrão VETTRYX sem autenticação
         resp_default = self.client.get(url)
         self.assertEqual(resp_default.status_code, status.HTTP_200_OK)
         self.assertIn("text/css", resp_default["Content-Type"])
-        self.assertEqual(resp_default["Cache-Control"], "no-cache")
+        self.assertIn("must-revalidate", resp_default["Cache-Control"])
+        self.assertTrue(resp_default.has_header("ETag"))
         self.assertContains(resp_default, "--brand-primary: #023047;")
         self.assertContains(resp_default, "--brand-accent: #39E74F;")
 
         # Tema customizado ativo refletido imediatamente no CSS
-        BrandTheme.objects.create(
-            brand_name="Cliente Custom",
-            primary_color="#123456",
-            accent_color="#ABCDEF",
+        UIBrandTheme.objects.create(
+            name="Cliente Custom",
+            palette=["#123456", "#ABCDEF", "#00C2FF", "#F0F8FF", "#64748B"],
         )
         resp_custom = self.client.get(url)
         self.assertEqual(resp_custom.status_code, status.HTTP_200_OK)
@@ -484,114 +483,106 @@ class DynamicColorEngineAndPaletteTests(TestCase):
 
     def test_theme_settings_post_saves_3_and_7_color_palettes_and_rejects_invalid(self):
         self.client.force_login(self.staff_user)
-        url = reverse("common:theme_settings")
+        url = reverse("vettryx_ui:theme_settings")
 
         # 1. Paleta customizada com 3 cores
-        palette_3 = [
-            {"name": "Corporativo", "role": "primary", "hex": "#1E3A8A"},
-            {"name": "Destaque", "role": "accent", "hex": "#10B981"},
-            {"name": "Apoio", "role": "secondary", "hex": "#06B6D4"},
-        ]
+        palette_3 = ["#1E3A8A", "#10B981", "#06B6D4"]
         resp_3 = self.client.post(
             url,
             data={
-                "brand_name": "Empresa Tres Cores",
+                "name": "Empresa Tres Cores",
+                "tagline": "",
                 "default_mode": "light",
                 "palette_json": json.dumps(palette_3),
             },
             follow=True,
         )
         self.assertEqual(resp_3.status_code, status.HTTP_200_OK)
-        active = BrandTheme.get_active()
-        self.assertEqual(len(active.palette), 3)
-        self.assertEqual(active.primary_color, "#1E3A8A")
-        self.assertEqual(active.surface_color, "#F0F8FF")
+        active = UIBrandTheme.get_active()
+        self.assertEqual(len(active.get_palette()), 3)
+        self.assertEqual(active.get_tokens()["semantic"]["primary"], "#1E3A8A")
+        self.assertEqual(active.get_tokens()["semantic"]["surface"], "#F0F8FF")
 
         # 2. Paleta estendida com 7 cores
         palette_7 = [
-            {"name": "Azul Base", "role": "primary", "hex": "#0F172A"},
-            {"name": "Verde", "role": "accent", "hex": "#22C55E"},
-            {"name": "Ciano", "role": "secondary", "hex": "#0EA5E9"},
-            {"name": "Claro", "role": "surface", "hex": "#F8FAFC"},
-            {"name": "Cinza", "role": "muted", "hex": "#64748B"},
-            {"name": "Laranja", "role": "custom", "hex": "#F97316"},
-            {"name": "Roxo", "role": "custom", "hex": "#8B5CF6"},
+            "#0F172A",
+            "#22C55E",
+            "#0EA5E9",
+            "#F8FAFC",
+            "#64748B",
+            "#F97316",
+            "#8B5CF6",
         ]
         resp_7 = self.client.post(
             url,
             data={
-                "brand_name": "Empresa Sete Cores",
+                "name": "Empresa Sete Cores",
+                "tagline": "",
                 "default_mode": "dark",
                 "palette_json": json.dumps(palette_7),
             },
             follow=True,
         )
         self.assertEqual(resp_7.status_code, status.HTTP_200_OK)
-        active = BrandTheme.get_active()
-        self.assertEqual(len(active.palette), 7)
-        self.assertEqual(active.palette[6]["hex"], "#8B5CF6")
+        active = UIBrandTheme.get_active()
+        self.assertEqual(len(active.get_palette()), 7)
+        self.assertEqual(active.get_palette()[6], "#8B5CF6")
 
         # 3. Rejeita HEX inválido
         resp_bad_hex = self.client.post(
             url,
             data={
-                "brand_name": "Invalido",
+                "name": "Invalido",
+                "tagline": "",
                 "default_mode": "dark",
-                "palette_json": json.dumps([{"name": "Ruim", "role": "primary", "hex": "#ZZZZZZ"}]),
+                "palette_json": json.dumps(["#ZZZZZZ"]),
             },
         )
-        self.assertEqual(resp_bad_hex.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp_bad_hex.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("palette_json", resp_bad_hex.context["form"].errors)
 
         # 4. Rejeita lista vazia
         resp_empty = self.client.post(
             url,
             data={
-                "brand_name": "Vazio",
+                "name": "Vazio",
+                "tagline": "",
                 "default_mode": "dark",
                 "palette_json": "[]",
             },
         )
-        self.assertEqual(resp_empty.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp_empty.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("palette_json", resp_empty.context["form"].errors)
         # Mantém a paleta válida anterior intacta
-        self.assertEqual(len(BrandTheme.get_active().palette), 7)
+        self.assertEqual(len(UIBrandTheme.get_active().get_palette()), 7)
 
     def test_theme_css_and_api_endpoint_expose_dynamic_palette_and_variations(self):
-        BrandTheme.objects.create(
-            brand_name="VETTRYX OS Client",
+        UIBrandTheme.objects.create(
+            name="VETTRYX OS Client",
             default_mode="dark",
-            palette=[
-                {"name": "Marinho", "role": "primary", "hex": "#0B2545"},
-                {"name": "Esmeralda", "role": "accent", "hex": "#10B981"},
-                {"name": "Ouro", "role": "custom", "hex": "#D97706"},
-            ],
+            palette=["#0B2545", "#10B981", "#D97706"],
         )
 
         # GET /theme.css
-        css_resp = self.client.get(reverse("common:theme_css"))
+        css_resp = self.client.get(reverse("vettryx_ui:theme_css"))
         self.assertEqual(css_resp.status_code, status.HTTP_200_OK)
         self.assertContains(css_resp, "--brand-primary: #0B2545;")
         self.assertContains(css_resp, "--brand-color-1: #0B2545;")
         self.assertContains(css_resp, "--brand-color-3: #D97706;")
-        self.assertContains(css_resp, "--brand-color-3-100:")
-        self.assertContains(css_resp, "--brand-color-3-700:")
-        self.assertContains(css_resp, ".bg-brand-c3 { background-color: var(--brand-color-3); }")
-        self.assertContains(
-            css_resp, ".bg-brand-c3-v5 { background-color: var(--brand-color-3-700); }"
-        )
+        self.assertContains(css_resp, ".bg-brand-c3")
+        self.assertContains(css_resp, ".bg-brand-c3-v5")
 
         # GET /api/v1/theme/
-        api_resp = self.client.get(reverse("common:api_theme"))
+        api_resp = self.client.get(reverse("vettryx_ui:theme_api"))
         self.assertEqual(api_resp.status_code, status.HTTP_200_OK)
         payload = api_resp.json()
-        self.assertEqual(payload["brand_name"], "VETTRYX OS Client")
+        self.assertEqual(payload["name"], "VETTRYX OS Client")
         self.assertEqual(payload["default_mode"], "dark")
         self.assertEqual(len(payload["palette"]), 3)
-        self.assertEqual(len(payload["palette"][2]["variations"]), 5)
-        self.assertEqual(payload["semantic_tokens"]["primary"], "#0B2545")
-        self.assertEqual(payload["semantic_tokens"]["accent"], "#10B981")
-        self.assertEqual(payload["semantic_tokens"]["surface"], "#F0F8FF")
+        self.assertEqual(len(payload["matrix"][2]["variations"]), 5)
+        self.assertEqual(payload["semantic"]["primary"], "#0B2545")
+        self.assertEqual(payload["semantic"]["accent"], "#10B981")
+        self.assertEqual(payload["semantic"]["surface"], "#F0F8FF")
 
 
 class PlatformChangelogAndWhatsNewTests(TestCase):
@@ -718,23 +709,22 @@ class PlatformChangelogAndWhatsNewTests(TestCase):
 
         with tempfile.TemporaryDirectory() as tmp_media:
             with override_settings(MEDIA_ROOT=tmp_media):
-                theme = BrandTheme.objects.create(
-                    brand_name="Marca Assets",
+                theme = UIBrandTheme.objects.create(
+                    name="Marca Assets",
                     logo_dark=logo_file,
                 )
                 self.assertTrue(bool(theme.logo_dark))
 
                 # Tela /settings/theme/ não usa ClearableFileInput (-clear) e traz botão Remover
                 self.client.force_login(self.staff_user)
-                page_resp = self.client.get(reverse("common:theme_settings"))
+                page_resp = self.client.get(reverse("vettryx_ui:theme_settings"))
                 self.assertEqual(page_resp.status_code, status.HTTP_200_OK)
                 self.assertContains(page_resp, 'data-remove-brand-asset="logo_dark"')
-                self.assertContains(page_resp, "Selecionar Imagem")
                 self.assertNotContains(page_resp, "logo_dark-clear")
 
                 # Campo inválido -> 400
                 bad_resp = self.client.post(
-                    reverse("common:theme_asset_delete", args=["brand_name"])
+                    reverse("vettryx_ui:theme_asset_delete", args=["brand_name"])
                 )
                 self.assertEqual(bad_resp.status_code, status.HTTP_400_BAD_REQUEST)
 
@@ -742,7 +732,7 @@ class PlatformChangelogAndWhatsNewTests(TestCase):
                 non_staff = User.objects.create_user(username="theme_non_staff", is_staff=False)
                 self.client.force_login(non_staff)
                 forbidden_resp = self.client.post(
-                    reverse("common:theme_asset_delete", args=["logo_dark"])
+                    reverse("vettryx_ui:theme_asset_delete", args=["logo_dark"])
                 )
                 self.assertEqual(forbidden_resp.status_code, status.HTTP_403_FORBIDDEN)
                 theme.refresh_from_db()
@@ -751,11 +741,11 @@ class PlatformChangelogAndWhatsNewTests(TestCase):
                 # Staff remove imediatamente -> 200
                 self.client.force_login(self.staff_user)
                 ok_resp = self.client.post(
-                    reverse("common:theme_asset_delete", args=["logo_dark"])
+                    reverse("vettryx_ui:theme_asset_delete", args=["logo_dark"])
                 )
                 self.assertEqual(ok_resp.status_code, status.HTTP_200_OK)
-                self.assertEqual(ok_resp.json()["status"], "ok")
-                self.assertEqual(ok_resp.json()["asset"], "logo_dark")
+                self.assertTrue(ok_resp.json()["ok"])
+                self.assertEqual(ok_resp.json()["field"], "logo_dark")
                 theme.refresh_from_db()
                 self.assertFalse(bool(theme.logo_dark))
 

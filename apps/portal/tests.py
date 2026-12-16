@@ -156,7 +156,6 @@ class PortalIsolationAndRBACTests(TestCase):
 
         internal_urls = [
             reverse("common:dashboard"),
-            reverse("common:theme_settings"),
             reverse("clients:list"),
             reverse("modules:list"),
             reverse("licenses_web:list"),
@@ -167,6 +166,10 @@ class PortalIsolationAndRBACTests(TestCase):
             resp = self.client.get(url)
             self.assertEqual(resp.status_code, status.HTTP_302_FOUND)
             self.assertEqual(resp["Location"], portal_home)
+
+        # Personalização White-Label (vettryx-ui-core) bloqueia não-staff com 403 Forbidden
+        theme_resp = self.client.get(reverse("vettryx_ui:theme_settings"))
+        self.assertEqual(theme_resp.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_non_staff_without_profile_and_inactive_access_receive_403(self):
         # Usuário sem vínculo recebe 403 tanto na Hub quanto no Portal
