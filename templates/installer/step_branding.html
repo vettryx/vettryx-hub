@@ -3,12 +3,12 @@
 <div
   class="space-y-6"
   x-data="vettryxThemeEditor"
-  data-brand-name="{{ form.brand_name.value|default:brand_theme.brand_name }}"
-  data-primary="{{ form.primary_color.value|default:brand_theme.primary_color }}"
-  data-accent="{{ form.accent_color.value|default:brand_theme.accent_color }}"
-  data-secondary="{{ form.secondary_color.value|default:brand_theme.secondary_color }}"
-  data-surface="{{ form.surface_color.value|default:brand_theme.surface_color }}"
-  data-muted="{{ form.muted_color.value|default:brand_theme.muted_color }}"
+  data-brand-name="{{ form.brand_name.value|default:brand_theme.name|default:'VETTRYX Hub' }}"
+  data-primary="{{ form.primary_color.value|default:'#023047' }}"
+  data-accent="{{ form.accent_color.value|default:'#39E74F' }}"
+  data-secondary="{{ form.secondary_color.value|default:'#00C2FF' }}"
+  data-surface="{{ form.surface_color.value|default:'#F0F8FF' }}"
+  data-muted="{{ form.muted_color.value|default:'#64748B' }}"
 >
   <div>
     <h2 class="text-lg font-bold">Identidade da Instância &amp; Branding</h2>

@@ -1,115 +1,69 @@
-<!DOCTYPE html>
-<html
-  lang="pt-br"
-  data-default-mode="{{ brand_theme.default_mode|default:'dark' }}"
-  data-theme="{{ brand_theme.default_mode|default:'dark' }}"
-  class="{% if brand_theme.default_mode == 'dark' %}dark{% endif %}"
->
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Entrar — {{ brand_theme.brand_name }}</title>
-  {% if brand_theme.favicon %}
-    <link rel="icon" href="{{ brand_theme.favicon.url }}" />
+{% extends "vettryx_ui/auth_base.html" %}
+{% load static %}
+
+{% block title %}Entrar — {{ brand_theme.name|default:"VETTRYX Hub" }}{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/hub.css' %}" />
+{% endblock %}
+
+{% block auth_subtitle %}
+  <p class="vtx-auth-subtitle">Acesse o painel de gestão integrada</p>
+{% endblock %}
+
+{% block auth_content %}
+  {% if form.non_field_errors %}
+    <div class="mb-4 rounded-xl px-4 py-3 text-sm ui-badge-danger">
+      {% for error in form.non_field_errors %}
+        <p>{{ error }}</p>
+      {% endfor %}
+    </div>
   {% endif %}
-  {% include "css_includes.html" %}
-  {% block extra_css %}{% endblock %}
+
+  <form method="post" class="space-y-5">
+    {% csrf_token %}
+    {% if next %}
+      <input type="hidden" name="next" value="{{ next }}" />
+    {% endif %}
+
+    <div>
+      <label for="id_username" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+        Usuário
+      </label>
+      <input
+        type="text"
+        name="username"
+        id="id_username"
+        value="{{ form.username.value|default:'' }}"
+        required
+        autofocus
+        autocomplete="username"
+        class="w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
+        placeholder="Digite seu usuário"
+      />
+    </div>
+
+    <div>
+      <label for="id_password" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+        Senha
+      </label>
+      <input
+        type="password"
+        name="password"
+        id="id_password"
+        required
+        autocomplete="current-password"
+        class="w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
+        placeholder="••••••••"
+      />
+    </div>
+
+    <button type="submit" class="w-full rounded-xl px-4 py-2.5 text-sm transition shadow-sm ui-btn-primary">
+      Entrar no Painel
+    </button>
+  </form>
+{% endblock %}
+
+{% block extra_js %}
   {% include "js_includes.html" %}
-</head>
-<body class="flex min-h-screen items-center justify-center px-4 py-12 antialiased" x-data="vettryxLogin">
-  <div class="w-full max-w-md space-y-6">
-    <div class="flex flex-col items-center text-center">
-      {% if brand_theme.logo_dark or brand_theme.logo_light %}
-        {% if brand_theme.logo_dark %}
-          <img
-            src="{{ brand_theme.logo_dark.url }}"
-            alt="{{ brand_theme.brand_name }}"
-            class="h-12 object-contain"
-            x-show="darkMode"
-            x-cloak
-          />
-        {% endif %}
-        {% if brand_theme.logo_light %}
-          <img
-            src="{{ brand_theme.logo_light.url }}"
-            alt="{{ brand_theme.brand_name }}"
-            class="h-12 object-contain"
-            x-show="!darkMode"
-            x-cloak
-          />
-        {% endif %}
-      {% else %}
-        <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl text-xl font-black shadow-md ui-brand-mark">V</div>
-        <h1 class="text-2xl font-extrabold tracking-tight">{{ brand_theme.brand_name }}</h1>
-      {% endif %}
-      <p class="mt-2 text-sm ui-text-muted">
-        Acesse o painel de gestão integrada
-      </p>
-    </div>
-
-    <div class="rounded-2xl p-6 sm:p-8 shadow-xl ui-card">
-      {% if form.non_field_errors %}
-        <div class="mb-4 rounded-xl px-4 py-3 text-sm ui-badge-danger">
-          {% for error in form.non_field_errors %}
-            <p>{{ error }}</p>
-          {% endfor %}
-        </div>
-      {% endif %}
-
-      <form method="post" class="space-y-5">
-        {% csrf_token %}
-        {% if next %}
-          <input type="hidden" name="next" value="{{ next }}" />
-        {% endif %}
-
-        <div>
-          <label for="id_username" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
-            Usuário
-          </label>
-          <input
-            type="text"
-            name="username"
-            id="id_username"
-            value="{{ form.username.value|default:'' }}"
-            required
-            autofocus
-            autocomplete="username"
-            class="w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
-            placeholder="Digite seu usuário"
-          />
-        </div>
-
-        <div>
-          <label for="id_password" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
-            Senha
-          </label>
-          <input
-            type="password"
-            name="password"
-            id="id_password"
-            required
-            autocomplete="current-password"
-            class="w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
-            placeholder="••••••••"
-          />
-        </div>
-
-        <button type="submit" class="w-full rounded-xl px-4 py-2.5 text-sm transition shadow-sm ui-btn-primary">
-          Entrar no Painel
-        </button>
-      </form>
-    </div>
-
-    <div class="flex items-center justify-center">
-      <button
-        type="button"
-        @click="toggleTheme()"
-        class="text-xs font-medium underline-offset-4 hover:underline ui-text-muted"
-        x-text="darkMode ? 'Alternar para Modo Claro' : 'Alternar para Modo Escuro'"
-      ></button>
-    </div>
-  </div>
-
-  {% block extra_js %}{% endblock %}
-</body>
-</html>
+{% endblock %}

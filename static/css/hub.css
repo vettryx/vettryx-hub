@@ -1,0 +1,360 @@
+/* ============================================================================
+ * VETTRYX Hub — Estilos Exclusivos da Aplicação
+ * Caminho: static/css/hub.css
+ * Complementa o vettryx-ui-core (tokens.css, layout.css, components.css e /theme.css).
+ * ============================================================================ */
+
+:root {
+  --status-danger: var(--cor-status-danger, #E53E3E);
+  --status-warning: var(--cor-status-warning, #D69E2E);
+
+  --ui-bg: var(--bg-body, var(--brand-surface));
+  --ui-card: var(--bg-card, #FFFFFF);
+  --ui-card-subtle: var(--bg-subtle, #F8FAFC);
+  --ui-border: var(--borda-suave, color-mix(in srgb, var(--brand-muted) 25%, transparent));
+  --ui-text: var(--text-primary, var(--brand-primary));
+  --ui-text-muted: var(--text-secondary, var(--brand-muted));
+  --ui-sidebar-border: color-mix(in srgb, var(--brand-surface) 12%, transparent);
+  --ui-input-bg: var(--bg-input, #FFFFFF);
+}
+
+[data-theme="dark"] {
+  --ui-bg: var(--bg-body, #0A1014);
+  --ui-card: var(--bg-card, #15202B);
+  --ui-card-subtle: var(--bg-subtle, #1C2938);
+  --ui-border: var(--borda-suave, #2C3E50);
+  --ui-text: var(--text-primary, #E4E7EB);
+  --ui-text-muted: var(--text-secondary, #A0AEC0);
+  --ui-input-bg: var(--bg-input, #0F1821);
+}
+
+[x-cloak] {
+  display: none !important;
+}
+
+/* Utilitários semânticos (evitam style="..." inline nos templates) */
+.ui-text {
+  color: var(--ui-text);
+}
+
+.ui-text-muted {
+  color: var(--ui-text-muted);
+}
+
+.ui-text-accent {
+  color: var(--brand-accent);
+}
+
+.ui-text-secondary {
+  color: var(--brand-secondary);
+}
+
+.ui-text-warning {
+  color: var(--status-warning);
+}
+
+.ui-text-danger {
+  color: var(--status-danger);
+}
+
+.ui-border {
+  border-color: var(--ui-border);
+}
+
+.ui-border-t {
+  border-top: 1px solid var(--ui-border);
+}
+
+.ui-border-b {
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.ui-divide > :not([hidden]) ~ :not([hidden]) {
+  border-top: 1px solid var(--ui-border);
+}
+
+.ui-sidebar-divider {
+  border-top: 1px solid var(--ui-sidebar-border);
+}
+
+/* Cards & Superfícies Hub */
+.ui-card {
+  background-color: var(--ui-card);
+  border: 1px solid var(--ui-border);
+}
+
+.ui-card-subtle {
+  background-color: var(--ui-card-subtle);
+  border: 1px solid var(--ui-border);
+}
+
+.ui-brand-mark {
+  background-color: var(--brand-accent);
+  color: var(--brand-primary);
+}
+
+/* Formulários & Inputs Hub */
+.ui-input {
+  background-color: var(--ui-input-bg);
+  border: 1px solid var(--ui-border);
+  color: var(--ui-text);
+}
+
+.ui-input:focus {
+  outline: none;
+  border-color: var(--brand-secondary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-secondary) 28%, transparent);
+}
+
+/* Botões Hub */
+.ui-btn-primary {
+  background-color: var(--brand-accent);
+  color: var(--brand-primary);
+  font-weight: 600;
+}
+
+.ui-btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+.ui-btn-secondary {
+  background-color: color-mix(in srgb, var(--brand-secondary) 16%, transparent);
+  color: var(--brand-secondary);
+  border: 1px solid color-mix(in srgb, var(--brand-secondary) 35%, transparent);
+}
+
+.ui-btn-secondary:hover {
+  background-color: color-mix(in srgb, var(--brand-secondary) 26%, transparent);
+}
+
+.ui-btn-ghost {
+  border: 1px solid var(--ui-border);
+  color: var(--ui-text);
+}
+
+.ui-btn-ghost:hover {
+  background-color: color-mix(in srgb, var(--brand-muted) 15%, transparent);
+}
+
+.ui-btn-danger {
+  background-color: color-mix(in srgb, var(--status-danger) 16%, transparent);
+  color: var(--status-danger);
+  border: 1px solid color-mix(in srgb, var(--status-danger) 38%, transparent);
+}
+
+.ui-btn-danger:hover {
+  background-color: color-mix(in srgb, var(--status-danger) 26%, transparent);
+}
+
+/* Badges de Status Hub */
+.ui-badge-active {
+  background-color: color-mix(in srgb, var(--brand-accent) 18%, transparent);
+  color: var(--brand-accent);
+  border: 1px solid color-mix(in srgb, var(--brand-accent) 35%, transparent);
+}
+
+.ui-badge-info {
+  background-color: color-mix(in srgb, var(--brand-secondary) 18%, transparent);
+  color: var(--brand-secondary);
+  border: 1px solid color-mix(in srgb, var(--brand-secondary) 35%, transparent);
+}
+
+.ui-badge-warning {
+  background-color: color-mix(in srgb, var(--status-warning) 18%, transparent);
+  color: var(--status-warning);
+  border: 1px solid color-mix(in srgb, var(--status-warning) 35%, transparent);
+}
+
+.ui-badge-danger {
+  background-color: color-mix(in srgb, var(--status-danger) 18%, transparent);
+  color: var(--status-danger);
+  border: 1px solid color-mix(in srgb, var(--status-danger) 35%, transparent);
+}
+
+.ui-badge-muted {
+  background-color: color-mix(in srgb, var(--brand-muted) 18%, transparent);
+  color: var(--ui-text-muted);
+  border: 1px solid color-mix(in srgb, var(--brand-muted) 35%, transparent);
+}
+
+.ui-badge-security {
+  background-color: color-mix(in srgb, var(--brand-primary) 22%, var(--brand-secondary) 18%);
+  color: var(--brand-secondary);
+  border: 1px solid color-mix(in srgb, var(--brand-secondary) 40%, transparent);
+}
+
+/* Tabelas */
+.ui-table-head {
+  color: var(--ui-text-muted);
+  border-bottom: 1px solid var(--ui-border);
+}
+
+/* Formulários renderizados pelo django-two-factor-auth */
+.ui-two-factor-form p {
+  margin-bottom: 1rem;
+}
+
+.ui-two-factor-form label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ui-text-muted);
+}
+
+.ui-two-factor-form input[type="text"],
+.ui-two-factor-form input[type="password"],
+.ui-two-factor-form input[type="number"],
+.ui-two-factor-form input[type="tel"],
+.ui-two-factor-form select {
+  width: 100%;
+  border-radius: 0.75rem;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  background-color: var(--ui-input-bg);
+  border: 1px solid var(--ui-border);
+  color: var(--ui-text);
+}
+
+.ui-two-factor-form input:focus,
+.ui-two-factor-form select:focus {
+  outline: none;
+  border-color: var(--brand-secondary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-secondary) 28%, transparent);
+}
+
+.ui-two-factor-form ul.errorlist {
+  margin-top: 0.25rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--status-danger);
+}
+
+.ui-qr-frame {
+  background-color: white;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  display: inline-block;
+}
+
+/* Changelog da Plataforma & Pop-up "Novidades da Atualização" */
+@keyframes ui-pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-accent) 70%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--brand-accent) 0%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-accent) 0%, transparent);
+  }
+}
+
+.ui-pulse-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background-color: var(--brand-accent);
+  animation: ui-pulse-ring 2s infinite;
+}
+
+.ui-changelog-card-current {
+  border-color: color-mix(in srgb, var(--brand-accent) 55%, var(--ui-border));
+}
+
+.ui-changelog-prerelease-banner {
+  background-color: color-mix(in srgb, var(--brand-secondary) 10%, var(--ui-card));
+  border: 1px solid color-mix(in srgb, var(--brand-secondary) 35%, var(--ui-border));
+}
+
+.ui-modal-backdrop {
+  background-color: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+/* Avatar do Usuário, Autocomplete de Endereço, Contatos & Gráficos */
+.ui-avatar-fallback {
+  background-color: var(--brand-primary);
+  color: var(--brand-accent);
+}
+
+.ui-avatar-ring {
+  border: 2px solid color-mix(in srgb, var(--brand-accent) 45%, var(--ui-border));
+}
+
+.ui-autocomplete-menu {
+  background-color: var(--ui-card);
+  border: 1px solid var(--ui-border);
+  box-shadow: 0 12px 30px rgba(2, 6, 23, 0.28);
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+.ui-autocomplete-item {
+  border-bottom: 1px solid color-mix(in srgb, var(--ui-border) 65%, transparent);
+  transition: background-color 120ms ease;
+}
+
+.ui-autocomplete-item:last-child {
+  border-bottom: none;
+}
+
+.ui-autocomplete-item:hover,
+.ui-autocomplete-item:focus {
+  background-color: color-mix(in srgb, var(--brand-secondary) 14%, transparent);
+  outline: none;
+}
+
+.ui-contact-row {
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.ui-row-removing {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+}
+
+.ui-input-synced {
+  opacity: 0.78;
+  cursor: not-allowed;
+  background-color: var(--ui-card-subtle);
+}
+
+.ui-chart-box {
+  position: relative;
+  height: 16rem;
+  width: 100%;
+}
+
+/* Preview de Branding no Setup Wizard */
+.ui-preview-dark {
+  background-color: var(--brand-primary);
+  color: var(--brand-surface);
+}
+
+.ui-preview-badge {
+  background-color: var(--brand-accent);
+  color: var(--brand-primary);
+}
+
+.ui-preview-btn-primary {
+  background-color: var(--brand-accent);
+  color: var(--brand-primary);
+}
+
+.ui-preview-btn-secondary {
+  background-color: var(--brand-secondary);
+  color: var(--brand-primary);
+}
+
+.ui-preview-light {
+  background-color: var(--brand-surface);
+  color: var(--brand-primary);
+}
+
+.ui-preview-muted {
+  color: var(--brand-muted);
+}

@@ -107,6 +107,7 @@ class ClientForm(forms.ModelForm):
                     "class": INPUT_CLASSES,
                     "placeholder": "Ex.: 30130-000",
                     "data-mask": "cep",
+                    "data-address-cep": "true",
                     "maxlength": 20,
                 }
             ),
@@ -114,6 +115,7 @@ class ClientForm(forms.ModelForm):
                 attrs={
                     "class": INPUT_CLASSES,
                     "autocomplete": "off",
+                    "data-address-street": "true",
                     "placeholder": "Digite o nome da rua ou busque pelo CEP",
                 }
             ),

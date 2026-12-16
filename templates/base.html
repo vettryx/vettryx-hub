@@ -1,309 +1,178 @@
-<!DOCTYPE html>
-<html
-  lang="pt-br"
-  data-default-mode="{{ brand_theme.default_mode|default:'dark' }}"
-  data-theme="{{ brand_theme.default_mode|default:'dark' }}"
-  class="{% if brand_theme.default_mode == 'dark' %}dark{% endif %}"
->
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block page_title %}{{ title|default:"Painel" }}{% endblock %} — {{ brand_theme.brand_name }}</title>
-  {% if brand_theme.favicon %}
-    <link rel="icon" href="{{ brand_theme.favicon.url }}" />
-  {% endif %}
-  {% include "css_includes.html" %}
-  {% block extra_css %}{% endblock %}
-  {% include "js_includes.html" %}
-</head>
-<body
-  class="min-h-screen antialiased"
-  hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
-  x-data="vettryxShell"
->
-  <div class="flex min-h-screen">
-    <!-- Backdrop mobile -->
-    <div
-      x-cloak
-      x-show="mobileOpen"
-      x-transition.opacity
-      @click="mobileOpen = false"
-      class="fixed inset-0 z-30 bg-black/60 lg:hidden"
-    ></div>
+{% extends "vettryx_ui/base.html" %}
+{% load static %}
 
-    <!-- Sidebar Retrátil -->
-    <aside
-      class="fixed inset-y-0 left-0 z-40 flex flex-col transition-all duration-200 lg:sticky lg:top-0 lg:h-screen lg:shrink-0 ui-sidebar"
-      :class="[
-        mobileOpen ? 'translate-x-0 w-64' : '-translate-x-full lg:translate-x-0',
-        sidebarOpen ? 'lg:w-64' : 'lg:w-20'
-      ]"
+{% block title %}{{ title|default:"Painel" }} — {{ brand_theme.name|default:"VETTRYX Hub" }}{% endblock %}
+{% block page_title %}{% block header_title %}{{ title|default:"Dashboard" }}{% endblock %}{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/hub.css' %}" />
+{% endblock %}
+
+{% block brand_url %}{% url 'common:dashboard' %}{% endblock %}
+
+{% block sidebar_nav %}
+  <a
+    href="{% url 'common:dashboard' %}"
+    class="vtx-nav-item{% if active_menu == 'dashboard' %} is-active{% endif %}"
+    title="Dashboard"
+  >
+    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+    <span class="vtx-nav-label">Dashboard</span>
+  </a>
+
+  <a
+    href="{% url 'clients:list' %}"
+    class="vtx-nav-item{% if active_menu == 'clients' %} is-active{% endif %}"
+    title="Clientes"
+  >
+    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+    <span class="vtx-nav-label">Clientes</span>
+  </a>
+
+  <a
+    href="{% url 'modules:list' %}"
+    class="vtx-nav-item{% if active_menu == 'modules' %} is-active{% endif %}"
+    title="Módulos"
+  >
+    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+    <span class="vtx-nav-label">Módulos</span>
+  </a>
+
+  <a
+    href="{% url 'licenses_web:list' %}"
+    class="vtx-nav-item{% if active_menu == 'licenses' %} is-active{% endif %}"
+    title="Licenças"
+  >
+    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+    <span class="vtx-nav-label">Licenças</span>
+  </a>
+
+  <a
+    href="{% url 'releases_web:list' %}"
+    class="vtx-nav-item{% if active_menu == 'releases' %} is-active{% endif %}"
+    title="Releases"
+  >
+    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+    <span class="vtx-nav-label">Releases</span>
+  </a>
+
+  <a
+    href="{% url 'telemetry_web:list' %}"
+    class="vtx-nav-item{% if active_menu == 'telemetry' %} is-active{% endif %}"
+    title="Telemetria"
+  >
+    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+    <span class="vtx-nav-label">Telemetria</span>
+  </a>
+
+  <div class="my-3 ui-sidebar-divider"></div>
+
+  <a
+    href="{% url 'vettryx_ui:theme_settings' %}"
+    class="vtx-nav-item{% if active_menu == 'theme_settings' or '/settings/theme' in request.path %} is-active{% endif %}"
+    title="Personalização White-Label"
+  >
+    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>
+    <span class="vtx-nav-label">Personalização</span>
+  </a>
+
+  {% if user.is_staff %}
+    <a
+      href="{% url 'users:list' %}"
+      class="vtx-nav-item{% if active_menu == 'users' %} is-active{% endif %}"
+      title="Gestão de Usuários"
     >
-      <!-- Logo / Wordmark -->
-      <div class="flex h-16 items-center justify-between px-4 ui-sidebar-header">
-        <a href="{% url 'common:dashboard' %}" class="flex items-center gap-3 overflow-hidden">
-          {% if brand_theme.logo_dark %}
-            <img
-              src="{{ brand_theme.logo_dark.url }}"
-              alt="{{ brand_theme.brand_name }}"
-              class="h-8 max-w-[160px] object-contain"
-              x-show="sidebarOpen || mobileOpen"
-            />
-          {% elif brand_theme.logo_light %}
-            <img
-              src="{{ brand_theme.logo_light.url }}"
-              alt="{{ brand_theme.brand_name }}"
-              class="h-8 max-w-[160px] object-contain"
-              x-show="sidebarOpen || mobileOpen"
-            />
-          {% else %}
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-extrabold text-sm ui-brand-mark">V</span>
-            <span
-              x-show="sidebarOpen || mobileOpen"
-              class="truncate text-base font-bold tracking-wide"
-            >{{ brand_theme.brand_name }}</span>
-          {% endif %}
-        </a>
-        <button
-          type="button"
-          @click="mobileOpen = false"
-          class="rounded-md p-1.5 lg:hidden hover:opacity-80"
-          aria-label="Fechar menu"
-        >
-          <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-      </div>
+      <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+      <span class="vtx-nav-label">Usuários</span>
+    </a>
+  {% endif %}
 
-      <!-- Navegação -->
-      <nav class="flex-1 space-y-1 px-3 py-4 text-sm font-medium">
-        <a
-          href="{% url 'common:dashboard' %}"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if active_menu == 'dashboard' %}ui-nav-link-active{% endif %}"
-          title="Dashboard"
-        >
-          <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-          <span x-show="sidebarOpen || mobileOpen" class="truncate">Dashboard</span>
-        </a>
+  <a
+    href="{% url 'two_factor:profile' %}"
+    class="vtx-nav-item{% if '/account/two_factor' in request.path %} is-active{% endif %}"
+    title="Segurança (2FA)"
+  >
+    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+    <span class="vtx-nav-label">Segurança (2FA)</span>
+  </a>
 
-        <a
-          href="{% url 'clients:list' %}"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if active_menu == 'clients' %}ui-nav-link-active{% endif %}"
-          title="Clientes"
-        >
-          <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-          <span x-show="sidebarOpen || mobileOpen" class="truncate">Clientes</span>
-        </a>
+  <a
+    href="{% url 'common:changelog' %}"
+    class="vtx-nav-item{% if active_menu == 'changelog' %} is-active{% endif %}"
+    title="Novidades da Plataforma"
+  >
+    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+    <span class="vtx-nav-label">Novidades</span>
+    {% if has_unseen_release %}
+      <span data-unseen-dot class="ui-pulse-dot shrink-0" aria-label="Novidades não lidas"></span>
+    {% endif %}
+  </a>
+{% endblock %}
 
-        <a
-          href="{% url 'modules:list' %}"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if active_menu == 'modules' %}ui-nav-link-active{% endif %}"
-          title="Módulos"
-        >
-          <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-          <span x-show="sidebarOpen || mobileOpen" class="truncate">Módulos</span>
-        </a>
+{% block sidebar_footer %}
+  <span class="vtx-sidebar-footer-text">VETTRYX Hub &bull; v{{ platform_version }}</span>
+{% endblock %}
 
-        <a
-          href="{% url 'licenses_web:list' %}"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if active_menu == 'licenses' %}ui-nav-link-active{% endif %}"
-          title="Licenças"
-        >
-          <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
-          <span x-show="sidebarOpen || mobileOpen" class="truncate">Licenças</span>
-        </a>
+{% block topbar_actions %}
+  {% if user.is_staff or user.is_superuser %}
+    <a
+      href="{% url 'admin:index' %}"
+      class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ui-btn-secondary"
+      title="Acessar Django Admin"
+    >
+      <span>Admin</span>
+    </a>
+  {% endif %}
 
-        <a
-          href="{% url 'releases_web:list' %}"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if active_menu == 'releases' %}ui-nav-link-active{% endif %}"
-          title="Releases"
-        >
-          <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-          <span x-show="sidebarOpen || mobileOpen" class="truncate">Releases</span>
-        </a>
+  <a
+    href="{% url 'common:changelog' %}"
+    class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 font-mono text-xs font-semibold ui-btn-ghost"
+    title="Novidades da versão v{{ platform_version }}"
+  >
+    {% if has_unseen_release %}
+      <span data-unseen-dot class="ui-pulse-dot" aria-label="Novidades não lidas"></span>
+    {% endif %}
+    <span>v{{ platform_version }}</span>
+  </a>
 
-        <a
-          href="{% url 'telemetry_web:list' %}"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if active_menu == 'telemetry' %}ui-nav-link-active{% endif %}"
-          title="Telemetria"
-        >
-          <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-          <span x-show="sidebarOpen || mobileOpen" class="truncate">Telemetria</span>
-        </a>
+  <a
+    href="{% url 'security:profile' %}"
+    class="inline-flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-semibold hover:opacity-90 ui-text-secondary"
+    title="Abrir Meu Perfil"
+  >
+    {% if current_user_avatar_url %}
+      <img
+        src="{{ current_user_avatar_url }}"
+        alt="{{ user.get_username }}"
+        data-topbar-avatar-img
+        class="h-7 w-7 rounded-full object-cover ui-avatar-ring"
+      />
+    {% else %}
+      <span
+        data-topbar-avatar-initials
+        class="inline-flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-extrabold ui-avatar-fallback"
+      >
+        {{ current_user_initials|default:"U" }}
+      </span>
+    {% endif %}
+    <span class="hidden md:inline hover:underline">{{ user.get_username }}</span>
+  </a>
 
-        <div class="my-3 ui-sidebar-divider"></div>
+  <form method="post" action="{% url 'logout' %}" class="inline">
+    {% csrf_token %}
+    <button
+      type="submit"
+      class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ui-btn-ghost"
+    >
+      Sair
+    </button>
+  </form>
+{% endblock %}
 
-        <a
-          href="{% url 'common:theme_settings' %}"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if active_menu == 'theme_settings' %}ui-nav-link-active{% endif %}"
-          title="Personalização White-Label"
-        >
-          <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>
-          <span x-show="sidebarOpen || mobileOpen" class="truncate">Personalização</span>
-        </a>
-
-        {% if user.is_staff %}
-          <a
-            href="{% url 'users:list' %}"
-            class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if active_menu == 'users' %}ui-nav-link-active{% endif %}"
-            title="Gestão de Usuários"
-          >
-            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-            <span x-show="sidebarOpen || mobileOpen" class="truncate">Usuários</span>
-          </a>
-        {% endif %}
-
-        <a
-          href="{% url 'two_factor:profile' %}"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 ui-nav-link {% if '/account/two_factor' in request.path %}ui-nav-link-active{% endif %}"
-          title="Segurança (2FA)"
-        >
-          <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-          <span x-show="sidebarOpen || mobileOpen" class="truncate">Segurança (2FA)</span>
-        </a>
-
-        <a
-          href="{% url 'common:changelog' %}"
-          class="flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 ui-nav-link {% if active_menu == 'changelog' %}ui-nav-link-active{% endif %}"
-          title="Novidades da Plataforma"
-        >
-          <span class="flex items-center gap-3 min-w-0">
-            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
-            <span x-show="sidebarOpen || mobileOpen" class="truncate">Novidades</span>
-          </span>
-          {% if has_unseen_release %}
-            <span data-unseen-dot x-show="sidebarOpen || mobileOpen" class="ui-pulse-dot shrink-0" aria-label="Novidades não lidas"></span>
-          {% endif %}
-        </a>
-      </nav>
-
-      <!-- Rodapé Sidebar -->
-      <div class="px-4 py-3 text-xs opacity-70 ui-sidebar-footer">
-        <span x-show="sidebarOpen || mobileOpen">VETTRYX Hub • v{{ platform_version }}</span>
-        <span x-show="!sidebarOpen && !mobileOpen" class="block text-center">v{{ platform_version }}</span>
-      </div>
-    </aside>
-
-    <!-- Área Principal -->
-    <div class="flex min-w-0 flex-1 flex-col">
-      <!-- Topbar -->
-      <header class="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 px-4 sm:px-6 ui-topbar">
-        <div class="flex items-center gap-3 min-w-0">
-          <!-- Botão Mobile -->
-          <button
-            type="button"
-            @click="mobileOpen = !mobileOpen"
-            class="rounded-lg p-2 ui-btn-ghost lg:hidden"
-            aria-label="Abrir menu"
-          >
-            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
-          </button>
-          <!-- Botão Desktop -->
-          <button
-            type="button"
-            @click="sidebarOpen = !sidebarOpen"
-            class="hidden rounded-lg p-2 ui-btn-ghost lg:inline-flex"
-            aria-label="Recolher menu lateral"
-          >
-            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h10M4 18h16"/></svg>
-          </button>
-          <h1 class="truncate text-lg font-bold tracking-tight">{% block header_title %}{{ title|default:"Dashboard" }}{% endblock %}</h1>
-        </div>
-
-        <div class="flex items-center gap-2 sm:gap-3">
-          <!-- Alternador Claro / Escuro -->
-          <button
-            type="button"
-            @click="toggleTheme()"
-            class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium ui-btn-ghost"
-            :title="darkMode ? 'Alternar para Modo Claro' : 'Alternar para Modo Escuro'"
-          >
-            <svg x-show="darkMode" x-cloak class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-            <svg x-show="!darkMode" x-cloak class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
-            <span class="hidden sm:inline" x-text="darkMode ? 'Claro' : 'Escuro'"></span>
-          </button>
-
-          {% if user.is_staff or user.is_superuser %}
-            <a
-              href="{% url 'admin:index' %}"
-              class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium ui-btn-secondary"
-              title="Acessar Django Admin"
-            >
-              <span>Admin</span>
-            </a>
-          {% endif %}
-
-          <a
-            href="{% url 'common:changelog' %}"
-            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 font-mono text-xs font-semibold ui-btn-ghost"
-            title="Novidades da versão v{{ platform_version }}"
-          >
-            {% if has_unseen_release %}
-              <span data-unseen-dot class="ui-pulse-dot" aria-label="Novidades não lidas"></span>
-            {% endif %}
-            <span>v{{ platform_version }}</span>
-          </a>
-
-          <a
-            href="{% url 'security:profile' %}"
-            class="inline-flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-semibold hover:opacity-90 ui-text-secondary"
-            title="Abrir Meu Perfil"
-          >
-            {% if current_user_avatar_url %}
-              <img
-                src="{{ current_user_avatar_url }}"
-                alt="{{ user.get_username }}"
-                data-topbar-avatar-img
-                class="h-7 w-7 rounded-full object-cover ui-avatar-ring"
-              />
-            {% else %}
-              <span
-                data-topbar-avatar-initials
-                class="inline-flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-extrabold ui-avatar-fallback"
-              >
-                {{ current_user_initials|default:"U" }}
-              </span>
-            {% endif %}
-            <span class="hidden md:inline hover:underline">{{ user.get_username }}</span>
-          </a>
-
-          <form method="post" action="{% url 'logout' %}" class="inline">
-            {% csrf_token %}
-            <button
-              type="submit"
-              class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium ui-btn-ghost"
-            >
-              Sair
-            </button>
-          </form>
-        </div>
-      </header>
-
-      <!-- Mensagens / Toasts -->
-      {% if messages %}
-        <div class="fixed right-4 top-20 z-50 flex w-full max-w-sm flex-col gap-2">
-          {% for message in messages %}
-            <div
-              x-data="vettryxToast"
-              x-show="show"
-              x-transition
-              class="flex items-start justify-between gap-3 rounded-xl px-4 py-3 text-sm shadow-lg ui-card {% if message.tags == 'error' %}ui-badge-danger{% elif message.tags == 'warning' %}ui-badge-warning{% else %}ui-badge-active{% endif %}"
-              role="alert"
-            >
-              <span>{{ message }}</span>
-              <button type="button" @click="show = false" class="opacity-70 hover:opacity-100">&times;</button>
-            </div>
-          {% endfor %}
-        </div>
-      {% endif %}
-
-      <!-- Conteúdo Principal -->
-      <main class="flex-1 p-4 sm:p-6 lg:p-8">
-        {% block content %}{% endblock %}
-      </main>
-    </div>
-  </div>
-
+{% block modals %}
   {% include "includes/whats_new_modal.html" %}
-  {% block extra_js %}{% endblock %}
-</body>
-</html>
+{% endblock %}
+
+{% block extra_js %}
+  {% include "js_includes.html" %}
+{% endblock %}

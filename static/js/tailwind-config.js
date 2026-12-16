@@ -6,7 +6,7 @@
 
 if (typeof tailwind !== "undefined") {
   tailwind.config = {
-    darkMode: "class",
+    darkMode: ["selector", '[data-theme="dark"]'],
     theme: {
       extend: {
         colors: {

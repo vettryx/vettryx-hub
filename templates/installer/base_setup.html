@@ -8,9 +8,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{{ title|default:"Assistente de Instalação" }} — {{ brand_theme.brand_name }}</title>
+  <title>{{ title|default:"Assistente de Instalação" }} — {{ brand_theme.name|default:"VETTRYX Hub" }}</title>
   {% include "css_includes.html" %}
   {% block extra_css %}{% endblock %}
+  {% include "vettryx_ui/js_includes.html" %}
   {% include "js_includes.html" %}
 </head>
 <body class="min-h-screen px-4 py-8 sm:py-12 antialiased" x-data="vettryxLogin">
@@ -20,17 +21,18 @@
       <div class="flex items-center gap-3">
         <div class="flex h-11 w-11 items-center justify-center rounded-2xl text-lg font-black shadow-md ui-brand-mark">V</div>
         <div>
-          <h1 class="text-xl font-extrabold tracking-tight">{{ brand_theme.brand_name }} — Instalador</h1>
+          <h1 class="text-xl font-extrabold tracking-tight">{{ brand_theme.name|default:"VETTRYX Hub" }} — Instalador</h1>
           <p class="text-xs ui-text-muted">Assistente Zero-Terminal de configuração inicial</p>
         </div>
       </div>
 
       <button
         type="button"
-        @click="toggleTheme()"
+        data-theme-toggle
         class="rounded-xl px-3 py-2 text-xs font-medium ui-btn-ghost"
-        x-text="darkMode ? 'Modo Claro' : 'Modo Escuro'"
-      ></button>
+      >
+        <span data-theme-toggle-label>Escuro</span>
+      </button>
     </div>
 
     <!-- Stepper 4 Passos -->

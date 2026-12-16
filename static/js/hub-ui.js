@@ -5,187 +5,22 @@
 
 (function () {
   const HEX_PATTERN = /^#[0-9A-Fa-f]{6}$/;
-  const MAX_PALETTE_COLORS = 20;
-  const DEFAULT_SURFACE_HEX = "#F0F8FF";
-  const DEFAULT_MUTED_HEX = "#64748B";
-  const SEMANTIC_ROLES = ["primary", "accent", "secondary", "surface", "muted"];
-  const DEFAULT_PALETTE = [
-    { name: "Primária", role: "primary", hex: "#023047" },
-    { name: "Destaque", role: "accent", hex: "#39E74F" },
-    { name: "Secundária", role: "secondary", hex: "#00C2FF" },
-    { name: "Superfície", role: "surface", hex: DEFAULT_SURFACE_HEX },
-    { name: "Neutra", role: "muted", hex: DEFAULT_MUTED_HEX },
-  ];
 
-  // --- Motor Matemático de Cores (espelha apps/common/color_engine.py) ---
   function safeHex(raw, fallback = "#023047") {
     const cleaned = String(raw || "").trim().toUpperCase();
     return HEX_PATTERN.test(cleaned) ? cleaned : fallback;
   }
 
-  function hexToRgb(hex) {
-    const clean = safeHex(hex);
-    return [
-      parseInt(clean.slice(1, 3), 16),
-      parseInt(clean.slice(3, 5), 16),
-      parseInt(clean.slice(5, 7), 16),
-    ];
+  function getCsrfCookie() {
+    const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : "";
   }
 
-  function rgbToHex(r, g, b) {
-    const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
-    return (
-      "#" +
-      [clamp(r), clamp(g), clamp(b)]
-        .map((c) => c.toString(16).padStart(2, "0"))
-        .join("")
-        .toUpperCase()
-    );
-  }
-
-  function relativeLuminance(hex) {
-    const [r, g, b] = hexToRgb(hex).map((ch) => {
-      const c = ch / 255;
-      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  }
-
-  function mixWithWhite([r, g, b], factor) {
-    return rgbToHex(r + (255 - r) * factor, g + (255 - g) * factor, b + (255 - b) * factor);
-  }
-
-  function mixWithBlack([r, g, b], factor) {
-    const scale = 1 - factor;
-    return rgbToHex(r * scale, g * scale, b * scale);
-  }
-
-  function rgbToHsl(r, g, b) {
-    r /= 255;
-    g /= 255;
-    b /= 255;
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
-    let h = 0;
-    let s = 0;
-    const l = (max + min) / 2;
-    if (max !== min) {
-      const d = max - min;
-      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-      if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
-      else if (max === g) h = (b - r) / d + 2;
-      else h = (r - g) / d + 4;
-      h /= 6;
-    }
-    return [h, l, s];
-  }
-
-  function hslToRgb(h, l, s) {
-    if (s === 0) {
-      const v = Math.round(l * 255);
-      return [v, v, v];
-    }
-    const hue2rgb = (p, q, t) => {
-      let tt = t;
-      if (tt < 0) tt += 1;
-      if (tt > 1) tt -= 1;
-      if (tt < 1 / 6) return p + (q - p) * 6 * tt;
-      if (tt < 1 / 2) return q;
-      if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
-      return p;
-    };
-    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-    const p = 2 * l - q;
-    return [
-      hue2rgb(p, q, h + 1 / 3) * 255,
-      hue2rgb(p, q, h) * 255,
-      hue2rgb(p, q, h - 1 / 3) * 255,
-    ];
-  }
-
-  function deriveShiftedColor(baseHex, hueShiftDeg, minL = 0.45) {
-    const [r, g, b] = hexToRgb(baseHex);
-    const [h, l, s] = rgbToHsl(r, g, b);
-    const nh = (h + hueShiftDeg / 360) % 1;
-    const nl = Math.max(minL, Math.min(0.62, l + 0.22));
-    const ns = Math.max(0.55, Math.min(0.92, s || 0.7));
-    const [nr, ng, nb] = hslToRgb(nh, nl, ns);
-    return rgbToHex(nr, ng, nb);
-  }
-
-  function generateOfficeVariations(baseHex) {
-    const clean = safeHex(baseHex);
-    const rgb = hexToRgb(clean);
-    const lum = relativeLuminance(clean);
-    let specs;
-
-    if (lum > 0.85) {
-      specs = [
-        [100, "-5%", mixWithBlack(rgb, 0.05)],
-        [200, "-15%", mixWithBlack(rgb, 0.15)],
-        [300, "-25%", mixWithBlack(rgb, 0.25)],
-        [500, "-35%", mixWithBlack(rgb, 0.35)],
-        [700, "-50%", mixWithBlack(rgb, 0.5)],
-      ];
-    } else if (lum < 0.08) {
-      specs = [
-        [100, "+50%", mixWithWhite(rgb, 0.5)],
-        [200, "+35%", mixWithWhite(rgb, 0.35)],
-        [300, "+25%", mixWithWhite(rgb, 0.25)],
-        [500, "+15%", mixWithWhite(rgb, 0.15)],
-        [700, "+5%", mixWithWhite(rgb, 0.05)],
-      ];
-    } else {
-      specs = [
-        [100, "+80%", mixWithWhite(rgb, 0.8)],
-        [200, "+60%", mixWithWhite(rgb, 0.6)],
-        [300, "+40%", mixWithWhite(rgb, 0.4)],
-        [500, "-25%", mixWithBlack(rgb, 0.25)],
-        [700, "-50%", mixWithBlack(rgb, 0.5)],
-      ];
-    }
-
-    return specs.map(([level, label, hex]) => ({
-      level,
-      label,
-      hex,
-      isLight: relativeLuminance(hex) >= 0.45,
-    }));
-  }
-
-  function resolveSemanticTokens(palette) {
-    const valid = palette.length ? palette : DEFAULT_PALETTE;
-    const byRole = {};
-    const used = new Set();
-
-    valid.forEach((item, idx) => {
-      if (SEMANTIC_ROLES.includes(item.role) && !byRole[item.role]) {
-        byRole[item.role] = safeHex(item.hex);
-        used.add(idx);
-      }
-    });
-
-    const remaining = valid
-      .filter((_, idx) => !used.has(idx))
-      .map((item) => safeHex(item.hex));
-    const popNext = () => (remaining.length ? remaining.shift() : null);
-
-    const primary = byRole.primary || popNext() || safeHex(valid[0].hex);
-    const accent = byRole.accent || popNext() || deriveShiftedColor(primary, 135, 0.48);
-    const secondary = byRole.secondary || popNext() || deriveShiftedColor(primary, 35, 0.45);
-    const surface = byRole.surface || popNext() || DEFAULT_SURFACE_HEX;
-    const muted = byRole.muted || popNext() || DEFAULT_MUTED_HEX;
-
-    return { primary, accent, secondary, surface, muted };
-  }
-
-  // Confirmação declarativa para formulários com data-confirm="..."
-  document.addEventListener("submit", (event) => {
-    const form = event.target;
-    if (form instanceof HTMLFormElement && form.dataset.confirm) {
-      if (!window.confirm(form.dataset.confirm)) {
-        event.preventDefault();
-      }
+  // Injeta X-CSRFToken automaticamente em requisições HTMX (compatível com vettryx_ui/base.html)
+  document.addEventListener("htmx:configRequest", (event) => {
+    const token = getCsrfCookie();
+    if (token && event.detail && event.detail.headers) {
+      event.detail.headers["X-CSRFToken"] = token;
     }
   });
 
@@ -290,225 +125,26 @@
   }
 
   document.addEventListener("alpine:init", () => {
-    // Toasts com auto-dismiss
-    Alpine.data("vettryxToast", () => ({
-      show: true,
-      init() {
-        window.setTimeout(() => {
-          this.show = false;
-        }, 5000);
-      },
-    }));
-
-    // Editor de Personalização White-Label Estilo Office (/settings/theme/)
+    // Preview leve de Branding no Setup Wizard (/setup/branding/)
     Alpine.data("vettryxThemeEditor", () => ({
       brandName: "",
-      palette: [],
-      copiedMessage: "",
-      copiedTimer: null,
-      maxColors: MAX_PALETTE_COLORS,
-      assets: {
-        logo_dark: { url: "", saved: false, pendingName: "", objectUrl: null },
-        logo_light: { url: "", saved: false, pendingName: "", objectUrl: null },
-        favicon: { url: "", saved: false, pendingName: "", objectUrl: null },
-      },
-      removeModal: { open: false, asset: "", label: "" },
-      removingAsset: false,
-      deleteUrlTemplate: "",
-      toastMessage: "",
-      toastError: false,
-      toastTimer: null,
-      roleOptions: [
-        { value: "primary", label: "Primária" },
-        { value: "accent", label: "Destaque" },
-        { value: "secondary", label: "Secundária" },
-        { value: "surface", label: "Superfície" },
-        { value: "muted", label: "Neutra" },
-        { value: "custom", label: "Personalizada" },
-      ],
+      primary: "#023047",
+      accent: "#39E74F",
+      secondary: "#00C2FF",
+      surface: "#F0F8FF",
+      muted: "#64748B",
       init() {
-        this.rootEl = this.$el;
-        const d = this.rootEl.dataset;
+        const d = this.$el.dataset;
         this.brandName = d.brandName || "VETTRYX Hub";
-        this.deleteUrlTemplate = d.assetDeleteUrlTemplate || "";
-
-        const savedUrls = {
-          logo_dark: d.logoDarkUrl || "",
-          logo_light: d.logoLightUrl || "",
-          favicon: d.faviconUrl || "",
-        };
-        Object.entries(savedUrls).forEach(([key, url]) => {
-          this.assets[key].url = url;
-          this.assets[key].saved = Boolean(url);
-        });
-        this.rootEl.querySelectorAll("[data-brand-asset-input]").forEach((input) => {
-          input.addEventListener("change", () => this.onAssetSelected(input));
-        });
-        try {
-          const parsed = JSON.parse(d.initialPalette || "[]");
-          this.palette =
-            Array.isArray(parsed) && parsed.length
-              ? parsed.map((item, idx) => ({
-                  name: item.name || `Cor ${idx + 1}`,
-                  role: item.role || "custom",
-                  hex: safeHex(item.hex),
-                }))
-              : DEFAULT_PALETTE.map((item) => ({ ...item }));
-        } catch {
-          this.palette = DEFAULT_PALETTE.map((item) => ({ ...item }));
-        }
-        this.applyLivePreview();
+        this.primary = safeHex(d.primary, "#023047");
+        this.accent = safeHex(d.accent, "#39E74F");
+        this.secondary = safeHex(d.secondary, "#00C2FF");
+        this.surface = safeHex(d.surface, "#F0F8FF");
+        this.muted = safeHex(d.muted, "#64748B");
       },
-      get paletteJson() {
-        return JSON.stringify(
-          this.palette.map((item) => ({
-            name: String(item.name || "").trim(),
-            role: item.role || "custom",
-            hex: String(item.hex || "").trim().toUpperCase(),
-          }))
-        );
-      },
-      get semanticTokens() {
-        return resolveSemanticTokens(this.palette);
-      },
-      get matrixColumns() {
-        return this.palette.map((item, idx) => {
-          const cleanHex = safeHex(item.hex);
-          const slot = idx + 1;
-          return {
-            name: item.name || `Cor ${slot}`,
-            role: item.role || "custom",
-            hex: cleanHex,
-            isLight: relativeLuminance(cleanHex) >= 0.45,
-            baseClass: `bg-brand-c${slot}`,
-            variations: generateOfficeVariations(cleanHex).map((v, vIdx) => ({
-              ...v,
-              bgClass: `bg-brand-c${slot}-v${vIdx + 1}`,
-            })),
-          };
-        });
-      },
-      addColor() {
-        if (this.palette.length >= this.maxColors) return;
-        const nextNum = this.palette.length + 1;
-        this.palette.push({
-          name: `Cor ${nextNum}`,
-          role: "custom",
-          hex: "#2563EB",
-        });
-        this.applyLivePreview();
-      },
-      removeColor(idx) {
-        if (this.palette.length <= 1) return;
-        this.palette.splice(idx, 1);
-        this.applyLivePreview();
-      },
-      moveColor(idx, delta) {
-        const target = idx + delta;
-        if (target < 0 || target >= this.palette.length) return;
-        const [moved] = this.palette.splice(idx, 1);
-        this.palette.splice(target, 0, moved);
-        this.applyLivePreview();
-      },
-      applyLivePreview() {
-        const root = document.documentElement.style;
-        const semantic = this.semanticTokens;
-
-        SEMANTIC_ROLES.forEach((role) => {
-          const hex = semantic[role];
-          root.setProperty(`--brand-${role}`, hex);
-          generateOfficeVariations(hex).forEach((v) => {
-            root.setProperty(`--brand-${role}-${v.level}`, v.hex);
-          });
-        });
-
-        this.palette.forEach((item, idx) => {
-          const slot = idx + 1;
-          const cleanHex = safeHex(item.hex);
-          root.setProperty(`--brand-color-${slot}`, cleanHex);
-          generateOfficeVariations(cleanHex).forEach((v) => {
-            root.setProperty(`--brand-color-${slot}-${v.level}`, v.hex);
-          });
-        });
-      },
-      copySwatch(hex, label) {
-        if (!hex) return;
-        if (navigator.clipboard) {
-          navigator.clipboard.writeText(hex).catch(() => {});
-        }
-        this.copiedMessage = `HEX ${hex} (${label}) copiado para a área de transferência!`;
-        if (this.copiedTimer) window.clearTimeout(this.copiedTimer);
-        this.copiedTimer = window.setTimeout(() => {
-          this.copiedMessage = "";
-        }, 2500);
-      },
-      showToast(message, isError = false) {
-        this.toastMessage = message;
-        this.toastError = isError;
-        if (this.toastTimer) window.clearTimeout(this.toastTimer);
-        this.toastTimer = window.setTimeout(() => {
-          this.toastMessage = "";
-        }, 4500);
-      },
-      onAssetSelected(input) {
-        const key = input.dataset.brandAssetInput;
-        const file = input.files?.[0];
-        if (!key || !this.assets[key] || !file) return;
-        if (this.assets[key].objectUrl) {
-          URL.revokeObjectURL(this.assets[key].objectUrl);
-        }
-        const objectUrl = URL.createObjectURL(file);
-        this.assets[key].objectUrl = objectUrl;
-        this.assets[key].url = objectUrl;
-        this.assets[key].pendingName = file.name;
-      },
-      askRemoveAsset(key, label) {
-        if (!this.assets[key]) return;
-        this.removeModal = { open: true, asset: key, label: label || key };
-      },
-      closeRemoveModal() {
-        if (this.removingAsset) return;
-        this.removeModal.open = false;
-      },
-      async confirmRemoveAsset() {
-        const key = this.removeModal.asset;
-        if (this.removingAsset || !key || !this.deleteUrlTemplate) return;
-        this.removingAsset = true;
-        const url = this.deleteUrlTemplate.replace("logo_dark", key);
-
-        try {
-          const response = await fetch(url, {
-            method: "POST",
-            credentials: "same-origin",
-            headers: {
-              "X-CSRFToken": getCookieValue("csrftoken"),
-              "X-Requested-With": "XMLHttpRequest",
-              Accept: "application/json",
-            },
-          });
-          const data = await response.json().catch(() => ({}));
-          if (!response.ok) {
-            throw new Error(data.detail || "Não foi possível remover a imagem.");
-          }
-
-          if (this.assets[key].objectUrl) {
-            URL.revokeObjectURL(this.assets[key].objectUrl);
-            this.assets[key].objectUrl = null;
-          }
-          this.assets[key].url = "";
-          this.assets[key].saved = false;
-          this.assets[key].pendingName = "";
-
-          const input = this.rootEl?.querySelector(`[data-brand-asset-input="${key}"]`);
-          if (input) input.value = "";
-
-          this.removeModal.open = false;
-          this.showToast(data.message || "Imagem removida com sucesso.");
-        } catch (err) {
-          this.removeModal.open = false;
-          this.showToast(err?.message || "Erro ao remover a imagem.", true);
-        } finally {
-          this.removingAsset = false;
+      syncColor(key, value) {
+        if (HEX_PATTERN.test(String(value || "").trim())) {
+          this[key] = value.trim().toUpperCase();
         }
       },
     }));
