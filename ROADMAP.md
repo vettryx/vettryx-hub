@@ -149,6 +149,6 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 - [x] Remover CSS/JS duplicados em `static/` mantendo apenas `static/css/hub.css` e `static/js/hub-ui.js` exclusivos da Hub, alinhando `templates/clients/form.html` aos contratos da `v1.0.0`
 - [x] Validar testes, auditoria de templates (zero inline), migrations e linter
 
-### `v1.0.0` — Lançamento Oficial (Produção)
+### `v1.0.0` — Lançamento Oficial (Produção) (Concluída)
 
-- [ ] Congelar contratos v1 da API e publicar primeira release oficial de produção
+- [x] Congelar contratos v1 da API e publicar primeira release oficial de produção

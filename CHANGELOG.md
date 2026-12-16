@@ -1,5 +1,15 @@
 # Changelog — VETTRYX Hub
 
+## [1.0.0] - 2026-12-16 — Lançamento Oficial em Produção
+> Consolidação oficial da VETTRYX Hub em produção como Control Plane central para gestão de clientes, licenças, releases automatizadas, telemetria e identidade visual White-Label.
+
+### Novidade
+- Estabilização oficial da série `1.0.0` em ambiente de produção (`stable`), encerrando o ciclo de pré-lançamento (`0.x.x`).
+
+### Melhoria
+- Unificação completa da personalização visual com paleta dinâmica, contraste automático WCAG 2.2 AA e preview em tempo real.
+- Fluxo ponta a ponta validado para licenciamento multi-sistema, publicação automática de releases com verificação SHA-256, Portal do Cliente e onboarding seguro.
+
 ## [0.18.1] - 2026-12-16 — Shell Unificado em Personalização, Contraste Automático & Gráficos Dinâmicos
 > Atualiza o `vettryx-ui-core` para `v1.0.1`, integra `/settings/theme/` ao shell completo da VETTRYX Hub (`VETTRYX_UI_BASE_TEMPLATE = "base.html"`), garante contraste automático em botões de ação e conecta os gráficos do Dashboard aos tokens CSS do tema ativo.
 
