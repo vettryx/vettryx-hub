@@ -3,7 +3,7 @@
 # ==============================================================================
 [project]
 name = "vettryx_hub"
-version = "1.3.0"
+version = "1.3.1"
 description = "Painel Central e API de Gestão SaaS da VETTRYX Tech"
 readme = "README.md"
 requires-python = ">=3.14,<4.0"
@@ -27,7 +27,7 @@ dependencies = [
     "pillow (>=13.0.0,<14.0.0)",
     "django-cors-headers (>=4.9.0,<5.0.0)",
     "webauthn (>=3.0.1,<4.0.0)",
-    "vettryx-ui-core @ git+https://github.com/vettryx/vettryx-ui-core.git@v1.4.0",
+    "vettryx-ui-core @ git+https://github.com/vettryx/vettryx-ui-core.git@v1.5.0",
 ]
 
 # ==============================================================================

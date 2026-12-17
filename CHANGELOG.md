@@ -10,6 +10,10 @@ Histórico oficial da série ativa (`1.x.x`) da **VETTRYX Hub**.
 
 Nenhuma alteração pendente de publicação.
 
+## [1.3.1] - 2026-12-17
+
+- Atualiza vettryx-ui-core para v1.5.0.
+
 ## [1.3.0] - 2026-12-17 — PWA com identidade visual do cliente
 
 > O Hub pode ser instalado como aplicativo e oferece uma página de aviso quando a conexão cai.
