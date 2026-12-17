@@ -17,6 +17,7 @@ class ModuleAdmin(admin.ModelAdmin):
         "platform",
         "module_type",
         "parent_core",
+        "declared_version",
         "slug",
         "repository_url",
         "metadata_synced_at",

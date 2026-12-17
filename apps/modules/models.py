@@ -12,7 +12,7 @@ from common.models import AuxModuleType, AuxPlatform, IdleBase
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.text import slugify
-from releases.models import parse_semver
+from releases.models import SEMVER_VALIDATOR, parse_semver
 
 
 def is_core_module_type(module_type: AuxModuleType | None) -> bool:
@@ -79,6 +79,14 @@ class Module(IdleBase):
         default=list,
         blank=True,
         verbose_name="Auditoria de Bibliotecas",
+    )
+    declared_version = models.CharField(
+        max_length=50,
+        blank=True,
+        default="",
+        validators=[SEMVER_VALIDATOR],
+        verbose_name="Versão Declarada",
+        help_text="Versão SemVer reportada pelo CI/CD para módulos sem release própria.",
     )
     metadata_synced_at = models.DateTimeField(
         null=True,

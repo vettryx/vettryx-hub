@@ -22,6 +22,7 @@ class ModuleForm(forms.ModelForm):
             "platform",
             "module_type",
             "parent_core",
+            "declared_version",
             "slug",
             "repository_url",
             "depends_on",
@@ -32,6 +33,7 @@ class ModuleForm(forms.ModelForm):
             "name": forms.TextInput(attrs={"class": INPUT_CLASSES}),
             "platform": forms.Select(attrs={"class": INPUT_CLASSES}),
             "module_type": forms.Select(attrs={"class": INPUT_CLASSES}),
+            "declared_version": forms.TextInput(attrs={"class": INPUT_CLASSES}),
             "parent_core": forms.Select(attrs={"class": INPUT_CLASSES}),
             "slug": forms.TextInput(
                 attrs={
