@@ -10,6 +10,15 @@ Histórico oficial da série ativa (`1.x.x`) da **VETTRYX Hub**.
 
 Nenhuma alteração pendente de publicação.
 
+## [1.2.0] - 2026-12-17 — Hierarquia no catálogo de módulos
+
+> A busca por um addon agora mostra também o Core ao qual ele pertence.
+
+### Novidade
+
+- O catálogo agrupa os módulos por Core, mostra dependências e permite expandir ou recolher os grupos.
+- Os filtros mantêm o Core dos resultados e mostram quantos filhos correspondem à seleção.
+
 ## [1.1.0] - 2026-12-17 — Versão declarada dos módulos
 
 > Módulos distribuídos pelo Core agora podem informar sua própria versão sem publicar uma release separada.

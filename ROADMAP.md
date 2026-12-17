@@ -156,3 +156,7 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 ### `v1.1.0` — Versão declarada dos módulos
 
 - [x] Validar e auditar a versão declarada pelo CI/CD e exibi-la no catálogo com prioridade para a release própria.
+
+### `v1.2.0` — Catálogo hierárquico
+
+- [x] Agrupar addons por Core com filtros, contadores, dependências e controles de expansão.
