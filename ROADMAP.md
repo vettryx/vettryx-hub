@@ -168,3 +168,7 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 ### `v1.3.0` — PWA White-Label
 
 - [x] Atualizar o UI Core para v1.4.0 e ativar o PWA com página offline no Hub.
+
+### `v1.3.1` — Atualização do UI Core
+
+- [x] Atualizar o UI Core para v1.5.0 e sincronizar a versão exibida pelo Hub com o `pyproject.toml`.
