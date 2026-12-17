@@ -1,0 +1,240 @@
+# Copie para .github/workflows/update-ui-core.yml na branch padrão de cada consumidor.
+# Permita gravação na main e em tags v*. Configure VETTRYX_HUB_URL e VETTRYX_CI_PUBLISH_TOKEN.
+# Para UI Core privado, configure UI_CORE_READ_TOKEN com leitura do repositório de origem.
+name: Atualizar vettryx-ui-core
+
+on:
+  repository_dispatch:
+    types: [ui-core-updated]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag do UI Core (vX.Y.Z)
+        required: true
+        type: string
+      sha:
+        description: SHA completo do commit da tag
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+
+concurrency:
+  group: update-ui-core
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.event.client_payload.tag }}
+      SHA: ${{ inputs.sha || github.event.client_payload.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Atualizar referências Git
+        shell: python
+        run: |
+          import os
+          import re
+          from pathlib import Path
+
+          tag, sha = os.environ["TAG"], os.environ["SHA"]
+          if not re.fullmatch(r"v\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.+-]+)?", tag):
+              raise SystemExit("Tag inválida")
+          if not re.fullmatch(r"[0-9a-f]{40}", sha):
+              raise SystemExit("SHA inválido")
+
+          repo = re.escape("https://github.com/vettryx/vettryx-ui-core.git")
+          ref = r"(?:v[\w.+-]+|[0-9a-f]{40})"
+          direct = rf"(vettryx-ui-core\s*@\s*git\+{repo}@)({ref})"
+          poetry = rf'(vettryx-ui-core\s*=\s*\{{.*?{repo}".*?\btag\s*=\s*")({ref})'
+          project = Path("pyproject.toml")
+          text = project.read_text(encoding="utf-8")
+          pattern = direct if re.search(direct, text) else poetry
+          text, count = re.subn(pattern, lambda m: m[1] + tag, text)
+          if count != 1:
+              raise SystemExit("Esperada uma dependência Git vettryx-ui-core")
+          project.write_text(text, encoding="utf-8")
+
+          requirements = Path("requirements.txt")
+          if requirements.exists():
+              text = requirements.read_text(encoding="utf-8")
+              updated = re.sub(direct, lambda m: m[1] + (tag if m[2].startswith("v") else sha), text)
+              if updated != text:
+                  requirements.write_text(updated, encoding="utf-8")
+
+      - name: Instalar Poetry
+        run: pipx install poetry --force
+
+      - name: Resolver a tag, conferir o commit e instalar dependências
+        env:
+          UI_CORE_READ_TOKEN: ${{ secrets.UI_CORE_READ_TOKEN }}
+        run: |
+          if [[ -n "$UI_CORE_READ_TOKEN" ]]; then
+            export POETRY_REPOSITORIES_UI_URL=https://github.com/vettryx/vettryx-ui-core.git
+            export POETRY_HTTP_BASIC_UI_USERNAME=x-access-token
+            export POETRY_HTTP_BASIC_UI_PASSWORD="$UI_CORE_READ_TOKEN"
+          fi
+          poetry lock --no-interaction
+          python - <<'PY'
+          import os
+          import tomllib
+          from pathlib import Path
+
+          packages = tomllib.loads(Path("poetry.lock").read_text(encoding="utf-8"))["package"]
+          package, = [p for p in packages if p["name"] == "vettryx-ui-core"]
+          source = package["source"]
+          if (source["reference"], source["resolved_reference"]) != (os.environ["TAG"], os.environ["SHA"]):
+              raise SystemExit("A tag resolvida pelo Poetry não corresponde ao commit recebido")
+          PY
+          poetry install --no-root --no-interaction
+
+      - name: Validar consumidor
+        run: |
+          poetry run ruff check .
+          poetry run python manage.py check
+          poetry run python manage.py test
+
+      - name: Preparar patch do consumidor
+        shell: python
+        run: |
+          import datetime
+          import os
+          import re
+          import subprocess
+          import tomllib
+          from pathlib import Path
+
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+
+          project = Path("pyproject.toml")
+          text = project.read_text(encoding="utf-8")
+          config = tomllib.loads(text)
+          meta = config.get("project") or config["tool"]["poetry"]
+          current = meta["version"]
+          if not re.fullmatch(r"\d+\.\d+\.\d+", current):
+              raise SystemExit("A versão do consumidor deve ser X.Y.Z")
+
+          tag = os.environ["TAG"]
+          message = f"chore(deps): atualiza vettryx-ui-core para {tag} e gera release"
+          notes = f"Atualiza vettryx-ui-core para {tag}."
+          files = ["pyproject.toml", "poetry.lock"]
+          if Path("requirements.txt").exists():
+              files.append("requirements.txt")
+
+          # Reutilizar o patch caso tenha falhado o envio da tag ou do ZIP.
+          if git("log", "-1", "--format=%s") == f"{message} v{current}":
+              version = current
+              git("diff", "--exit-code", "HEAD", "--", *files)
+          elif not git("diff", "--name-only", "HEAD", "--", *files):
+              print("Dependência já atualizada.")
+              raise SystemExit(0)
+          else:
+              major, minor, patch = current.split(".")
+              version = f"{major}.{minor}.{int(patch) + 1}"
+              if git("tag", "--list", f"v{version}"):
+                  raise SystemExit(f"Tag v{version} já existe")
+              pattern = rf'(?m)^(version\s*=\s*"){re.escape(current)}(")'
+              text, count = re.subn(pattern, lambda m: m[1] + version + m[2], text)
+              if count != 1:
+                  raise SystemExit("Não foi possível identificar a versão do projeto")
+              project.write_text(text, encoding="utf-8")
+
+              for name in git("ls-files", "*settings.py").splitlines():
+                  path = Path(name)
+                  if path.name != "settings.py":
+                      continue
+                  source = path.read_text(encoding="utf-8")
+                  updated, count = re.subn(
+                      r"""(?m)^(VETTRYX_APP_VERSION\s*=\s*["'])\d+\.\d+\.\d+(["'])""",
+                      lambda m: m[1] + version + m[2], source,
+                  )
+                  if count:
+                      path.write_text(updated, encoding="utf-8")
+                      files.append(name)
+                  elif re.search(r"(?m)^VETTRYX_APP_VERSION\s*=", source):
+                      raise SystemExit(f"Versão não literal em {name}")
+
+              log = Path("CHANGELOG.md")
+              history = log.read_text(encoding="utf-8") if log.exists() else "# Changelog\n\n"
+              first = re.search(r"(?m)^## \[v?\d+\.", history)
+              pos = first.start() if first else len(history)
+              entry = f"## [{version}] - {datetime.date.today()}\n\n- {notes}"
+              log.write_text((history[:pos].rstrip() + "\n\n" + entry + "\n\n" + history[pos:]).rstrip() + "\n", encoding="utf-8")
+              git("add", "--", *files, str(log))
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              print(f"VERSION={version}", f"MESSAGE={message} v{version}", f"NOTES={notes}", sep="\n", file=env)
+
+      - name: Gravar patch na main e enviar tag anotada
+        if: env.VERSION != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then
+            git diff --cached --check
+            git commit -m "$MESSAGE"
+          fi
+          if git show-ref --verify --quiet "refs/tags/v$VERSION"; then
+            test "$(git rev-parse "refs/tags/v$VERSION^{commit}")" = "$(git rev-parse HEAD)"
+          else
+            git tag -a "v$VERSION" -m "$MESSAGE"
+          fi
+          gh auth setup-git
+          git push origin main
+          git push origin "v$VERSION"
+
+      - name: Empacotar somente arquivos da release
+        if: env.VERSION != ''
+        run: |
+          package="$RUNNER_TEMP/${GITHUB_REPOSITORY##*/}-$VERSION.zip"
+          exclusions=()
+          for dir in .git .github .venv tests __pycache__ .ruff_cache media staticfiles; do
+            exclusions+=(":(exclude,glob)**/$dir/**")
+          done
+          git archive --format=zip --output="$package" "v$VERSION" -- . \
+            "${exclusions[@]}" ':(exclude,glob)**/.env*' ':(exclude,glob)**/.env*/**' \
+            ':(exclude,glob)**/*.sqlite3' ':(exclude,glob)**/*.zip' ':(exclude,glob)**/*.pyc'
+          echo "PACKAGE=$package" >> "$GITHUB_ENV"
+
+      - name: Publicar na Central de Releases da VETTRYX Hub
+        if: env.VERSION != ''
+        env:
+          VETTRYX_HUB_URL: ${{ secrets.VETTRYX_HUB_URL }}
+          VETTRYX_CI_PUBLISH_TOKEN: ${{ secrets.VETTRYX_CI_PUBLISH_TOKEN }}
+          MODULE_SLUG: ${{ vars.VETTRYX_MODULE_SLUG }}
+        run: |
+          if [[ -z "$VETTRYX_HUB_URL" || -z "$VETTRYX_CI_PUBLISH_TOKEN" ]]; then
+            echo "::warning::Configure VETTRYX_HUB_URL e VETTRYX_CI_PUBLISH_TOKEN para publicar na Central."
+            exit 0
+          fi
+          if [[ -z "$MODULE_SLUG" ]]; then
+            case "$GITHUB_REPOSITORY" in
+              vettryx/vettryx-solutions) MODULE_SLUG=vettryx-os-core ;;
+              vettryx/vettryx-hub) MODULE_SLUG=vettryx-hub ;;
+              *) echo "::error::Configure VETTRYX_MODULE_SLUG"; exit 1 ;;
+            esac
+          fi
+          curl --fail-with-body -sS -X POST "${VETTRYX_HUB_URL%/}/api/v1/releases/publish/" \
+            -H "Authorization: Bearer ${VETTRYX_CI_PUBLISH_TOKEN}" \
+            --form-string "module_slug=$MODULE_SLUG" \
+            --form-string "version=$VERSION" \
+            --form-string "channel=stable" \
+            --form-string "changelog=$NOTES" \
+            --form-string "repository_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --form-string "overwrite=true" \
+            -F "package_file=@$PACKAGE"
