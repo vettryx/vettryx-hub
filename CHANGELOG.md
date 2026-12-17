@@ -11,6 +11,7 @@ Histórico oficial da série ativa (`1.x.x`) da **VETTRYX Hub**.
 Nenhuma alteração pendente de publicação.
 
 ## [1.3.1] - 2026-12-17 — Atualização do UI Core
+
 > O Hub passa a usar a versão 1.5.0 da biblioteca de interface.
 
 ### Melhoria
