@@ -21,6 +21,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client as Browser
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -30,6 +31,7 @@ from PIL import Image
 from releases.models import Release, ReleaseDownloadLog, parse_semver
 from rest_framework import status
 from rest_framework.test import APITestCase
+from telemetry.models import TelemetryLog
 from vettryx_ui_core.models import BrandTheme as UIBrandTheme
 
 from common.changelog_data import (
@@ -52,6 +54,7 @@ from common.models import (
     AuxModuleType,
     AuxPlatform,
     BrandTheme,
+    DashboardPreference,
     UserChangelogState,
 )
 from common.templatetags.formatting_filters import (
@@ -393,7 +396,7 @@ class ThemeCSSAndTemplateAuditTests(TestCase):
         style_tag_re = re.compile(r"<style\b", re.IGNORECASE)
         inline_style_attr_re = re.compile(r"(?:^|[\s<])style\s*=", re.IGNORECASE)
         script_tag_re = re.compile(r"<script\b([^>]*)>", re.IGNORECASE)
-        inline_handler_re = re.compile(r"\bon(?:click|change|submit)\s*=", re.IGNORECASE)
+        inline_handler_re = re.compile(r"\son[a-z]+\s*=", re.IGNORECASE)
 
         for template_path in html_files:
             rel_path = template_path.relative_to(templates_dir).as_posix()
@@ -412,18 +415,7 @@ class ThemeCSSAndTemplateAuditTests(TestCase):
                 f"Handler JS inline proibido encontrado em templates/{rel_path}",
             )
 
-            for match in script_tag_re.finditer(content):
-                attrs = match.group(1)
-                self.assertEqual(
-                    rel_path,
-                    "js_includes.html",
-                    f"Tag <script> só é permitida em templates/js_includes.html (encontrada em {rel_path})",
-                )
-                self.assertIn(
-                    "src=",
-                    attrs.lower(),
-                    f"Tag <script> inline sem src encontrada em templates/{rel_path}",
-                )
+            self.assertIsNone(script_tag_re.search(content), f"Tag script em {rel_path}")
 
 
 class DynamicColorEngineAndPaletteTests(TestCase):
@@ -789,7 +781,7 @@ class FormattingTemplateFiltersTests(TestCase):
 
 
 class DashboardMetricsAPIViewTests(TestCase):
-    """Cobre GET /api/dashboard/metrics/ (adoção, plataformas, saúde da frota e downloads 30d)."""
+    """Cobre séries, detalhamento e preferências do painel BI."""
 
     def setUp(self):
         self.staff_user = User.objects.create_user(username="dash_metrics_staff", is_staff=True)
@@ -855,18 +847,119 @@ class DashboardMetricsAPIViewTests(TestCase):
                 )
                 ReleaseDownloadLog.objects.create(release=rel, license=lic_ok)
 
+                TelemetryLog.objects.create(license=lic_ok, level="ERR", message="Teste")
+                TelemetryLog.objects.create(license=lic_ok, level="INFO", message="Ignorar")
                 self.client.force_login(self.staff_user)
-                resp = self.client.get(url)
+                resp = self.client.get(url, {"days": 7})
 
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         data = resp.json()
-        self.assertEqual(data["module_adoption"][0]["slug"], self.wp_core.slug)
-        self.assertEqual(data["module_adoption"][0]["count"], 2)
-        self.assertEqual(data["platform_distribution"][0]["cores"], 1)
-        self.assertEqual(data["platform_distribution"][0]["addons"], 1)
-        self.assertEqual(
-            data["fleet_health"],
-            {"up_to_date": 1, "outdated": 1, "no_heartbeat": 1},
+        totals = {
+            "module_adoption": 2,
+            "modules_by_platform": 2,
+            "fleet_version_health": 3,
+            "release_downloads": 1,
+            "heartbeats_activity": 2,
+            "telemetry_errors": 1,
+        }
+        self.assertEqual(data.keys(), totals.keys())
+        self.assertEqual(data["module_adoption"]["labels"], [self.wp_core.name])
+        self.assertEqual(data["modules_by_platform"]["labels"], ["WordPress"])
+        self.assertCountEqual(
+            data["fleet_version_health"]["labels"],
+            ["Atualizada", "Desatualizada", "Sem sinal no período"],
         )
-        self.assertEqual(len(data["downloads_30d"]["labels"]), 30)
-        self.assertEqual(sum(data["downloads_30d"]["counts"]), 1)
+        detail = reverse("common:api_dashboard_drilldown")
+        for metric, total in totals.items():
+            params = {"metric": metric, "days": 7}
+            series = self.client.get(url, params).json()
+            self.assertEqual(series, data[metric])
+            self.assertEqual(sum(series["values"]), total)
+            self.assertEqual(len(self.client.get(detail, params).json()["rows"]), total)
+            for label, count in zip(series["labels"], series["values"], strict=True):
+                result = self.client.get(detail, {**params, "label": label}).json()
+                self.assertEqual(len(result["rows"]), count)
+                for row in result["rows"]:
+                    self.assertEqual(row[result["columns"][0]["key"]], label)
+                    self.assertEqual(set(row), {column["key"] for column in result["columns"]})
+
+    def test_period_and_invalid_queries(self):
+        self.client.force_login(self.staff_user)
+        url = reverse("common:api_dashboard_metrics")
+        License.objects.create(
+            client=self.client_obj,
+            core_module=self.wp_core,
+            site_url="https://teste.example.org",
+            last_seen_at=timezone.now() - timedelta(days=10),
+        )
+        for days, expected in ((7, 0), (30, 1), (90, 1), (365, 1)):
+            series = self.client.get(url, {"metric": "heartbeats_activity", "days": days}).json()
+            self.assertEqual(len(series["labels"]), days)
+            self.assertEqual(sum(series["values"]), expected)
+        self.assertFalse(
+            any(self.client.get(url, {"metric": "release_downloads"}).json()["values"])
+        )
+        for params in ({"metric": "invalid"}, {"days": "8"}, {"days": "abc"}):
+            self.assertEqual(self.client.get(url, params).status_code, 400)
+        self.assertEqual(
+            self.client.get(reverse("common:api_dashboard_drilldown")).status_code, 400
+        )
+
+    def test_board_preferences_csrf_and_isolation(self):
+        browser = Browser(enforce_csrf_checks=True)
+        browser.force_login(self.staff_user)
+        home = reverse("common:dashboard")
+        save = reverse("common:api_dashboard_preferences")
+        reset = reverse("common:api_dashboard_preferences_reset")
+        page = browser.get(home)
+        self.assertContains(page, 'data-bi-board="dashboard"')
+        self.assertContains(page, "data-bi-export")
+        self.assertContains(page, "bi-dashboard.js", count=1)
+        self.assertContains(page, "chart.umd.min.js", count=1)
+        self.assertContains(page, "hub-ui.js", count=1)
+        original = page.context["widgets"]
+        widgets = [{k: v for k, v in item.items() if k != "title"} for item in reversed(original)]
+        widgets[0].update(enabled=False, width="full", days=90, type="pie")
+        payload = {"board_id": "dashboard", "widgets": widgets}
+        for endpoint in (save, reset):
+            self.assertEqual(
+                browser.post(endpoint, payload, content_type="application/json").status_code, 403
+            )
+        headers = {
+            "HTTP_X_CSRFTOKEN": browser.cookies["csrftoken"].value,
+            "content_type": "application/json",
+        }
+        self.assertEqual(browser.post(save, payload, **headers).status_code, 200)
+        current = browser.get(home).context["widgets"]
+        self.assertEqual(current[0], {**widgets[0], "title": original[-1]["title"]})
+        other = User.objects.create_user(username="other_staff", is_staff=True)
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(home).context["widgets"], original)
+        for bad in (
+            {"days": 8},
+            {"enabled": 1},
+            {"id": widgets[1]["id"]},
+            {"width": "large"},
+            {"type": "html"},
+        ):
+            invalid = [{**widgets[0], **bad}, *widgets[1:]]
+            self.assertEqual(
+                browser.post(save, {**payload, "widgets": invalid}, **headers).status_code, 400
+            )
+        self.assertEqual(browser.post(save, "{", **headers).status_code, 400)
+        self.assertEqual(browser.post(reset, {"board_id": "other"}, **headers).status_code, 400)
+        self.assertEqual(
+            DashboardPreference.objects.get(user=self.staff_user).config["widgets"], widgets
+        )
+        self.assertEqual(browser.post(reset, {"board_id": "dashboard"}, **headers).status_code, 200)
+        self.assertEqual(browser.get(home).context["widgets"], original)
+
+    def test_board_restricts_access(self):
+        self.client.force_login(self.non_staff)
+        self.assertEqual(
+            self.client.get(reverse("common:api_dashboard_drilldown")).status_code, 403
+        )
+        for name in ("preferences", "preferences_reset"):
+            self.assertEqual(
+                self.client.post(reverse(f"common:api_dashboard_{name}")).status_code, 403
+            )

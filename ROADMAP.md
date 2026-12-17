@@ -172,3 +172,7 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 ### `v1.3.1` — Atualização do UI Core
 
 - [x] Atualizar o UI Core para v1.5.0 e sincronizar a versão exibida pelo Hub com o `pyproject.toml`.
+
+### `v1.4.0` — Painel BI personalizável
+
+- [x] Integrar o painel BI do UI Core v1.5.0 com preferências por usuário, detalhamento e CSV.

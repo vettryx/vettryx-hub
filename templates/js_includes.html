@@ -1,9 +1,9 @@
-{% load static %}
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="{% static 'js/tailwind-config.js' %}"></script>
-<script src="https://unpkg.com/htmx.org@2.0.4"></script>
-<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
-<script src="{% static 'js/hub-ui.js' %}"></script>
-<script src="{% static 'js/webauthn.js' %}"></script>
-<script src="{% static 'js/setup-wizard.js' %}"></script>
-<script defer src="https://unpkg.com/alpinejs@3.14.9/dist/cdn.min.js"></script>
+{% load hub_assets %}
+{% hub_script "https://cdn.tailwindcss.com" %}
+{% hub_script "js/tailwind-config.js" %}
+{% hub_script "https://unpkg.com/htmx.org@2.0.4" %}
+{% hub_script "vendor/chartjs/chart.umd.min.js" %}
+{% hub_script "js/hub-ui.js" %}
+{% hub_script "js/webauthn.js" %}
+{% hub_script "js/setup-wizard.js" %}
+{% hub_script "https://unpkg.com/alpinejs@3.14.9/dist/cdn.min.js" defer=True %}

@@ -10,6 +10,15 @@ Histórico oficial da série ativa (`1.x.x`) da **VETTRYX Hub**.
 
 Nenhuma alteração pendente de publicação.
 
+## [1.4.0] - 2026-12-17 — Painel BI personalizável
+
+> Cada usuário da equipe pode organizar seus gráficos e exportar os dados de um segmento.
+
+### Novidade
+
+- Integrado o painel BI do UI Core v1.5.0 com seis indicadores, detalhamento e exportação CSV.
+- Adicionadas preferências individuais de visibilidade, ordem, gráfico, período e largura.
+
 ## [1.3.1] - 2026-12-17 — Atualização do UI Core
 
 > O Hub passa a usar a versão 1.5.0 da biblioteca de interface.

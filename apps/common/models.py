@@ -399,6 +399,14 @@ class BrandTheme(NoteBase):
         self.save()
 
 
+class DashboardPreference(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    config = models.JSONField(default=dict, blank=True)
+
+    def __str__(self):
+        return f"Preferências do painel de {self.user}"
+
+
 class UserChangelogState(models.Model):
     """
     Controla a última versão do changelog visualizada/confirmada por cada usuário,

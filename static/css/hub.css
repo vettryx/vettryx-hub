@@ -326,12 +326,6 @@
   background-color: var(--ui-card-subtle);
 }
 
-.ui-chart-box {
-  position: relative;
-  height: 16rem;
-  width: 100%;
-}
-
 /* Preview de Branding no Setup Wizard */
 .ui-preview-dark {
   background-color: var(--brand-primary);

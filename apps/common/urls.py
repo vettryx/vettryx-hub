@@ -23,6 +23,21 @@ urlpatterns = [
         views.DashboardMetricsAPIView.as_view(),
         name="api_dashboard_metrics",
     ),
+    path(
+        "api/dashboard/drilldown/",
+        views.DashboardMetricsAPIView.as_view(drilldown=True),
+        name="api_dashboard_drilldown",
+    ),
+    path(
+        "api/dashboard/preferences/",
+        views.DashboardPreferencesAPIView.as_view(),
+        name="api_dashboard_preferences",
+    ),
+    path(
+        "api/dashboard/preferences/reset/",
+        views.DashboardPreferencesAPIView.as_view(reset=True),
+        name="api_dashboard_preferences_reset",
+    ),
     path("changelog/", views.ChangelogListView.as_view(), name="changelog"),
     path("changelog/ack/", views.ChangelogAckAPIView.as_view(), name="changelog_ack"),
     # Aliases retrocompatíveis delegando para o pacote oficial vettryx-ui-core
