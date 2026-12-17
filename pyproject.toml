@@ -27,7 +27,7 @@ dependencies = [
     "pillow (>=13.0.0,<14.0.0)",
     "django-cors-headers (>=4.9.0,<5.0.0)",
     "webauthn (>=3.0.1,<4.0.0)",
-    "vettryx-ui-core @ git+https://github.com/vettryx/vettryx-ui-core.git@v1.1.0",
+    "vettryx-ui-core @ git+https://github.com/vettryx/vettryx-ui-core.git@v1.4.0",
 ]
 
 # ==============================================================================
