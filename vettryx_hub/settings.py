@@ -357,6 +357,14 @@ AXES_LOCKOUT_PARAMETERS = ["username", "ip_address"]
 # --- CONFIGURAÇÃO DO VETTRYX UI CORE ---
 VETTRYX_UI_APP_TITLE = "VETTRYX Hub"
 VETTRYX_UI_BASE_TEMPLATE = "base.html"
+VETTRYX_UI_PWA_ENABLED = True
+VETTRYX_UI_PWA_OFFLINE_ENABLED = True
+VETTRYX_UI_PWA_APP_ID = "/"
+VETTRYX_UI_PWA_SHORT_NAME = "VETTRYX Hub"
+VETTRYX_UI_PWA_START_URL = "/"
+VETTRYX_UI_PWA_SCOPE = "/"
+VETTRYX_UI_PWA_CACHE_PREFIX = "vettryx-hub"
+
 VETTRYX_UI_NAVIGATION = [
     {"label": "Dashboard", "url_name": "common:dashboard", "icon": "home", "staff_only": True},
     {"label": "Clientes", "url_name": "clients:list", "icon": "users", "staff_only": True},

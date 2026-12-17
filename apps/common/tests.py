@@ -349,6 +349,20 @@ class WebUIAuthThemeAndOrderingTests(TestCase):
 class ThemeCSSAndTemplateAuditTests(TestCase):
     """Garante /theme.css público e ausência total de CSS/JS inline nos templates."""
 
+    def test_public_pwa_configuration(self):
+        manifest = self.client.get(reverse("vettryx_ui:pwa_manifest")).json()
+        self.assertEqual(manifest["short_name"], "VETTRYX Hub")
+        for key in ("id", "scope", "start_url"):
+            self.assertEqual(manifest[key], "/")
+        worker = self.client.get(reverse("vettryx_ui:pwa_service_worker"))
+        self.assertContains(worker, "vettryx-hub")
+        self.assertEqual(self.client.get(reverse("vettryx_ui:pwa_offline")).status_code, 200)
+
+    @override_settings(VETTRYX_UI_PWA_OFFLINE_ENABLED=False)
+    def test_offline_routes_disabled(self):
+        for route in ("pwa_service_worker", "pwa_offline"):
+            self.assertEqual(self.client.get(reverse(f"vettryx_ui:{route}")).status_code, 404)
+
     def test_theme_css_returns_200_without_login_and_serves_active_tokens(self):
         url = reverse("vettryx_ui:theme_css")
 
