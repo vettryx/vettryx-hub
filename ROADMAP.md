@@ -160,3 +160,7 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 ### `v1.2.0` — Catálogo hierárquico
 
 - [x] Agrupar addons por Core com filtros, contadores, dependências e controles de expansão.
+
+### `v1.2.1` — Markdown compartilhado
+
+- [x] Adotar os filtros e estilos de Markdown do `vettryx-ui-core` v1.1.0.

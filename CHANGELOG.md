@@ -10,6 +10,14 @@ Histórico oficial da série ativa (`1.x.x`) da **VETTRYX Hub**.
 
 Nenhuma alteração pendente de publicação.
 
+## [1.2.1] - 2026-12-17 — Markdown compartilhado
+
+> O Hub usa os filtros e estilos do VETTRYX UI Core v1.1.0 nas notas de versão e no histórico de novidades.
+
+### Melhoria
+
+- Removidos os filtros e estilos locais de Markdown duplicados.
+
 ## [1.2.0] - 2026-12-17 — Hierarquia no catálogo de módulos
 
 > A busca por um addon agora mostra também o Core ao qual ele pertence.
