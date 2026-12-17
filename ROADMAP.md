@@ -152,3 +152,7 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 ### `v1.0.0` — Lançamento Oficial (Produção) (Concluída)
 
 - [x] Congelar contratos v1 da API e publicar primeira release oficial de produção
+
+### `v1.1.0` — Versão declarada dos módulos
+
+- [x] Validar e auditar a versão declarada pelo CI/CD e exibi-la no catálogo com prioridade para a release própria.

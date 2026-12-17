@@ -10,6 +10,15 @@ Histórico oficial da série ativa (`1.x.x`) da **VETTRYX Hub**.
 
 Nenhuma alteração pendente de publicação.
 
+## [1.1.0] - 2026-12-17 — Versão declarada dos módulos
+
+> Módulos distribuídos pelo Core agora podem informar sua própria versão sem publicar uma release separada.
+
+### Novidade
+
+- O CI/CD pode informar `declared_version` em `POST /api/v1/modules/sync-metadata/`. O Hub valida SemVer e registra as mudanças no histórico. Omissão ou `null` preserva o valor e texto vazio o remove.
+- O catálogo mostra a versão declarada na ausência de release própria e indica a versão publicada do Core pai quando disponível. O campo também aparece no detalhe, no formulário e no Admin.
+
 ## [1.0.3] - 2026-12-16 — Importação de Tags Históricas do GitHub, Resiliência de Persistência & Backfill de Eventos
 
 > Corrige a importação de tags Git históricas sem release formal no GitHub, blinda a persistência contra falhas de storage e popula o `Histórico do Módulo` para módulos e releases pré-existentes.
