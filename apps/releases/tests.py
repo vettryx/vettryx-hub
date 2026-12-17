@@ -27,9 +27,9 @@ from licenses.models import License, LicenseModulePermission
 from modules.models import Module
 from rest_framework import status
 from rest_framework.test import APITestCase
+from vettryx_ui_core.markdown import render_release_inline, render_release_notes
 
 from releases.models import Release, ReleaseDownloadLog, parse_semver
-from releases.templatetags.release_extras import render_release_inline, render_release_notes
 
 User = get_user_model()
 
@@ -609,7 +609,7 @@ class ReleaseNotesRenderFilterTests(TempMediaMixin, TestCase):
         self.assertIn('<ul class="ui-md-list">', rendered)
         self.assertIn("<strong>negrito</strong>", rendered)
         self.assertIn('<code class="ui-md-code">codigo_inline</code>', rendered)
-        self.assertIn(
+        self.assertInHTML(
             '<a href="https://vettryx.com.br" target="_blank" rel="noopener noreferrer" class="ui-md-link">Docs</a>',
             rendered,
         )
