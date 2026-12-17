@@ -106,7 +106,7 @@ class ModuleListView(CommonListView):
             super()
             .get_queryset()
             .select_related("platform", "module_type", "parent_core")
-            .prefetch_related("releases")
+            .prefetch_related("releases", "parent_core__releases")
         )
 
     def get_context_data(self, **kwargs):
@@ -255,6 +255,7 @@ class ModuleMetadataSyncAPIView(APIView):
         repo_url = data.get("repository_url")
         return (
             {
+                "declared_version": data.get("declared_version"),
                 "repository_url": str(repo_url) if repo_url is not None else None,
                 "tech_stack": tech_stack,
                 "dependencies_health": deps_health,
@@ -283,18 +284,24 @@ class ModuleMetadataSyncAPIView(APIView):
         if parse_err:
             return Response({"detail": parse_err}, status=status.HTTP_400_BAD_REQUEST)
 
+        previous_version = module.declared_version
         _, apply_err = apply_module_metadata(module, **parsed)
         if apply_err:
             return Response({"detail": apply_err}, status=status.HTTP_400_BAD_REQUEST)
 
         module.refresh_from_db()
+        version_change = ""
+        if parsed["declared_version"] is not None and previous_version != module.declared_version:
+            version_change = (
+                f" | Versão declarada: {previous_version or '—'} → {module.declared_version or '—'}"
+            )
         record_module_event(
             module,
             ModuleAuditEvent.EventType.METADATA_SYNC,
             title="Auditoria técnica recebida via CI/CD",
             details=(
                 f"Bibliotecas monitoradas: {module.monitored_libraries_count} | "
-                f"Desatualizadas: {module.outdated_libraries_count}"
+                f"Desatualizadas: {module.outdated_libraries_count}{version_change}"
             ),
             actor="CI/CD",
         )
@@ -307,6 +314,7 @@ class ModuleMetadataSyncAPIView(APIView):
                 "dependencies_health": module.dependencies_health,
                 "outdated_libraries_count": module.outdated_libraries_count,
                 "depends_on": list(module.depends_on.values_list("slug", flat=True)),
+                "declared_version": module.declared_version,
                 "metadata_synced_at": module.metadata_synced_at,
             },
             status=status.HTTP_200_OK,

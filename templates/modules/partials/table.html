@@ -53,6 +53,14 @@
                       {{ latest.channel }}
                     </span>
                   </div>
+                {% elif mod.declared_version %}
+                  <span class="font-mono text-xs font-bold">v{{ mod.declared_version }}</span>
+                  <span class="rounded-full px-2 py-0.5 text-[10px] ui-badge-info">Declarada</span>
+                  {% with core_release=mod.parent_core.latest_release %}
+                    {% if core_release %}
+                      <div class="text-xs ui-text-muted">via Core v{{ core_release.version }}</div>
+                    {% endif %}
+                  {% endwith %}
                 {% else %}
                   <span class="rounded-full px-2.5 py-0.5 text-xs font-medium ui-badge-muted">Sem release</span>
                 {% endif %}

@@ -52,6 +52,84 @@ class ModuleModelTests(TestCase):
             slug="vettryx-os-core",
         )
 
+    def test_declared_version_model_and_form(self):
+        for value in ("", "1.2.3-rc.1", "inválida"):
+            with self.subTest(value=value):
+                self.wp_core.declared_version = value
+                form = ModuleForm(instance=self.wp_core, data={
+                    "name": self.wp_core.name,
+                    "slug": self.wp_core.slug,
+                    "platform": self.platform_wp.pk,
+                    "module_type": self.core_type.pk,
+                    "idle": "False",
+                    "declared_version": value,
+                })
+                if value == "inválida":
+                    with self.assertRaises(ValidationError) as error:
+                        self.wp_core.full_clean()
+                    self.assertIn("declared_version", error.exception.message_dict)
+                    self.assertIn("declared_version", form.errors)
+                else:
+                    self.wp_core.full_clean()
+                    self.assertTrue(form.is_valid(), form.errors)
+
+    def test_declared_version_sync(self):
+        ci_token = f"ci-version-{self.wp_core.pk}-test"
+        self.enterContext(override_settings(VETTRYX_CI_PUBLISH_TOKEN=ci_token))
+
+        def sync(**fields):
+            return self.client.post(
+                reverse("modules_api:api_sync_metadata"),
+                {"module_slug": self.wp_core.slug, **fields},
+                content_type="application/json",
+                HTTP_AUTHORIZATION=f"Bearer {ci_token}",
+            )
+
+        self.wp_core.declared_version = "1.0.0"
+        self.wp_core.save()
+        response = sync(declared_version=" 1.1.0 ")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()["declared_version"], "1.1.0")
+        self.wp_core.refresh_from_db()
+        self.assertEqual(self.wp_core.declared_version, "1.1.0")
+        self.assertIsNotNone(self.wp_core.metadata_synced_at)
+        event = ModuleAuditEvent.objects.get(module=self.wp_core, event_type="metadata_sync")
+        self.assertIn("Versão declarada: 1.0.0 → 1.1.0", event.details)
+        for fields in ({"tech_stack": {}}, {"declared_version": None}):
+            self.assertEqual(sync(**fields).json()["declared_version"], "1.1.0")
+        for invalid in ("v1.0.0", "abc", 123):
+            response = sync(declared_version=invalid)
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertIn("SemVer", response.json()["detail"])
+        self.wp_core.refresh_from_db()
+        self.assertEqual(self.wp_core.declared_version, "1.1.0")
+        self.assertEqual(sync(declared_version=" ").json()["declared_version"], "")
+
+    def test_declared_version_catalog_and_detail(self):
+        self.client.force_login(User.objects.create_user(username="catalog", is_staff=True))
+        addon = Module.objects.create(
+            name="Addon", slug="addon", platform=self.platform_wp,
+            module_type=self.addon_type, parent_core=self.wp_core, declared_version="2.3.4",
+        )
+        self.wp_core.declared_version = "9.9.9"
+        self.wp_core.save()
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            Release.objects.create(
+                module=self.wp_core, version="4.5.6", is_published=True,
+                package_file=SimpleUploadedFile("core.zip", b"core"),
+            )
+            listing = self.client.get(reverse("modules:list"))
+            self.assertContains(listing, "v4.5.6", count=2)
+            self.assertNotContains(listing, "v9.9.9")
+            self.assertContains(listing, "v2.3.4")
+            self.assertContains(listing, "Declarada")
+            self.assertContains(listing, "via Core v4.5.6")
+            self.assertContains(listing, "Sem release", count=1)
+            detail = self.client.get(reverse("modules:detail", args=[addon.pk]))
+            self.assertContains(detail, "Versão Declarada")
+            self.assertContains(detail, "v2.3.4")
+            self.assertContains(detail, "v4.5.6")
+
     def test_slug_auto_generation_and_lowercase_normalization(self):
         module_auto = Module.objects.create(
             name="VETTRYX SEO Avançado",

@@ -15,11 +15,12 @@ import json
 import logging
 import re
 from datetime import UTC
-from typing import Any
+from typing import Any, TypedDict, Unpack
 from urllib.parse import urlparse
 
 import requests
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -134,19 +135,41 @@ def _resolve_depends_on_modules(
     return resolved_deps, None
 
 
+class ModuleMetadata(TypedDict, total=False):
+    declared_version: str | None
+    repository_url: str | None
+    tech_stack: dict[str, Any] | None
+    dependencies_health: list[Any] | None
+    depends_on_slugs: list[str] | None
+
+
+def _clean_declared_version(module: Module, value: str) -> str:
+    if not isinstance(value, str):
+        raise ValidationError("Informe uma versão SemVer em formato de texto.")
+    return Module._meta.get_field("declared_version").clean(value.strip(), module)
+
+
 def apply_module_metadata(
     module: Module,
-    *,
-    repository_url: str | None = None,
-    tech_stack: dict[str, Any] | None = None,
-    dependencies_health: list[Any] | None = None,
-    depends_on_slugs: list[str] | None = None,
+    **metadata: Unpack[ModuleMetadata],
 ) -> tuple[bool, str | None]:
     """
     Aplica atualizações de metadados técnicos ao `Module` e grava `metadata_synced_at`.
     Retorna `(changed, error_message)`.
     """
     update_fields: list[str] = []
+
+    repository_url = metadata.get("repository_url")
+    tech_stack = metadata.get("tech_stack")
+    dependencies_health = metadata.get("dependencies_health")
+    depends_on_slugs = metadata.get("depends_on_slugs")
+
+    if (declared_version := metadata.get("declared_version")) is not None:
+        try:
+            module.declared_version = _clean_declared_version(module, declared_version)
+        except ValidationError as exc:
+            return False, f"Campo 'declared_version' inválido: {exc.messages[0]}"
+        update_fields.append("declared_version")
 
     if repository_url is not None and repository_url.strip():
         module.repository_url = repository_url.strip()[:255]
@@ -198,7 +221,7 @@ def extract_github_owner_repo(repository_url: str) -> tuple[str, str] | None:
 def _build_github_headers() -> dict[str, str]:
     headers = {
         "Accept": "application/vnd.github+json",
-        "User-Agent": "VETTRYX-Hub/1.0.3",
+        "User-Agent": "VETTRYX-Hub/1.1.0",
     }
     token = getattr(settings, "GITHUB_TOKEN", "") or ""
     if token:

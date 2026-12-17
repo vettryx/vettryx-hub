@@ -50,6 +50,9 @@
               <span>{{ object.repository_url }}</span>
             </a>
           {% endif %}
+          {% if object.declared_version %}
+            <span>Versão Declarada: <strong class="font-mono ui-text">v{{ object.declared_version }}</strong></span>
+          {% endif %}
           <span>
             Última sincronização técnica:
             <strong class="font-mono ui-text">
