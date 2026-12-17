@@ -428,3 +428,41 @@
 .ui-md-link:hover {
   opacity: 0.85;
 }
+
+.module-core > * {
+  background-color: var(--ui-card-subtle);
+  border-top: 2px solid var(--ui-border);
+}
+
+.module-toggle {
+  vertical-align: middle;
+  padding: 0.25rem;
+}
+
+.module-toggle[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+
+td.module-child {
+  position: relative;
+  padding-left: 3.5rem;
+}
+
+.module-child::before,
+.module-child::after {
+  content: "";
+  position: absolute;
+  left: 2rem;
+  height: 50%;
+  border-left: 1px solid var(--ui-border);
+}
+
+.module-child::before {
+  top: 0;
+  width: 1rem;
+  border-bottom: 1px solid var(--ui-border);
+}
+
+tr:has(+ tr[data-core-group]) .module-child::after {
+  bottom: 0;
+}

@@ -18,7 +18,9 @@ from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from releases.models import Release
@@ -234,6 +236,60 @@ class ModuleModelTests(TestCase):
         )
         self.assertFalse(invalid_form.is_valid())
         self.assertIn("parent_core", invalid_form.errors)
+
+    def test_module_tree_and_filtered_context(self):
+        self.client.force_login(User.objects.create_user(username="tree", is_staff=True))
+        self.wp_core.name = "VETTRYX Solutions"
+        self.wp_core.save()
+        url = reverse("modules:list")
+
+        def addon(slug, name):
+            return Module.objects.create(
+                name=name, slug=slug, module_type=self.addon_type,
+                platform=self.platform_wp, parent_core=self.wp_core, declared_version="1.0.0",
+            )
+
+        clients = addon("clients", "Clientes")
+        with CaptureQueriesContext(connection) as baseline:
+            self.client.get(url)
+        addon("orders", "Pedidos").depends_on.add(clients)
+        addon("rooms", "Salas")
+        addon("services", "Serviços")
+        addon("materials", "Materiais")
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(url)
+        self.assertLessEqual(len(queries), len(baseline))
+        html = response.content.decode()
+        rows = html.split(f'data-core-group="{self.wp_core.pk}"')
+        self.assertIn(self.wp_core.name, rows[0].split("<tbody")[-1])
+        self.assertContains(response, "5 módulos")
+        self.assertNotContains(response, "Módulos sem Core Pai")
+        for row, slug in zip(
+            rows[1:], ["clients", "materials", "orders", "rooms", "services"], strict=True
+        ):
+            self.assertIn(f">{slug}</span>", row.split("</tr>")[0])
+
+        partial = self.client.get(url, {"q": "orders"}, HTTP_HX_REQUEST="true")
+        self.assertContains(partial, self.wp_core.name)
+        self.assertContains(partial, "1 de 5 módulos")
+        self.assertContains(partial, "Requer: Clientes")
+        self.assertContains(partial, f'data-core-group="{self.wp_core.pk}"', count=1)
+        self.assertNotContains(partial, self.os_core.name)
+        self.assertContains(self.client.get(url, {"q": "inexistente"}), "Nenhum módulo")
+
+    def test_module_tree_keeps_large_groups_and_orphans(self):
+        self.client.force_login(User.objects.create_user(username="large", is_staff=True))
+        Module.objects.bulk_create([
+            Module(
+                name=f"Item {i}", slug=f"item-{i}", platform=self.platform_wp,
+                module_type=self.addon_type, parent_core=self.wp_core if i else None,
+            )
+            for i in range(22)
+        ])
+        response = self.client.get(reverse("modules:list"), {"records_per_page": 10})
+        self.assertContains(response, f'data-core-group="{self.wp_core.pk}"', count=21)
+        self.assertContains(response, "Módulos sem Core Pai")
+        self.assertIsNone(response.context["module_groups"][-1]["core"])
 
     def test_modules_list_web_view_renders_200_and_filters_by_parent_core(self):
         user = User.objects.create_user(username="mod_user", is_staff=True)

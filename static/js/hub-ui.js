@@ -4,6 +4,24 @@
  * ============================================================================ */
 
 (function () {
+  document.addEventListener("click", (event) => {
+    const control = event.target.closest("[data-core-toggle], [data-expand-cores]");
+    if (!control) return;
+
+    const results = control.closest("#list-results");
+    const all = control.dataset.expandCores;
+    const expanded = all ?? String(control.getAttribute("aria-expanded") !== "true");
+    const buttons = all ? results.querySelectorAll("[data-core-toggle]") : [control];
+    for (const button of buttons) {
+      button.setAttribute("aria-expanded", expanded);
+    }
+    for (const row of results.querySelectorAll("[data-core-group]")) {
+      if (all || row.dataset.coreGroup === control.dataset.coreToggle) {
+        row.hidden = expanded === "false";
+      }
+    }
+  });
+
   const HEX_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 
   function safeHex(raw, fallback = "#023047") {

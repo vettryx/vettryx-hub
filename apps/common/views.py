@@ -196,7 +196,7 @@ class CommonListView(StaffRequiredMixin, PartialRequestMixin, ListView):
                 "header_buttons": list(self.header_buttons),
                 "search_fields": prepared_search,
                 "headers": self.table_headers,
-                "rows": [self.get_row_data(item) for item in context["page_obj"]],
+                "rows": [self.get_row_data(item) for item in context["object_list"]],
                 "query_params": query_params.urlencode(),
                 "current_ordering": effective_ordering,
                 "current_order_field": effective_ordering.lstrip("-"),

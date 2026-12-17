@@ -101,16 +101,63 @@ class ModuleListView(CommonListView):
         {"name": "idle", "type": "boolean", "label": "Status"},
     ]
 
+    def get_paginate_by(self, queryset):
+        # Um limite de linhas separaria os filhos do Core, inclusive via records_per_page.
+        return None
+
     def get_queryset(self):
         return (
             super()
             .get_queryset()
             .select_related("platform", "module_type", "parent_core")
-            .prefetch_related("releases", "parent_core__releases")
+            .prefetch_related("depends_on", "releases", "addons")
         )
+
+    def get_module_groups(self):
+        cores = {}
+        children = {}
+        for module in self.object_list:
+            if module.is_core:
+                cores[module.pk] = module
+            else:
+                children.setdefault(module.parent_core_id, []).append(module)
+
+        orphans = children.pop(None, [])
+        missing = children.keys() - cores.keys()
+        if missing:
+            cores.update(
+                Module.objects.select_related("platform", "module_type", "parent_core")
+                .prefetch_related("releases", "addons")
+                .in_bulk(missing)
+            )
+
+        ordering = self.get_ordering()
+        groups = []
+        for core in sorted(
+            cores.values(),
+            key=lambda item: (item.platform.name.casefold(), item.name.casefold(), item.pk),
+            reverse=ordering in ("-parent_core__name", "-platform__name"),
+        ):
+            addons = children.get(core.pk, [])
+            groups.append({
+                "core": core,
+                "addons": addons,
+                "addon_count": len(addons),
+                "total_addon_count": core.addons.count(),
+                "context_only": core.pk in missing,
+            })
+        if orphans:
+            groups.append({
+                "core": None,
+                "addons": orphans,
+                "addon_count": len(orphans),
+                "total_addon_count": len(orphans),
+            })
+        return groups
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["module_groups"] = self.get_module_groups()
         context["platforms"] = AuxPlatform.objects.filter(idle=False).order_by("name")
         context["module_types"] = AuxModuleType.objects.filter(idle=False).order_by("name")
         context["core_modules"] = (

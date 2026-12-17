@@ -1,14 +1,30 @@
+{% if module_groups %}
+  <div class="flex justify-end gap-3 py-2 text-xs ui-text-secondary">
+    <button type="button" data-expand-cores="true">Expandir todos</button>
+    <button type="button" data-expand-cores="false">Recolher todos</button>
+  </div>
+{% endif %}
 <div class="rounded-2xl shadow-sm ui-card overflow-hidden">
   <div class="overflow-x-auto">
     <table class="min-w-full text-left text-sm">
       <thead class="text-xs uppercase tracking-wider ui-table-head">
         <tr>
           <th class="px-5 py-3">
-            <a href="?order_by={% if current_order_field == 'name' and not current_order_desc %}-name{% else %}name{% endif %}" hx-get="?order_by={% if current_order_field == 'name' and not current_order_desc %}-name{% else %}name{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Módulo</a>
+            {% if current_order_field == "name" and not current_order_desc %}
+              {% querystring order_by="-name" as sort_url %}
+            {% else %}
+              {% querystring order_by="name" as sort_url %}
+            {% endif %}
+            <a href="{{ sort_url }}" hx-get="{{ sort_url }}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Módulo</a>
           </th>
           <th class="px-5 py-3">Plataforma</th>
           <th class="px-5 py-3">
-            <a href="?order_by={% if current_order_field == 'parent_core__name' and not current_order_desc %}-parent_core__name{% else %}parent_core__name{% endif %}" hx-get="?order_by={% if current_order_field == 'parent_core__name' and not current_order_desc %}-parent_core__name{% else %}parent_core__name{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Core Pai</a>
+            {% if current_order_field == "parent_core__name" and not current_order_desc %}
+              {% querystring order_by="-parent_core__name" as sort_url %}
+            {% else %}
+              {% querystring order_by="parent_core__name" as sort_url %}
+            {% endif %}
+            <a href="{{ sort_url }}" hx-get="{{ sort_url }}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Core Pai</a>
           </th>
           <th class="px-5 py-3">Última Versão</th>
           <th class="px-5 py-3">Repositório</th>
@@ -18,106 +34,15 @@
         </tr>
       </thead>
       <tbody class="ui-divide">
-        {% for mod in object_list %}
-          {% with latest=mod.latest_release outdated=mod.outdated_libraries_count monitored=mod.monitored_libraries_count %}
-            <tr>
-              <td class="px-5 py-3">
-                <a href="{% url 'modules:detail' mod.pk %}" class="font-semibold hover:underline ui-text-secondary">
-                  {{ mod.name }}
-                </a>
-                <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs ui-text-muted">
-                  <span class="font-mono">{{ mod.slug }}</span>
-                  <span>&middot;</span>
-                  <span>{{ mod.module_type.name }}</span>
-                </div>
-              </td>
-              <td class="px-5 py-3 whitespace-nowrap">
-                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-info">{{ mod.platform.name }}</span>
-              </td>
-              <td class="px-5 py-3 text-xs whitespace-nowrap">
-                {% if mod.is_core %}
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Core Base</span>
-                {% elif mod.parent_core %}
-                  <a href="{% url 'modules:detail' mod.parent_core_id %}" class="font-medium hover:underline">
-                    {{ mod.parent_core.name }}
-                  </a>
-                {% else %}
-                  <span class="ui-text-muted">—</span>
-                {% endif %}
-              </td>
-              <td class="px-5 py-3 whitespace-nowrap">
-                {% if latest %}
-                  <div class="flex items-center gap-1.5">
-                    <span class="font-mono text-xs font-bold">v{{ latest.version }}</span>
-                    <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase {% if latest.channel == 'stable' %}ui-badge-active{% elif latest.channel == 'rc' %}ui-badge-warning{% else %}ui-badge-info{% endif %}">
-                      {{ latest.channel }}
-                    </span>
-                  </div>
-                {% elif mod.declared_version %}
-                  <span class="font-mono text-xs font-bold">v{{ mod.declared_version }}</span>
-                  <span class="rounded-full px-2 py-0.5 text-[10px] ui-badge-info">Declarada</span>
-                  {% with core_release=mod.parent_core.latest_release %}
-                    {% if core_release %}
-                      <div class="text-xs ui-text-muted">via Core v{{ core_release.version }}</div>
-                    {% endif %}
-                  {% endwith %}
-                {% else %}
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-medium ui-badge-muted">Sem release</span>
-                {% endif %}
-              </td>
-              <td class="px-5 py-3 whitespace-nowrap text-xs">
-                {% if mod.repository_url %}
-                  <a
-                    href="{{ mod.repository_url }}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1 font-medium hover:underline ui-text-secondary"
-                    title="Abrir repositório externo"
-                  >
-                    <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
-                    </svg>
-                    <span>Git</span>
-                  </a>
-                {% else %}
-                  <span class="ui-text-muted">—</span>
-                {% endif %}
-              </td>
-              <td class="px-5 py-3 whitespace-nowrap">
-                {% if outdated > 0 %}
-                  <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">
-                    {{ outdated }} desatualizada{% if outdated != 1 %}s{% endif %}
-                  </span>
-                {% elif monitored > 0 %}
-                  <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">
-                    Em dia
-                  </span>
-                {% else %}
-                  <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">
-                    Em dia
-                  </span>
-                {% endif %}
-              </td>
-              <td class="px-5 py-3 whitespace-nowrap">
-                {% if mod.idle %}
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Inativo</span>
-                {% else %}
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Ativo</span>
-                {% endif %}
-              </td>
-              <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">
-                <a href="{% url 'modules:detail' mod.pk %}" class="text-xs font-semibold hover:underline ui-text-accent">Detalhes</a>
-                <a href="{% url 'modules:update' mod.pk %}" class="text-xs font-semibold hover:underline ui-text-secondary">Editar</a>
-                <form method="post" action="{% url 'modules:toggle_idle' mod.pk %}" class="inline">
-                  {% csrf_token %}
-                  <button type="submit" class="text-xs font-semibold hover:underline ui-text-muted">
-                    {% if mod.idle %}Reativar{% else %}Inativar{% endif %}
-                  </button>
-                </form>
-                <a href="{% url 'modules:delete' mod.pk %}" class="text-xs font-semibold hover:underline ui-text-danger">Excluir</a>
-              </td>
-            </tr>
-          {% endwith %}
+        {% for group in module_groups %}
+          {% if group.core %}
+            {% include "modules/partials/module_row.html" with mod=group.core %}
+          {% else %}
+            <tr class="module-core"><th colspan="8" class="px-5 py-3">Módulos sem Core Pai</th></tr>
+          {% endif %}
+          {% for addon in group.addons %}
+            {% include "modules/partials/module_row.html" with mod=addon %}
+          {% endfor %}
         {% empty %}
           <tr>
             <td colspan="8" class="px-5 py-8 text-center text-sm ui-text-muted">
@@ -129,4 +54,3 @@
     </table>
   </div>
 </div>
-{% include "includes/pagination.html" %}

@@ -1,0 +1,118 @@
+{% with latest=mod.latest_release outdated=mod.outdated_libraries_count monitored=mod.monitored_libraries_count %}
+  {% if mod.is_core %}
+  <tr class="module-core">
+{% else %}
+  <tr{% if group.core %} data-core-group="{{ group.core.pk }}"{% endif %}>
+{% endif %}
+    <td class="px-5 py-3{% if mod.parent_core_id %} module-child{% endif %}">
+      {% if mod.is_core %}
+        <button type="button" class="module-toggle" data-core-toggle="{{ mod.pk }}"
+                aria-expanded="true" aria-label="Módulos de {{ mod.name }}"{% if not group.addon_count %} disabled{% endif %}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/>
+          </svg>
+        </button>
+      {% endif %}
+      <a href="{% url 'modules:detail' mod.pk %}" class="font-semibold hover:underline ui-text-secondary">
+        {{ mod.name }}
+      </a>
+      <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs ui-text-muted">
+        <span class="font-mono">{{ mod.slug }}</span>
+        <span>&middot;</span>
+        <span>{{ mod.module_type.name }}</span>
+        {% if mod.is_core %}
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Core Base</span>
+          <span>{{ group.addon_count }}{% if group.addon_count != group.total_addon_count %} de {{ group.total_addon_count }}{% endif %} módulo{{ group.total_addon_count|pluralize:"s" }}</span>
+        {% endif %}
+      </div>
+      {% if not mod.is_core and mod.depends_on.all %}
+        <small class="ui-text-muted">Requer: {% for dep in mod.depends_on.all %}{{ dep.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</small>
+      {% endif %}
+    </td>
+    <td class="px-5 py-3 whitespace-nowrap">
+      <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-info">{{ mod.platform.name }}</span>
+    </td>
+    <td class="px-5 py-3 text-xs whitespace-nowrap">
+      {% if mod.is_core %}
+        — (Raiz)
+      {% elif mod.parent_core %}
+        <a href="{% url 'modules:detail' mod.parent_core_id %}" class="font-medium hover:underline">
+          {{ mod.parent_core.name }}
+        </a>
+      {% else %}
+        <span class="ui-text-muted">—</span>
+      {% endif %}
+    </td>
+    <td class="px-5 py-3 whitespace-nowrap">
+      {% if latest %}
+        <div class="flex items-center gap-1.5">
+          <span class="font-mono text-xs font-bold">v{{ latest.version }}</span>
+          <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase {% if latest.channel == 'stable' %}ui-badge-active{% elif latest.channel == 'rc' %}ui-badge-warning{% else %}ui-badge-info{% endif %}">
+            {{ latest.channel }}
+          </span>
+        </div>
+      {% elif mod.declared_version %}
+        <span class="font-mono text-xs font-bold">v{{ mod.declared_version }}</span>
+        <span class="rounded-full px-2 py-0.5 text-[10px] ui-badge-info">Declarada</span>
+        {% with core_release=group.core.latest_release %}
+          {% if core_release %}
+            <div class="text-xs ui-text-muted">via Core v{{ core_release.version }}</div>
+          {% endif %}
+        {% endwith %}
+      {% else %}
+        <span class="rounded-full px-2.5 py-0.5 text-xs font-medium ui-badge-muted">Sem release</span>
+      {% endif %}
+    </td>
+    <td class="px-5 py-3 whitespace-nowrap text-xs">
+      {% if mod.repository_url %}
+        <a
+          href="{{ mod.repository_url }}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1 font-medium hover:underline ui-text-secondary"
+          title="Abrir repositório externo"
+        >
+          <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+          </svg>
+          <span>Git</span>
+        </a>
+      {% else %}
+        <span class="ui-text-muted">—</span>
+      {% endif %}
+    </td>
+    <td class="px-5 py-3 whitespace-nowrap">
+      {% if outdated > 0 %}
+        <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">
+          {{ outdated }} desatualizada{% if outdated != 1 %}s{% endif %}
+        </span>
+      {% elif monitored > 0 %}
+        <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">
+          Em dia
+        </span>
+      {% else %}
+        <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">
+          Em dia
+        </span>
+      {% endif %}
+    </td>
+    <td class="px-5 py-3 whitespace-nowrap">
+      {% if mod.idle %}
+        <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Inativo</span>
+      {% else %}
+        <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Ativo</span>
+      {% endif %}
+    </td>
+    <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">
+      <a href="{% url 'modules:detail' mod.pk %}" class="text-xs font-semibold hover:underline ui-text-accent">Detalhes</a>
+      <a href="{% url 'modules:update' mod.pk %}" class="text-xs font-semibold hover:underline ui-text-secondary">Editar</a>
+      <form method="post" action="{% url 'modules:toggle_idle' mod.pk %}" class="inline">
+        {% csrf_token %}
+        <button type="submit" class="text-xs font-semibold hover:underline ui-text-muted">
+          {% if mod.idle %}Reativar{% else %}Inativar{% endif %}
+        </button>
+      </form>
+      <a href="{% url 'modules:delete' mod.pk %}" class="text-xs font-semibold hover:underline ui-text-danger">Excluir</a>
+    </td>
+  </tr>
+{% endwith %}
