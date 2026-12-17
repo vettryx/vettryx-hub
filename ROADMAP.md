@@ -164,3 +164,7 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 ### `v1.2.1` — Markdown compartilhado
 
 - [x] Adotar os filtros e estilos de Markdown do `vettryx-ui-core` v1.1.0.
+
+### `v1.3.0` — PWA White-Label
+
+- [x] Atualizar o UI Core para v1.4.0 e ativar o PWA com página offline no Hub.
