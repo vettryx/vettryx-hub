@@ -32,6 +32,7 @@ from licenses.models import LicenseModulePermission
 from modules.models import Module, ModuleAuditEvent
 from modules.services import apply_module_metadata, parse_json_payload, record_module_event
 from rest_framework import status
+from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -85,7 +86,10 @@ class ReleaseCheckAPIView(APIView):
 
     @staticmethod
     def _validate_query_params(request):
-        module_slug = (request.query_params.get("module") or "").strip().lower()
+        module_slug = (
+            request.query_params.get("module", "").strip()
+            or request.query_params.get("module_slug", "").strip()
+        ).lower()
         current_version = (request.query_params.get("current_version") or "").strip()
         channel = (request.query_params.get("channel") or Release.Channel.STABLE).strip().lower()
 
@@ -172,6 +176,19 @@ class ReleaseCheckAPIView(APIView):
         )
 
 
+class ReleaseDownloadNegotiation(DefaultContentNegotiation):
+    def get_accept_list(self, request):
+        # FileResponse envia o pacote diretamente. O DRF só renderiza os erros.
+        accepted = super().get_accept_list(request)
+        for media_type in accepted:
+            if media_type.partition(";")[0].strip().lower() in (
+                "application/zip",
+                "application/octet-stream",
+            ):
+                return ["application/json"]
+        return accepted
+
+
 class ReleaseDownloadAPIView(APIView):
     """
     Endpoint: GET /api/v1/releases/<int:pk>/download/
@@ -179,6 +196,7 @@ class ReleaseDownloadAPIView(APIView):
     """
 
     throttle_classes = [ReleasesAPIRateThrottle]
+    content_negotiation_class = ReleaseDownloadNegotiation
 
     def get(self, request, pk, *args, **kwargs):
         release = (
@@ -222,6 +240,7 @@ class ReleaseDownloadAPIView(APIView):
             file_handle,
             as_attachment=True,
             filename=release.download_filename,
+            content_type="application/zip" if release.download_filename.endswith(".zip") else None,
         )
         response["X-Package-SHA256"] = release.sha256
         return response

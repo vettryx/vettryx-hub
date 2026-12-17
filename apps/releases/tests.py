@@ -236,6 +236,32 @@ class ReleaseAutoUpdateAPITests(TempMediaMixin, APITestCase):
         self.assertIsNone(response.data["latest_version"])
         self.assertIsNone(response.data["download_url"])
 
+    def test_check_accepts_both_module_parameters(self):
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.license_allowed.api_key}")
+        params = {"current_version": "3.3.2", "channel": "stable"}
+        expected = self.client.get(self.check_url, {**params, "module": self.module.slug})
+        self.assertEqual(expected.status_code, status.HTTP_200_OK)
+        for query in (
+            {"module_slug": self.module.slug},
+            {"module": "", "module_slug": self.module.slug},
+            {"module": self.module.slug, "module_slug": "outro"},
+        ):
+            with self.subTest(query=query):
+                response = self.client.get(self.check_url, {**params, **query})
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertEqual(response.json(), expected.json())
+
+    def test_check_requires_nonempty_module(self):
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.license_allowed.api_key}")
+        for query in (
+            {},
+            {"current_version": "3.3.2"},
+            {"current_version": "3.3.2", "module": "", "module_slug": ""},
+        ):
+            with self.subTest(query=query):
+                response = self.client.get(self.check_url, query)
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_check_security_and_validation_errors(self):
         # 403 para licença sem permissão no módulo
         resp_403 = self.client.get(
@@ -289,6 +315,34 @@ class ReleaseAutoUpdateAPITests(TempMediaMixin, APITestCase):
         self.assertEqual(log.license_id, self.license_allowed.pk)
         self.assertEqual(log.ip_address, "203.0.113.42")
         self.assertEqual(log.user_agent, "VETTRYX-WP-Updater/1.2")
+
+    def test_download_accepts_package_media_types(self):
+        url = reverse("releases:api_download", args=[self.rel_1100.pk])
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.license_allowed.api_key}")
+        for accept in ("application/zip", "application/octet-stream", "*/*"):
+            with self.subTest(accept=accept):
+                response = self.client.get(url, HTTP_ACCEPT=accept)
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertEqual(response["Content-Type"], "application/zip")
+                self.assertTrue(response["Content-Disposition"].startswith("attachment;"))
+                self.assertEqual(response["X-Package-SHA256"], self.rel_1100.sha256)
+                self.assertEqual(b"".join(response.streaming_content), self.pkg_1100_bytes)
+
+    def test_download_returns_json_errors_for_zip_accept(self):
+        for release, license_obj, expected in (
+            (self.rel_1100, self.license_expired, status.HTTP_401_UNAUTHORIZED),
+            (self.rel_1100, self.license_denied, status.HTTP_403_FORBIDDEN),
+            (self.rel_draft, self.license_allowed, status.HTTP_404_NOT_FOUND),
+        ):
+            with self.subTest(expected=expected):
+                response = self.client.get(
+                    reverse("releases:api_download", args=[release.pk]),
+                    HTTP_AUTHORIZATION=f"Bearer {license_obj.api_key}",
+                    HTTP_ACCEPT="application/zip",
+                )
+                self.assertEqual(response.status_code, expected)
+                self.assertIn("detail", response.json())
+        self.assertFalse(ReleaseDownloadLog.objects.exists())
 
     def test_download_blocks_unpermitted_license_and_unpublished_release(self):
         # 403 sem permissão no módulo
