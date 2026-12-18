@@ -846,6 +846,39 @@ class ModuleModelTests(TestCase):
         self.assertContains(resp, "v1.5.0")
         self.assertContains(resp, "Via VETTRYX WP Core")
 
+    def test_child_sync_uses_parent_github_repository(self):
+        self.os_core.name = "VETTRYX Solutions"
+        self.os_core.repository_url = "https://github.com/vettryx/vettryx-solutions"
+        self.os_core.save()
+        child = Module.objects.create(
+            name="Clients", slug="clients", parent_core=self.os_core,
+            platform=self.platform_saas, module_type=self.addon_type,
+        )
+        self.client.force_login(User.objects.create_user(username="sync", is_staff=True))
+        for url in ("", "https://github.com/vettryx/clients", "https://example.org/clients"):
+            with self.subTest(url=url), patch("modules.services.requests.get") as get:
+                child.repository_url = url
+                child.save()
+                get.return_value.status_code = 200
+                get.return_value.headers = {}
+                get.return_value.json.side_effect = [{"name": "vettryx-solutions"}, [], []]
+                response = self.client.post(
+                    reverse("modules:sync_github", args=[child.pk]), follow=True
+                )
+                self.assertContains(response, "Via VETTRYX Solutions")
+                self.assertEqual(response.context["object"], child)
+                base = "https://api.github.com/repos/vettryx/vettryx-solutions"
+                self.assertEqual(
+                    [call.args[0].split("?")[0] for call in get.call_args_list],
+                    [base, base + "/releases", base + "/tags"],
+                )
+                child.refresh_from_db()
+                self.assertEqual(child.repository_url, url)
+        with patch("modules.services.requests.get") as get:
+            get.return_value.status_code = 403
+            self.assertFalse(sync_module_from_github(child)["ok"])
+            get.assert_called_once()
+
     def test_module_audit_events_recorded_and_rendered_in_history_tab(self):
         staff_user = User.objects.create_user(username="modules_staff", is_staff=True)
         self.client.force_login(staff_user)

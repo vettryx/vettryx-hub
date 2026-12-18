@@ -37,9 +37,12 @@
               </a>
             </span>
           {% endif %}
-          {% if object.repository_url %}
+          {% if github_parent %}
+            <span class="ui-text-muted">Via {{ github_parent.name }}</span>
+          {% endif %}
+          {% if github_url %}
             <a
-              href="{{ object.repository_url }}"
+              href="{{ github_url }}"
               target="_blank"
               rel="noopener noreferrer"
               class="inline-flex items-center gap-1 font-semibold hover:underline ui-text-secondary"
@@ -47,7 +50,7 @@
               <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
               </svg>
-              <span>{{ object.repository_url }}</span>
+              <span>{{ github_url }}</span>
             </a>
           {% endif %}
           {% if object.declared_version %}
@@ -300,6 +303,9 @@
     <div class="flex items-center justify-between">
       <div>
         <h3 class="text-base font-bold">Linha do Tempo de Releases</h3>
+        {% if github_parent %}
+          <span class="ui-text-muted">Via {{ github_parent.name }}</span>
+        {% endif %}
         <p class="text-xs ui-text-muted">Ordenada por SemVer da versão mais recente para a mais antiga.</p>
       </div>
       <a href="{% url 'releases_web:create' %}" class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-secondary">

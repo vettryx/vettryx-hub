@@ -34,6 +34,8 @@ from modules.forms import ModuleForm
 from modules.models import Module, ModuleAuditEvent
 from modules.services import (
     apply_module_metadata,
+    github_repository_url,
+    inherits_github_repository,
     parse_json_payload,
     record_module_event,
     sync_module_from_github,
@@ -201,7 +203,7 @@ class ModuleDetailView(CommonDetailView):
             rel.inherited_from = None
 
         combined_releases = list(own_releases)
-        can_inherit = bool(mod.parent_core_id and not (mod.repository_url or "").strip())
+        can_inherit = inherits_github_repository(mod)
         if can_inherit:
             own_versions = {rel.version for rel in own_releases}
             parent_releases = (
@@ -237,6 +239,10 @@ class ModuleDetailView(CommonDetailView):
                 "title": mod.name,
                 "latest_release": latest_rel,
                 "latest_release_inherited": latest_release_inherited,
+                "github_parent": mod.parent_core if can_inherit else None,
+                "github_url": (
+                    github_repository_url(mod.parent_core) if can_inherit else mod.repository_url
+                ),
                 "ordered_releases": ordered_releases,
                 "audit_events": list(mod.audit_events.all()[:AUDIT_EVENTS_LIMIT]),
                 "dependencies_list": mod.depends_on.filter(idle=False).select_related(
@@ -264,7 +270,7 @@ class ModuleSyncGitHubView(StaffRequiredMixin, View):
     """Sincroniza metadados e histórico completo de releases diretamente via API do GitHub."""
 
     def post(self, request, pk, *args, **kwargs):
-        module = get_object_or_404(Module, pk=pk)
+        module = get_object_or_404(Module.objects.select_related("parent_core"), pk=pk)
         result = sync_module_from_github(module, actor=request.user.get_username())
         if result["ok"]:
             messages.success(request, result["message"])

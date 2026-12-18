@@ -218,6 +218,26 @@ def extract_github_owner_repo(repository_url: str) -> tuple[str, str] | None:
     return owner, repo
 
 
+INTERNAL_REPOS = {"clients", "services", "materials", "rooms", "orders"}
+
+
+def github_repository_url(module: Module) -> str:
+    url = (module.repository_url or "").strip()
+    if not url and module.slug:
+        slug = "vettryx-solutions" if module.slug == "vettryx-os-core" else module.slug
+        return f"https://github.com/vettryx/{slug}"
+    return url
+
+
+def inherits_github_repository(module: Module) -> bool:
+    if not module.parent_core_id:
+        return False
+    own = extract_github_owner_repo((module.repository_url or "").lower())
+    if not own or (own[0] == "vettryx" and own[1] in INTERNAL_REPOS):
+        return True
+    return own == extract_github_owner_repo(github_repository_url(module.parent_core).lower())
+
+
 def _build_github_headers() -> dict[str, str]:
     headers = {
         "Accept": "application/vnd.github+json",
@@ -638,6 +658,8 @@ def _propagate_github_sync_to_children(module: Module, *, actor: str) -> int:
     children_synced = 0
     child_addons = module.addons.filter(idle=False).exclude(repository_url="")
     for addon in child_addons:
+        if inherits_github_repository(addon):
+            continue
         child_res = sync_module_from_github(addon, actor=actor, propagate_children=False)
         if child_res.get("ok"):
             children_synced += 1
@@ -678,9 +700,11 @@ def sync_module_from_github(
     e tags SemVer de forma idempotente, registra evento em ModuleAuditEvent e propaga
     para addons filhos com repositório próprio.
     """
-    target_url = (module.repository_url or "").strip() or (
-        f"https://github.com/vettryx/{module.slug}" if module.slug else ""
-    )
+    if inherits_github_repository(module):
+        # As releases ficam no pai. Uma ação no filho não deve sincronizar os irmãos.
+        module = module.parent_core
+        propagate_children = False
+    target_url = github_repository_url(module)
     owner_repo = extract_github_owner_repo(target_url)
     if owner_repo is None:
         return _fail_github_sync(
