@@ -30,7 +30,7 @@ from rest_framework import status
 
 from modules.forms import ModuleForm
 from modules.models import Module, ModuleAuditEvent
-from modules.services import sync_module_from_github
+from modules.services import apply_module_metadata, sync_module_from_github
 
 User = get_user_model()
 
@@ -486,6 +486,62 @@ class ModuleModelTests(TestCase):
         self.assertFalse(result["ok"])
         self.assertIn("Tempo limite", result["message"])
         get.assert_called_once()
+
+    def test_metadata_detects_ui_core_and_displays_dependent(self):
+        ui_core = Module.objects.create(
+            name="UI Core",
+            slug="vettryx-ui-core",
+            platform=self.platform_saas,
+            module_type=self.core_type,
+        )
+        existing = Module.objects.create(
+            name="Base", slug="base", platform=self.platform_saas, module_type=self.core_type,
+        )
+        self.os_core.depends_on.add(existing)
+        token = f"ci-meta-{ui_core.pk}"
+        payload = {
+            "module_slug": self.os_core.slug,
+            "dependencies_health": [
+                {"name": "vettryx-ui-core", "current": "1.5.1"},
+                {"name": self.os_core.slug},
+                {"name": self.wp_core.slug},
+                {"name": "pacote-externo"},
+            ],
+        }
+        with override_settings(VETTRYX_CI_PUBLISH_TOKEN=token):
+            for _ in range(2):
+                response = self.client.post(
+                    reverse("modules_api:api_sync_metadata"),
+                    data=json.dumps(payload),
+                    content_type="application/json",
+                    HTTP_AUTHORIZATION=f"Bearer {token}",
+                )
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertCountEqual(self.os_core.depends_on.all(), [existing, ui_core])
+
+        self.client.force_login(User.objects.create_user(username="deps", is_staff=True))
+        detail = self.client.get(reverse("modules:detail", args=[ui_core.pk]))
+        self.assertContains(detail, "Dependentes")
+        self.assertContains(detail, self.os_core.name)
+        self.assertEqual(list(detail.context["dependents_required_by"]), [self.os_core])
+
+    def test_metadata_merges_normalized_and_explicit_dependencies(self):
+        addon = Module.objects.create(
+            name="Addon", slug="addon", platform=self.platform_saas,
+            module_type=self.addon_type, parent_core=self.os_core,
+        )
+        package = Module.objects.create(
+            name="UI Core", slug="vettryx-ui-core", platform=self.platform_saas,
+            module_type=self.core_type,
+        )
+        health = [{"name": " VETTRYX_UI_CORE "}]
+        for explicit in ([self.os_core.slug], []):
+            changed, error = apply_module_metadata(
+                addon, dependencies_health=health, depends_on_slugs=explicit,
+            )
+            self.assertTrue(changed)
+            self.assertIsNone(error)
+            self.assertCountEqual(addon.depends_on.all(), [package, self.os_core])
 
     def test_module_metadata_sync_api_endpoint(self):
         ci_token = f"ci-meta-{self.wp_core.pk}-token"

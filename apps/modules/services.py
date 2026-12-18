@@ -140,6 +140,18 @@ def _resolve_depends_on_modules(
     return resolved_deps, None
 
 
+def _detect_dependency_ids(module: Module) -> set[int]:
+    """Identifica pacotes da auditoria que são módulos ativos da mesma plataforma."""
+    slugs = {
+        item["name"].strip().lower().replace("_", "-") for item in module.dependencies_health
+    }
+    return set(
+        Module.objects.filter(platform_id=module.platform_id, idle=False, slug__in=slugs)
+        .exclude(pk=module.pk)
+        .values_list("pk", flat=True)
+    )
+
+
 class ModuleMetadata(TypedDict, total=False):
     declared_version: str | None
     repository_url: str | None
@@ -184,8 +196,10 @@ def apply_module_metadata(
         module.tech_stack = normalize_tech_stack(tech_stack)
         update_fields.append("tech_stack")
 
+    dependency_ids: set[int] = set()
     if dependencies_health is not None:
         module.dependencies_health = normalize_dependencies_health(dependencies_health)
+        dependency_ids = _detect_dependency_ids(module)
         update_fields.append("dependencies_health")
 
     resolved_deps: list[Module] | None = None
@@ -198,8 +212,9 @@ def apply_module_metadata(
         module.metadata_synced_at = timezone.now()
         update_fields.append("metadata_synced_at")
         module.save(update_fields=update_fields)
-        if resolved_deps is not None:
-            module.depends_on.set(resolved_deps)
+        dependency_ids.update(dep.pk for dep in resolved_deps or [])
+        if dependency_ids:
+            module.depends_on.add(*dependency_ids)
         return True, None
 
     return False, None
