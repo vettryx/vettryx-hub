@@ -10,6 +10,10 @@ Histórico oficial da série ativa (`1.x.x`) da **VETTRYX Hub**.
 
 Nenhuma alteração pendente de publicação.
 
+## [1.4.1] - 2026-12-18
+
+- Atualiza vettryx-ui-core para v1.5.1.
+
 ## [1.4.0] - 2026-12-17 — Painel BI personalizável
 
 > Cada usuário da equipe pode organizar seus gráficos e exportar os dados de um segmento.
