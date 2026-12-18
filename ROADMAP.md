@@ -138,6 +138,7 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 
 - [x] Evoluir model `Module` com `repository_url`, `depends_on`, `tech_stack`, `dependencies_health`, `metadata_synced_at`, validações de grafo, properties (`latest_release`, `outdated_libraries_count`) e migrations (schema + data)
 - [x] Enriquecer listagem de módulos (`/modules/`) e criar página central de Overview (`/modules/<pk>/`) com grafo de dependências, saúde das bibliotecas e linha do tempo de releases
+- [x] Limitar a espera pelo GitHub na sincronização e informar falhas após redirecionamento
 - [x] Herdar o GitHub e as releases do core para módulos internos sem repositório próprio
 - [x] Automatizar sincronização de metadados no CI/CD (`ReleasePublishAPIView`, `POST /api/v1/modules/sync-metadata/`, `publish-release.yml`) e sync sob demanda via GitHub API (`POST /modules/<pk>/sync-github/`)
 - [x] Criar endpoint analítico `GET /api/dashboard/metrics/` e gráficos de uso no Dashboard com Chart.js local (`static/vendor/chartjs/chart.umd.min.js`) compatíveis com Light/Dark

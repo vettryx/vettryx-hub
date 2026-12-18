@@ -14,7 +14,10 @@ from __future__ import annotations
 import json
 import logging
 import re
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar
 from datetime import UTC
+from time import monotonic
 from typing import Any, TypedDict, Unpack
 from urllib.parse import urlparse
 
@@ -31,8 +34,10 @@ from modules.models import Module, ModuleAuditEvent
 logger = logging.getLogger(__name__)
 
 GITHUB_API_BASE = "https://api.github.com"
-GITHUB_API_TIMEOUT_SECONDS = 8
-GITHUB_DOWNLOAD_TIMEOUT_SECONDS = 15
+GITHUB_TIMEOUT = (5, 10)
+GITHUB_SYNC_SECONDS = 20
+_github_deadline: ContextVar[float | None] = ContextVar("github_deadline", default=None)
+_github_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="github")
 GITHUB_RELEASES_PER_PAGE = 100
 GITHUB_MAX_RELEASE_PAGES = 50
 HTTP_OK = 200
@@ -276,15 +281,34 @@ def _parse_github_datetime(raw_value: Any):
     return parsed
 
 
-def _fetch_github_json(url: str, headers: dict[str, str]) -> tuple[int | None, dict | None]:
+def _remaining_sync_seconds() -> float:
+    deadline = _github_deadline.get()
+    remaining = deadline - monotonic() if deadline is not None else GITHUB_SYNC_SECONDS
+    if remaining <= 0:
+        raise requests.Timeout
+    return remaining
+
+
+def _github_get(url: str, headers: dict[str, str]) -> requests.Response:
+    # O timeout de leitura mede inatividade, não a duração total de um download.
+    # Apenas o GET roda fora da thread da view, sem acesso ao ORM ou ao storage.
+    remaining = _remaining_sync_seconds()
+    future = _github_pool.submit(
+        requests.get, url, headers=headers, timeout=GITHUB_TIMEOUT, allow_redirects=True
+    )
     try:
-        resp = requests.get(url, headers=headers, timeout=GITHUB_API_TIMEOUT_SECONDS)
-        if resp.status_code != HTTP_OK:
-            return resp.status_code, None
-        data = resp.json()
-        return (HTTP_OK, data) if isinstance(data, dict) else (HTTP_OK, None)
-    except (requests.RequestException, ValueError):
-        return None, None
+        return future.result(timeout=remaining)
+    except TimeoutError as exc:
+        future.cancel()
+        raise requests.Timeout from exc
+
+
+def _fetch_github_json(url: str, headers: dict[str, str]) -> tuple[int, dict | None]:
+    resp = _github_get(url, headers)
+    if resp.status_code != HTTP_OK:
+        return resp.status_code, None
+    data = resp.json()
+    return (HTTP_OK, data) if isinstance(data, dict) else (HTTP_OK, None)
 
 
 def _fetch_github_paginated_list(
@@ -299,10 +323,7 @@ def _fetch_github_paginated_list(
     for _ in range(max_pages):
         if not next_url:
             break
-        try:
-            resp = requests.get(next_url, headers=headers, timeout=GITHUB_API_TIMEOUT_SECONDS)
-        except requests.RequestException:
-            break
+        resp = _github_get(next_url, headers)
         if resp.status_code != HTTP_OK:
             break
         try:
@@ -423,17 +444,9 @@ def _download_github_release_artifact(
         req_headers = (
             {**headers, "Accept": "application/octet-stream"} if is_api_asset else dict(headers)
         )
-        try:
-            pkg_resp = requests.get(
-                url,
-                headers=req_headers,
-                timeout=GITHUB_DOWNLOAD_TIMEOUT_SECONDS,
-                allow_redirects=True,
-            )
-            if pkg_resp.status_code == HTTP_OK and pkg_resp.content:
-                return pkg_resp.content, filename
-        except requests.RequestException:
-            continue
+        pkg_resp = _github_get(url, req_headers)
+        if pkg_resp.status_code == HTTP_OK and pkg_resp.content:
+            return pkg_resp.content, filename
 
     logger.warning(
         "Falha ao baixar artefato da release %s v%s no GitHub; gravando registro histórico sem pacote.",
@@ -563,8 +576,11 @@ def _sync_github_releases(
     failed_count = 0
 
     for rel_data in combined:
+        _remaining_sync_seconds()
         try:
             version, outcome = _sync_single_github_release(module, rel_data, headers)
+        except requests.RequestException:
+            raise
         except Exception as exc:
             failed_count += 1
             logger.warning(
@@ -660,7 +676,7 @@ def _propagate_github_sync_to_children(module: Module, *, actor: str) -> int:
     for addon in child_addons:
         if inherits_github_repository(addon):
             continue
-        child_res = sync_module_from_github(addon, actor=actor, propagate_children=False)
+        child_res = _sync_module_from_github(addon, actor=actor, propagate_children=False)
         if child_res.get("ok"):
             children_synced += 1
     return children_synced
@@ -695,6 +711,24 @@ def sync_module_from_github(
     actor: str = "Sistema",
     propagate_children: bool = True,
 ) -> dict[str, Any]:
+    token = _github_deadline.set(monotonic() + GITHUB_SYNC_SECONDS)
+    try:
+        return _sync_module_from_github(module, actor=actor, propagate_children=propagate_children)
+    except requests.Timeout:
+        message = "Tempo limite de comunicação com o GitHub excedido. Tente novamente em instantes."
+    except requests.RequestException:
+        message = "Falha de conexão com a API do GitHub. Tente novamente em instantes."
+    finally:
+        _github_deadline.reset(token)
+    return _fail_github_sync(module, message, actor=actor)
+
+
+def _sync_module_from_github(
+    module: Module,
+    *,
+    actor: str = "Sistema",
+    propagate_children: bool = True,
+) -> dict[str, Any]:
     """
     Sincroniza metadados do repositório GitHub, importa/atualiza todas as releases
     e tags SemVer de forma idempotente, registra evento em ModuleAuditEvent e propaga
@@ -716,12 +750,6 @@ def sync_module_from_github(
     owner, repo = owner_repo
     headers = _build_github_headers()
     status_code, repo_data = _fetch_github_json(f"{GITHUB_API_BASE}/repos/{owner}/{repo}", headers)
-    if status_code is None:
-        return _fail_github_sync(
-            module,
-            "Falha de conexão com a API do GitHub. Tente novamente em instantes.",
-            actor=actor,
-        )
     if status_code != HTTP_OK or not repo_data:
         return _fail_github_sync(
             module,

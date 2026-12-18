@@ -13,8 +13,10 @@ import json
 import tempfile
 from unittest.mock import MagicMock, patch
 
+import requests
 from common.models import AuxModuleType, AuxPlatform
 from django.apps import apps as django_apps
+from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -443,6 +445,47 @@ class ModuleModelTests(TestCase):
         self.wp_core.refresh_from_db()
         self.assertIsNotNone(self.wp_core.metadata_synced_at)
         self.assertTrue(Release.objects.filter(module=self.wp_core, version="2.1.0").exists())
+
+    def test_github_sync_redirects_with_error_on_network_or_unexpected_failure(self):
+        self.client.force_login(User.objects.create_user(username="sync_error", is_staff=True))
+        url = reverse("modules:sync_github", args=[self.wp_core.pk])
+        detail = reverse("modules:detail", args=[self.wp_core.pk])
+        repo = MagicMock(status_code=200)
+        repo.json.return_value = {"name": "wp-core"}
+        releases = MagicMock(status_code=200, headers={})
+        releases.json.return_value = [{"tag_name": "v1.0.0", "zipball_url": "https://api.github.com/zip"}]
+        tags = MagicMock(status_code=200, headers={})
+        tags.json.return_value = []
+        for responses, expected in (
+            ([requests.Timeout()], "Tempo limite"),
+            ([repo, requests.ConnectionError()], "Falha de conexão"),
+            ([repo, releases, tags, requests.ReadTimeout()], "Tempo limite"),
+            ([RuntimeError("interno")], "Não foi possível"),
+        ):
+            with self.subTest(expected=expected), patch(
+                "modules.services.requests.get", side_effect=responses
+            ) as get:
+                response = self.client.post(url, follow=True)
+                self.assertEqual(response.redirect_chain, [(detail, 302)])
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                notice, = messages.get_messages(response.wsgi_request)
+                self.assertEqual(notice.level, messages.ERROR)
+                self.assertIn(expected, str(notice))
+                self.assertEqual(get.call_count, len(responses))
+                for call in get.call_args_list:
+                    self.assertEqual(call.kwargs["timeout"], (5, 10))
+
+    def test_github_sync_stops_when_total_deadline_expires(self):
+        with (
+            patch("modules.services.monotonic", side_effect=[0, 1, 21]),
+            patch("modules.services.requests.get") as get,
+        ):
+            get.return_value.status_code = 200
+            get.return_value.json.return_value = {"name": "wp-core"}
+            result = sync_module_from_github(self.wp_core)
+        self.assertFalse(result["ok"])
+        self.assertIn("Tempo limite", result["message"])
+        get.assert_called_once()
 
     def test_module_metadata_sync_api_endpoint(self):
         ci_token = f"ci-meta-{self.wp_core.pk}-token"

@@ -271,11 +271,13 @@ class ModuleSyncGitHubView(StaffRequiredMixin, View):
 
     def post(self, request, pk, *args, **kwargs):
         module = get_object_or_404(Module.objects.select_related("parent_core"), pk=pk)
-        result = sync_module_from_github(module, actor=request.user.get_username())
-        if result["ok"]:
-            messages.success(request, result["message"])
+        try:
+            result = sync_module_from_github(module, actor=request.user.get_username())
+        except Exception:
+            messages.error(request, "Não foi possível sincronizar com o GitHub. Tente novamente.")
         else:
-            messages.error(request, result["message"])
+            notify = messages.success if result["ok"] else messages.error
+            notify(request, result["message"])
         return redirect("modules:detail", pk=module.pk)
 
 
