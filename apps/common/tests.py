@@ -600,6 +600,19 @@ class PlatformChangelogAndWhatsNewTests(TestCase):
     def setUp(self):
         self.staff_user = User.objects.create_user(username="changelog_staff", is_staff=True)
 
+    def test_compact_release_uses_first_note_as_summary(self):
+        releases = parse_changelog_markdown(
+            "## [1.4.3] - 2026-12-21\n\n- Atualiza UI Core.\n- Segunda nota."
+        )
+        (release,) = releases
+        self.assertEqual(release["title"], "Atualização de dependências")
+        self.assertEqual(release["summary"], "Atualiza UI Core.")
+        self.assertEqual(release["notes"][0], {"category": "Melhoria", "text": release["summary"]})
+        self.assertEqual(len(release["notes"]), 2)
+
+    def test_compact_release_requires_date(self):
+        self.assertEqual(parse_changelog_markdown("## [1.4.3]\n- Sem data."), [])
+
     def test_platform_releases_are_valid_descending_semver_and_synced_with_pyproject(self):
         self.assertGreaterEqual(len(PLATFORM_RELEASES), 10)
 

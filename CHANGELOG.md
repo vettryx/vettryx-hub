@@ -8,7 +8,7 @@ Histórico oficial da série ativa (`1.x.x`) da **VETTRYX Hub**.
 
 ## [Unreleased]
 
-Nenhuma alteração pendente de publicação.
+- Atualiza o vettryx-ui-core para v1.7.1 e corrige a leitura das versões publicadas pelo CI.
 
 ## [1.4.3] - 2026-12-21
 

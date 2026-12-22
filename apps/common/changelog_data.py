@@ -38,7 +38,7 @@ ALLOWED_NOTE_CATEGORIES = (
 )
 
 _RELEASE_HEADING_RE = re.compile(
-    r"^##\s+\[(?P<version>[^\]]+)\]\s+-\s+(?P<date>\d{4}-\d{2}-\d{2})\s+—\s+(?P<title>.+?)\s*$"
+    r"^##\s+\[(?P<version>[^\]]+)\]\s+-\s+(?P<date>\d{4}-\d{2}-\d{2})(?:\s+—\s+(?P<title>.+?))?\s*$"
 )
 _CATEGORY_HEADING_RE = re.compile(r"^###\s+(?P<category>.+?)\s*$")
 _STABLE_MIN_MAJOR = 1
@@ -62,9 +62,11 @@ def parse_changelog_markdown(content: str) -> list[dict[str, Any]]:
 
         heading = _RELEASE_HEADING_RE.match(line)
         if heading:
+            # O workflow update-ui-core gera apenas versão, data e uma lista de notas.
+            compact = heading.group("title") is None
             current = {
                 "version": heading.group("version").strip().lstrip("vV"),
-                "title": heading.group("title").strip(),
+                "title": heading.group("title") or "Atualização de dependências",
                 "channel": "",
                 "released_at": heading.group("date"),
                 "summary": "",
@@ -72,7 +74,7 @@ def parse_changelog_markdown(content: str) -> list[dict[str, Any]]:
             }
             current["channel"] = _channel_for_version(current["version"])
             releases.append(current)
-            category = None
+            category = "Melhoria" if compact else None
             continue
 
         if current is None:
@@ -89,6 +91,8 @@ def parse_changelog_markdown(content: str) -> list[dict[str, Any]]:
             continue
 
         if line.startswith("- ") and category:
+            if compact and not current["summary"]:
+                current["summary"] = line[2:].strip()
             current["notes"].append({"category": category, "text": line[2:].strip()})
 
     return releases

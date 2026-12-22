@@ -179,3 +179,4 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 ### `v1.4.0` — Painel BI personalizável
 
 - [x] Integrar o painel BI do UI Core v1.5.0 com preferências por usuário, detalhamento e CSV.
+- [x] Integrar o UI Core v1.7.1 e reconhecer as versões compactas geradas pelo CI no changelog.
