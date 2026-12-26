@@ -1850,7 +1850,7 @@ zstd = ["backports-zstd (>=1.0.0) ; python_version < \"3.14\""]
 
 [[package]]
 name = "vettryx-ui-core"
-version = "1.9.2"
+version = "1.10.0"
 description = "Pacote oficial de UI, Design System e White-Label da VETTRYX Tech para aplicações Django."
 optional = false
 python-versions = ">=3.13,<4.0"
@@ -1862,11 +1862,14 @@ develop = false
 django = ">=5.2,<7.0"
 pillow = ">=11.0"
 
+[package.extras]
+push = ["pywebpush (>=2,<3)"]
+
 [package.source]
 type = "git"
 url = "https://github.com/vettryx/vettryx-ui-core.git"
-reference = "v1.9.2"
-resolved_reference = "b1bb37d257b3f1c96487cdcbb47c9cb1b500b414"
+reference = "v1.10.0"
+resolved_reference = "c6452c151caa26026c0fd70b901b954d9d17afc0"
 
 [[package]]
 name = "webauthn"
@@ -1905,4 +1908,4 @@ brotli = ["brotli"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.14,<4.0"
-content-hash = "9f3e76ca541053f36d7404427d4ddd40024243cbd912bb4c71648bc5a19daa49"
+content-hash = "bb12caa461d1c1425b3a2f6e6e5ae1bacbae643075d6bf06c6ac85e06698e1ce"
