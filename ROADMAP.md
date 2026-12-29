@@ -149,6 +149,7 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 
 - [x] Adicionar `vettryx-ui-core` (`v1.0.0`) às dependências, registrar `vettryx_ui_core` em `settings.py` / `urls.py` e criar data migration preservando o `BrandTheme` de produção
 - [x] Refatorar `templates/base.html`, telas de autenticação (`two_factor` / `registration`) e `templates/portal/base_portal.html` para reutilizar os shells e includes do `vettryx_ui_core`
+- [x] Alinhar os indicadores, as ações rápidas e as notas de atualização ao vettryx-ui-core v1.10.6.
 - [x] Migrar painel, portal e perfil para o vettryx-ui-core v1.10.5 e retirar o CSS residual do Hub.
 - [x] Remover CSS/JS duplicados em `static/` mantendo apenas `static/css/hub.css` e `static/js/hub-ui.js` exclusivos da Hub, alinhando `templates/clients/form.html` aos contratos da `v1.0.0`
 - [x] Validar testes, auditoria de templates (zero inline), migrations e linter

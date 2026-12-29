@@ -4,50 +4,50 @@
 <div class="vtx-grid">
   <!-- KPIs -->
   <div class="vtx-grid vtx-grid-4">
-    <a href="{% url 'clients:list' %}?idle=False" class="vtx-card vtx-card-body">
-      <p class="vtx-help-text">Clientes Ativos</p>
-      <p>{{ kpis.active_clients }}</p>
+    <a href="{% url 'clients:list' %}?idle=False" class="vx-kpi">
+      <span class="vx-kpi-title">Clientes Ativos</span>
+      <span class="vx-kpi-value">{{ kpis.active_clients }}</span>
     </a>
 
-    <a href="{% url 'licenses_web:list' %}?status=active" class="vtx-card vtx-card-body">
-      <p class="vtx-help-text">Licenças Ativas</p>
-      <p>{{ kpis.active_licenses }}</p>
+    <a href="{% url 'licenses_web:list' %}?status=active" class="vx-kpi">
+      <span class="vx-kpi-title">Licenças Ativas</span>
+      <span class="vx-kpi-value">{{ kpis.active_licenses }}</span>
     </a>
 
-    <a href="{% url 'licenses_web:list' %}?order_by=-last_seen_at" class="vtx-card vtx-card-body">
-      <p class="vtx-help-text">Instâncias Online (24h)</p>
-      <p>{{ kpis.online_instances }}</p>
+    <a href="{% url 'licenses_web:list' %}?order_by=-last_seen_at" class="vx-kpi">
+      <span class="vx-kpi-title">Instâncias Online (24h)</span>
+      <span class="vx-kpi-value">{{ kpis.online_instances }}</span>
     </a>
 
-    <a href="{% url 'licenses_web:list' %}?status=active" class="vtx-card vtx-card-body">
-      <p class="vtx-help-text">Expirando em 30d</p>
-      <p class="vx-badge vx-badge--warn">{{ kpis.expiring_licenses }}</p>
+    <a href="{% url 'licenses_web:list' %}?status=active" class="vx-kpi">
+      <span class="vx-kpi-title">Expirando em 30d</span>
+      <span class="vx-kpi-value">{{ kpis.expiring_licenses }}</span>
     </a>
 
-    <a href="{% url 'modules:list' %}?idle=False" class="vtx-card vtx-card-body">
-      <p class="vtx-help-text">Módulos Ativos</p>
-      <p>{{ kpis.active_modules }}</p>
+    <a href="{% url 'modules:list' %}?idle=False" class="vx-kpi">
+      <span class="vx-kpi-title">Módulos Ativos</span>
+      <span class="vx-kpi-value">{{ kpis.active_modules }}</span>
     </a>
 
-    <a href="{% url 'releases_web:list' %}?status=published" class="vtx-card vtx-card-body">
-      <p class="vtx-help-text">Releases Publicadas</p>
-      <p>{{ kpis.published_releases }}</p>
+    <a href="{% url 'releases_web:list' %}?status=published" class="vx-kpi">
+      <span class="vx-kpi-title">Releases Publicadas</span>
+      <span class="vx-kpi-value">{{ kpis.published_releases }}</span>
     </a>
 
-    <a href="{% url 'telemetry_web:list' %}?level=ERR" class="vtx-card vtx-card-body">
-      <p class="vtx-help-text">Erros (24h)</p>
-      <p class="vtx-error-text">{{ kpis.telemetry_errors_24h }}</p>
+    <a href="{% url 'telemetry_web:list' %}?level=ERR" class="vx-kpi">
+      <span class="vx-kpi-title">Erros (24h)</span>
+      <span class="vx-kpi-value">{{ kpis.telemetry_errors_24h }}</span>
     </a>
   </div>
 
   <!-- Ações Rápidas -->
-  <div class="vtx-actions-row">
-    <a href="{% url 'clients:create' %}" class="vx-btn vx-btn--primary">+ Novo Cliente</a>
+  <nav class="vx-filter-bar" aria-label="Ações rápidas">
+    <a href="{% url 'clients:create' %}" class="vx-btn vx-btn--secondary">+ Novo Cliente</a>
     <a href="{% url 'licenses_web:create' %}" class="vx-btn vx-btn--secondary">+ Nova Licença</a>
     <a href="{% url 'releases_web:create' %}" class="vx-btn vx-btn--secondary">+ Nova Release</a>
-    <a href="{% url 'modules:create' %}" class="vx-btn vx-btn--ghost">+ Novo Módulo</a>
-    <a href="{% url 'vettryx_ui:theme_settings' %}" class="vx-btn vx-btn--ghost">Personalizar Marca</a>
-  </div>
+    <a href="{% url 'modules:create' %}" class="vx-btn vx-btn--secondary">+ Novo Módulo</a>
+    <a href="{% url 'vettryx_ui:theme_settings' %}" class="vx-btn vx-btn--secondary">Personalizar Marca</a>
+  </nav>
 
   {% url 'common:api_dashboard_metrics' as metrics_url %}
   {% url 'common:api_dashboard_drilldown' as drilldown_url %}

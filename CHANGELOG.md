@@ -10,6 +10,11 @@ Histórico oficial da série ativa (`1.x.x`) da **VETTRYX Hub**.
 
 - Atualiza o vettryx-ui-core para v1.7.1 e corrige a leitura das versões publicadas pelo CI.
 
+## [1.4.18] - 2026-12-29
+
+- Uniformiza os indicadores e as ações rápidas do dashboard com o vettryx-ui-core v1.10.6.
+- Aproxima a categoria do texto de cada nota e destaca a versão atual no histórico.
+
 ## [1.4.17] - 2026-12-29
 
 - Atualiza vettryx-ui-core para v1.10.6.

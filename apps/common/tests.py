@@ -286,6 +286,11 @@ class WebUIAuthThemeAndOrderingTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertContains(response, reverse("common:theme_css"))
         self.assertEqual(response.context["kpis"]["active_clients"], 2)
+        for component in ("vx-kpi", "vx-kpi-title", "vx-kpi-value"):
+            self.assertContains(response, f'class="{component}"', count=7)
+        actions = response.content.decode().split('aria-label="Ações rápidas">', 1)[1].split("</nav>", 1)[0]
+        self.assertEqual(actions.count('class="vx-btn vx-btn--secondary"'), 5)
+        self.assertNotIn("vx-btn--ghost", actions)
 
     def test_theme_settings_updates_and_resets_brand_theme(self):
         self.client.force_login(self.user)
@@ -698,6 +703,13 @@ class PlatformChangelogAndWhatsNewTests(TestCase):
         self.assertContains(resp, "Canal de Pré-lançamento")
         self.assertContains(resp, f"v{get_current_version()}")
         self.assertContains(resp, "v0.1.0")
+        self.assertContains(resp, 'class="vtx-card vtx-card-body vx-changelog-current"', count=1)
+        history = resp.content.decode()
+        current = history.split("vx-changelog-current", 1)[1].split("</article>", 1)[0]
+        self.assertIn(f"v{get_current_version()}", current)
+        self.assertIn('<article class="vtx-card vtx-card-body">', history)
+        self.assertNotIn('<li class="vtx-actions-row">', current)
+        self.assertRegex(current, r'<li>\s*<span\s+class="vx-badge [^"]+"\s*>[^<]+</span>\s*<span>')
 
         # Abrir /changelog/ marca automaticamente a versão atual como lida
         state = UserChangelogState.objects.get(user=self.staff_user)

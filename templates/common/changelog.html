@@ -51,7 +51,7 @@
   <!-- Linha do Tempo das Versões -->
   <div class="vtx-grid">
     {% for rel in releases %}
-      <article class="vtx-card vtx-card-body">
+      <article class="vtx-card vtx-card-body{% if rel.version == current_version %} vx-changelog-current{% endif %}">
         <div class="vtx-actions-row">
           <div class="vtx-actions-row">
             <span class="{% if rel.version == current_version %}vx-badge vx-badge--ok{% else %}vx-badge vx-badge--neutral{% endif %}">
@@ -93,7 +93,7 @@
           </h4>
           <ul class="vtx-grid">
             {% for note in rel.notes %}
-              <li class="vtx-actions-row">
+              <li>
                 <span
                   class="{% if note.category == 'Novidade' %}vx-badge vx-badge--ok{% elif note.category == 'Melhoria' %}vx-badge vx-badge--info{% elif note.category == 'Correção' %}vx-badge vx-badge--warn{% else %}vx-badge vx-badge--info{% endif %}"
                 >
