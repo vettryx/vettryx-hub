@@ -10,6 +10,7 @@ Histórico oficial da série ativa (`1.x.x`) da **VETTRYX Hub**.
 
 - Atualiza o vettryx-ui-core para v1.7.1 e corrige a leitura das versões publicadas pelo CI.
 
+<<<<<<< HEAD
 ## [1.5.0] - 2026-12-29
 
 - Exibe o risco SemVer das atualizações na auditoria de bibliotecas.
@@ -17,6 +18,11 @@ Histórico oficial da série ativa (`1.x.x`) da **VETTRYX Hub**.
   main do módulo. O repositório deve fornecer esse workflow sem publicação e o
   GITHUB_TOKEN precisa de permissão de escrita em Actions. Sem token, apenas
   registra a intenção no histórico do módulo.
+=======
+## [1.4.26] - 2026-12-29
+
+- Atualiza vettryx-ui-core para v1.10.12.
+>>>>>>> f7cd880ed03fe101230667116c07d21268ce3266
 
 ## [1.4.25] - 2026-12-29
 
