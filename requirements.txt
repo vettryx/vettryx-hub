@@ -39,6 +39,6 @@ requests==2.34.2
 sqlparse==0.6.1
 tzdata==2026.6
 urllib3==2.8.0
-vettryx-ui-core @ git+https://github.com/vettryx/vettryx-ui-core.git@beb0740b4f422fc7f2d3de71f05f4317bd674e87
+vettryx-ui-core @ git+https://github.com/vettryx/vettryx-ui-core.git@00eac7d8740b0304c56637baa99215decd35da46
 webauthn==3.0.1
 whitenoise==6.12.0

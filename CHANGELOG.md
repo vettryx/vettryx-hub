@@ -10,6 +10,10 @@ Histórico oficial da série ativa (`1.x.x`) da **VETTRYX Hub**.
 
 - Atualiza o vettryx-ui-core para v1.7.1 e corrige a leitura das versões publicadas pelo CI.
 
+## [1.4.17] - 2026-12-29
+
+- Atualiza vettryx-ui-core para v1.10.6.
+
 ## [1.4.16] - 2026-12-29
 
 - Remove a folha de estilos e o Tailwind do Hub. O painel, o portal e o perfil passam a usar os componentes do vettryx-ui-core v1.10.5.
