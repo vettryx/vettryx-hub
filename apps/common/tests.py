@@ -287,6 +287,9 @@ class WebUIAuthThemeAndOrderingTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertContains(response, reverse("common:theme_css"))
         self.assertEqual(response.context["kpis"]["active_clients"], 2)
+        self.assertContains(response, 'class="vx-kpi-grid"', count=1)
+        grid = response.content.decode().split('class="vx-kpi-grid">', 1)[1].split("</div>", 1)[0]
+        self.assertEqual(grid.count('<a href="'), 7)
         for component in ("vx-kpi", "vx-kpi-title", "vx-kpi-value"):
             self.assertContains(response, f'class="{component}"', count=7)
         actions = response.content.decode().split('aria-label="Ações rápidas">', 1)[1].split("</nav>", 1)[0]
@@ -672,7 +675,7 @@ class PlatformChangelogAndWhatsNewTests(TestCase):
             },
         )
         self.assertIn('id="vx-release-notes-modal"', html)
-        self.assertIn('class="vtx-modal-dialog"', html)
+        self.assertIn('class="vtx-modal-dialog vx-release-dialog"', html)
         header, body = html.split("</header>")
         self.assertIn('<header class="vtx-modal-header">', header)
         self.assertIn('form="vx-release-ack"', header)
@@ -696,7 +699,9 @@ class PlatformChangelogAndWhatsNewTests(TestCase):
         self.assertEqual(dash_first.status_code, status.HTTP_200_OK)
         self.assertTrue(dash_first.context["has_unseen_release"])
         self.assertTrue(dash_first.context["show_whats_new_modal"])
-        self.assertContains(dash_first, 'data-auto-open="true"')
+        self.assertTemplateUsed(dash_first, "vettryx_ui/components/changelog.html")
+        self.assertContains(dash_first, "data-release-unread")
+        self.assertContains(dash_first, 'aria-label="Fechar novidades">\N{MULTIPLICATION SIGN}</button>')
         self.assertContains(dash_first, f"v{get_current_version()}")
 
         # POST /changelog/ack/ persiste versão lida e desativa o modal no próximo carregamento
@@ -713,7 +718,7 @@ class PlatformChangelogAndWhatsNewTests(TestCase):
         self.assertEqual(dash_second.status_code, status.HTTP_200_OK)
         self.assertFalse(dash_second.context["has_unseen_release"])
         self.assertFalse(dash_second.context["show_whats_new_modal"])
-        self.assertContains(dash_second, 'data-auto-open="false"')
+        self.assertNotContains(dash_second, "data-release-unread")
 
     def test_changelog_page_renders_full_history_and_marks_current_version_as_seen(self):
         # Protegida por login
@@ -728,7 +733,8 @@ class PlatformChangelogAndWhatsNewTests(TestCase):
         self.assertFalse(resp.context["show_whats_new_modal"])
         self.assertContains(resp, "Novidades")
         self.assertContains(resp, "Atual")
-        self.assertContains(resp, "Canal de Pré-lançamento")
+        self.assertContains(resp, 'data-modal-open="vx-release-notes-modal"')
+        self.assertContains(resp, 'vx-changelog-current" aria-current="true"', count=1)
         self.assertContains(resp, f"v{get_current_version()}")
         self.assertContains(resp, "v0.1.0")
         self.assertContains(resp, 'class="vtx-card vtx-card-body vx-changelog-current"', count=1)

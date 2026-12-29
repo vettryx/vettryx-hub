@@ -1,55 +1,6 @@
-{% load vettryx_ui %}
+{% load hub_assets %}
 {% if user.is_authenticated and latest_platform_release %}
-<div
-  x-data="vettryxWhatsNewModal"
-  data-auto-open="{% if show_whats_new_modal %}true{% else %}false{% endif %}"
-  data-ack-url="{% url 'common:changelog_ack' %}"
-  x-bind="hubReleaseModal"
->
-  <div
-    id="vx-release-notes-modal"
-    hidden x-reveal
-    x-show="open"
-    x-transition.opacity
-    class="vtx-modal-backdrop" :class="{ 'is-open': open }"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="vx-release-notes-title"
-  >
-    <div
-      x-bind="hubAcknowledgeOutside"
-      x-transition.scale.origin.center
-      class="vtx-modal-dialog"
-    >
-      <header class="vtx-modal-header">
-        <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
-        <div>
-          <div class="vtx-actions-row">
-            <span class="vtx-badge vtx-badge-success">v{{ latest_platform_release.version }}</span>
-            <span class="vtx-badge vtx-badge-info">Novidades da Atualização</span>
-          </div>
-          <h2 id="vx-release-notes-title" class="vtx-modal-title">{{ latest_platform_release.title }}</h2>
-        </div>
-        <button type="submit" form="vx-release-ack" class="vx-btn vx-btn--ghost" aria-label="Fechar novidades">&times;</button>
-      </header>
-      <section class="vtx-modal-body">
-        <h3 class="vtx-card-subtitle">O que mudou nesta versão</h3>
-        <ul role="list">
-          {% for note in latest_platform_release.notes %}
-            <li class="vtx-card">
-              <span class="vtx-badge {% if note.category == 'Novidade' %}vtx-badge-success{% elif note.category == 'Melhoria' %}vtx-badge-info{% elif note.category == 'Correção' %}vtx-badge-warning{% else %}vtx-badge-neutral{% endif %}">{{ note.category }}</span>
-              <span class="vtx-card-body">{{ note.text|render_release_inline }}</span>
-            </li>
-          {% endfor %}
-        </ul>
-      </section>
-      <form id="vx-release-ack" method="post" action="{% url 'common:changelog_ack' %}" class="vtx-modal-footer" x-bind="hubAcknowledge">
-        {% csrf_token %}
-        <input type="hidden" name="version" value="{{ latest_platform_release.version }}">
-        <a class="vx-btn vx-btn--ghost" href="{% url 'common:changelog' %}">Histórico completo</a>
-        <button class="vx-btn vx-btn--primary" type="submit" :disabled="submitting" x-text="submitting ? 'Salvando...' : 'Entendi'">Entendi</button>
-      </form>
-    </div>
-  </div>
-</div>
+  {% url 'common:changelog_ack' as ack_url %}
+  {% url 'common:changelog' as history_url %}
+  {% include "vettryx_ui/components/changelog.html" with mode="modal" release=latest_platform_release|modal_release unread=show_whats_new_modal ack_url=ack_url history_url=history_url csrf_token=csrf_token only %}
 {% endif %}

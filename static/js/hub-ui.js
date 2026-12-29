@@ -141,25 +141,49 @@
     });
   }
 
+  document.addEventListener("DOMContentLoaded", () => {
+    const form = document.getElementById("vx-release-ack");
+    if (!form) return;
+    const modal = form.closest(".vx-release-dialog").parentElement;
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      window.VettryxUI.closeModal(modal);
+    });
+
+    // O UI Core também fecha o modal por Escape ou clique no fundo.
+    const observer = new MutationObserver(async () => {
+      if (modal.getAttribute("aria-hidden") !== "true") return;
+      observer.disconnect();
+      try {
+        const response = await fetch(form.action, {
+          method: "POST",
+          body: new FormData(form),
+        });
+        if (!response.ok || (await response.json()).status !== "ok") return;
+        modal.removeAttribute("data-release-unread");
+        document.querySelectorAll("[data-unseen-dot]").forEach((dot) => {
+          dot.classList.add("vtx-hidden");
+        });
+      } catch {
+        // Mantém a indicação de leitura pendente se a confirmação falhar.
+      } finally {
+        if (modal.hasAttribute("data-release-unread")) {
+          observer.observe(modal, { attributeFilter: ["aria-hidden"] });
+        }
+      }
+    });
+    observer.observe(modal, { attributeFilter: ["aria-hidden"] });
+  });
+
   document.addEventListener("alpine:init", () => {
     Alpine.directive("reveal", (el) => {
       queueMicrotask(() => el.removeAttribute("hidden"));
     });
 
     // Ações compartilhadas pelos templates do painel e do portal.
-    Alpine.bind("hubReleaseModal", () => ({
-      "@vettryx-open-whats-new.window"() { this.openManual(); },
-      "@keydown.escape.window"() { if (this.open) this.acknowledge(); },
-    }));
     Alpine.bind("hubTab", () => ({
       "@click"() { this.select(this.$el.dataset.tab); },
       ":aria-selected"() { return this.isActive(this.$el.dataset.tab); },
-    }));
-    Alpine.bind("hubAcknowledge", () => ({
-      "@submit.prevent"() { this.acknowledge(); },
-    }));
-    Alpine.bind("hubAcknowledgeOutside", () => ({
-      "@click.away"() { this.acknowledge(); },
     }));
     Alpine.bind("hubCloseDeleteModal", () => ({
       "@click"() { this.closeDeleteModal(); },
@@ -217,9 +241,6 @@
     }));
     Alpine.bind("hubLookupCep", () => ({
       "@click"() { this.lookupCep(true); },
-    }));
-    Alpine.bind("hubOpenModal", () => ({
-      "@click"() { this.openModal(); },
     }));
     Alpine.bind("hubOpenPayload", () => ({
       "@click"() { this.openPayload(this.$el); },
@@ -482,7 +503,6 @@
       },
     }));
 
-    // Modal "Novidades da Atualização" (What's New) + Ack via POST /changelog/ack/
     function getCookieValue(name) {
       const cookies = document.cookie ? document.cookie.split(";") : [];
       for (const raw of cookies) {
@@ -493,58 +513,6 @@
       }
       return "";
     }
-
-    Alpine.data("vettryxWhatsNewModal", () => ({
-      open: false,
-      submitting: false,
-      acknowledged: false,
-      ackUrl: "",
-      init() {
-        const d = this.$el.dataset;
-        this.ackUrl = d.ackUrl || "";
-        this.open = d.autoOpen === "true";
-      },
-      openManual() {
-        this.open = true;
-      },
-      closeWithoutAck() {
-        this.open = false;
-      },
-      async acknowledge() {
-        if (this.submitting) return;
-        if (!this.ackUrl || this.acknowledged) {
-          this.open = false;
-          return;
-        }
-        this.submitting = true;
-        try {
-          await fetch(this.ackUrl, {
-            method: "POST",
-            credentials: "same-origin",
-            headers: {
-              "X-CSRFToken": getCookieValue("csrftoken"),
-              "X-Requested-With": "XMLHttpRequest",
-            },
-          });
-          this.acknowledged = true;
-          document.querySelectorAll("[data-unseen-dot]").forEach((dot) => {
-            dot.classList.add("vtx-hidden");
-          });
-        } catch {
-          // Fecha suavemente mesmo se houver falha transitória de rede
-        } finally {
-          this.submitting = false;
-          this.open = false;
-        }
-      },
-    }));
-
-    // Gatilho na página /changelog/ para reabrir o pop-up da versão atual
-    Alpine.data("vettryxWhatsNewTrigger", () => ({
-      openModal() {
-        window.dispatchEvent(new CustomEvent("vettryx-open-whats-new"));
-      },
-    }));
 
     // Gestão do Meu Perfil (/account/profile/) — Preview instantâneo e remoção de avatar com modal
     Alpine.data("vettryxProfileManager", () => ({
