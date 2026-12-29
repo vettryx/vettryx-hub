@@ -34,11 +34,14 @@ from modules.forms import ModuleForm
 from modules.models import Module, ModuleAuditEvent
 from modules.services import (
     apply_module_metadata,
+    audited_dependencies,
     github_repository_url,
     inherits_github_repository,
     parse_json_payload,
     record_module_event,
+    request_safe_update,
     sync_module_from_github,
+    update_repository,
 )
 
 AUDIT_EVENTS_LIMIT = 100
@@ -255,15 +258,23 @@ class ModuleDetailView(CommonDetailView):
                     "platform", "module_type"
                 ),
                 "tech_stack": mod.tech_stack if isinstance(mod.tech_stack, dict) else {},
-                "dependencies_health": (
-                    mod.dependencies_health if isinstance(mod.dependencies_health, list) else []
-                ),
+                "dependencies_health": audited_dependencies(mod),
+                "can_request_update": bool(update_repository(mod)),
                 "outdated_count": mod.outdated_libraries_count,
                 "monitored_count": mod.monitored_libraries_count,
                 "active_licenses_count": active_licenses_count,
             }
         )
         return context
+
+
+class ModuleSafeUpdateView(StaffRequiredMixin, View):
+    def post(self, request, pk):
+        module = get_object_or_404(Module, pk=pk)
+        ok, message = request_safe_update(module, request.user.get_username())
+        notify = messages.success if ok else messages.error
+        notify(request, message)
+        return redirect("modules:detail", pk=pk)
 
 
 class ModuleSyncGitHubView(StaffRequiredMixin, View):

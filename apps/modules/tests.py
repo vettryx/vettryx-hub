@@ -30,7 +30,7 @@ from rest_framework import status
 
 from modules.forms import ModuleForm
 from modules.models import Module, ModuleAuditEvent
-from modules.services import apply_module_metadata, sync_module_from_github
+from modules.services import apply_module_metadata, dependency_risk, sync_module_from_github
 
 User = get_user_model()
 
@@ -378,6 +378,59 @@ class ModuleModelTests(TestCase):
                 )
                 self.assertEqual(self.wp_core.latest_release.pk, r_latest.pk)
 
+    def test_dependency_risk(self):
+        for latest, level in (
+            ("1.2.10", "low"),
+            ("1.3.0-beta.1+build", "medium"),
+            ("2.0.0", "high"),
+            ("1.2", "unknown"),
+            ("1.02.4", "unknown"),
+            ("1.2.4-01", "unknown"),
+            ("1.2.2", "unknown"),
+            (None, "unknown"),
+        ):
+            with self.subTest(latest=latest):
+                self.assertEqual(dependency_risk("1.2.3", latest), level)
+
+    @override_settings(GITHUB_TOKEN=hashlib.sha256(b"fixture").hexdigest())
+    @patch("modules.services.requests.post")
+    def test_safe_update(self, post):
+        mod = self.wp_core
+        mod.repository_url = "https://github.com/example/project"
+        mod.dependencies_health = [{"outdated": True}]
+        mod.save()
+        url = reverse("modules:safe_update", args=[mod.pk])
+        self.client.post(url)
+        post.assert_not_called()
+        self.client.force_login(User.objects.create_user(username="operator", is_staff=True))
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        events = mod.audit_events.filter(title="Atualização segura (CI)", actor="operator")
+        with override_settings(GITHUB_TOKEN=""):
+            self.client.post(url)
+            self.assertIn("Intenção", events.get().details)
+        post.assert_not_called()
+        post.return_value.status_code = status.HTTP_204_NO_CONTENT
+        self.client.post(url)
+        post.assert_called_once()
+        self.assertEqual(
+            post.call_args.args[0],
+            "https://api.github.com/repos/example/project/actions/workflows/safe-update.yml/dispatches",
+        )
+        self.assertEqual(post.call_args.kwargs["json"], {"ref": "main"})
+        self.assertTrue(events.filter(details__contains="aceita").exists())
+        post.side_effect = requests.Timeout()
+        self.client.post(url)
+        self.assertTrue(events.filter(details__contains="Não foi possível").exists())
+        post.reset_mock()
+        mod.repository_url = "https://example.org/example/project"
+        mod.save()
+        self.client.post(url)
+        mod.repository_url = "https://github.com/example/project"
+        mod.dependencies_health = []
+        mod.save()
+        self.client.post(url)
+        post.assert_not_called()
+
     def test_module_detail_overview_and_github_sync_endpoint(self):
         user = User.objects.create_user(username="mod_overview_staff", is_staff=True)
         self.client.force_login(user)
@@ -403,6 +456,8 @@ class ModuleModelTests(TestCase):
         self.assertContains(detail_resp, "VETTRYX WP Core")
         self.assertContains(detail_resp, "PHP 8.3")
         self.assertContains(detail_resp, "guzzlehttp/guzzle")
+        self.assertContains(detail_resp, "Médio")
+        self.assertContains(detail_resp, "Disparar Atualização Segura (CI)")
         self.assertContains(detail_resp, "WP Analytics")
 
         # POST /modules/<pk>/sync-github/ mockando GitHub API + zipball

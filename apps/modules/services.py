@@ -258,6 +258,85 @@ def inherits_github_repository(module: Module) -> bool:
     return own == extract_github_owner_repo(github_repository_url(module.parent_core).lower())
 
 
+_NUMBER = r"(?:0|[1-9][0-9]*)"
+_PRE = rf"(?:{_NUMBER}|[0-9]*[a-zA-Z-][a-zA-Z0-9-]*)"
+_SEMVER = re.compile(
+    rf"({_NUMBER})\.({_NUMBER})\.({_NUMBER})"
+    rf"(?:-{_PRE}(?:\.{_PRE})*)?(?:\+[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)?"
+)
+
+
+def dependency_risk(current, latest):
+    """Classifica avanços pelo primeiro componente numérico diferente."""
+    old = _SEMVER.fullmatch(current) if isinstance(current, str) else None
+    new = _SEMVER.fullmatch(latest) if isinstance(latest, str) else None
+    if old and new:
+        for before, after, level in zip(
+            old.groups(), new.groups(), ("high", "medium", "low"), strict=True
+        ):
+            if before != after:
+                return level if (len(after), after) > (len(before), before) else "unknown"
+    return "unknown"
+
+
+def audited_dependencies(module):
+    rows = module.dependencies_health
+    if not isinstance(rows, list):
+        return []
+    return [
+        {**row, "risk_level": dependency_risk(row.get("current"), row.get("latest"))}
+        for row in rows
+        if isinstance(row, dict)
+    ]
+
+
+def update_repository(module):
+    if not module.outdated_libraries_count:
+        return None
+    repo = extract_github_owner_repo(module.repository_url)
+    if (
+        repo
+        and re.fullmatch(r"[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+", "/".join(repo))
+        and repo[1] not in {".", ".."}
+    ):
+        return "/".join(repo)
+    return None
+
+
+def request_safe_update(module, actor):
+    repo = update_repository(module)
+    if not repo:
+        return False, "É necessário um repositório GitHub e bibliotecas desatualizadas."
+    headers = _build_github_headers()
+    if "Authorization" not in headers:
+        ok, message = True, "Intenção registrada. CI não acionada por falta de GITHUB_TOKEN."
+    else:
+        try:
+            response = requests.post(
+                f"https://api.github.com/repos/{repo}/actions/workflows/safe-update.yml/dispatches",
+                headers=headers,
+                json={"ref": "main"},
+                timeout=GITHUB_TIMEOUT,
+                allow_redirects=False,
+            )
+            ok = response.status_code in {200, 204}
+        except requests.RequestException:
+            ok = False
+        message = (
+            "Solicitação aceita pelo GitHub. Acompanhe a validação no Actions."
+            if ok
+            else "Não foi possível confirmar o disparo. Verifique o GitHub Actions."
+        )
+    record_module_event(
+        module,
+        ModuleAuditEvent.EventType.METADATA_SYNC,
+        "Atualização segura (CI)",
+        f"{repo} — {message}",
+        actor=actor,
+    )
+    return ok, message
+
+
 def _build_github_headers() -> dict[str, str]:
     headers = {
         "Accept": "application/vnd.github+json",

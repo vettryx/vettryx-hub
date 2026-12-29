@@ -255,6 +255,12 @@
       <div>
         <h3>Auditoria de Bibliotecas</h3>
         <p class="vtx-help-text">Pacotes reportados pelo CI/CD na última sincronização técnica.</p>
+        {% if can_request_update and request.user.is_staff %}
+          <form method="post" action="{% url 'modules:safe_update' object.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="vx-btn vx-btn--primary">Disparar Atualização Segura (CI)</button>
+          </form>
+        {% endif %}
       </div>
       <div class="vtx-table-wrapper">
         <table class="vtx-table">
@@ -263,6 +269,7 @@
               <th>Pacote</th>
               <th>Versão em Uso</th>
               <th>Última Disponível</th>
+              <th>Risco</th>
               <th>Status</th>
             </tr>
           </thead>
@@ -273,6 +280,19 @@
                 <td>{{ lib.current|default:"—" }}</td>
                 <td>{{ lib.latest|default:"—" }}</td>
                 <td>
+                  {% if not lib.outdated %}
+                    —
+                  {% elif lib.risk_level == "high" %}
+                    <span class="vx-badge vx-badge--danger">Alto</span>
+                  {% elif lib.risk_level == "medium" %}
+                    <span class="vx-badge vx-badge--warn">Médio</span>
+                  {% elif lib.risk_level == "low" %}
+                    <span class="vx-badge vx-badge--ok">Baixo</span>
+                  {% else %}
+                    <span class="vx-badge vx-badge--neutral">Desconhecido</span>
+                  {% endif %}
+                </td>
+                <td>
                   {% if lib.outdated %}
                     <span class="vx-badge vx-badge--warn">Desatualizada</span>
                   {% else %}
@@ -282,7 +302,7 @@
               </tr>
             {% empty %}
               <tr>
-                <td colspan="4" class="vtx-help-text">
+                <td colspan="5" class="vtx-help-text">
                   Nenhuma auditoria de bibliotecas recebida ainda. Envie via CI/CD (`POST /api/v1/modules/sync-metadata/` ou `publish-release.yml`).
                 </td>
               </tr>
