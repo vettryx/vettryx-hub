@@ -140,6 +140,7 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 
 - [x] Evoluir model `Module` com `repository_url`, `depends_on`, `tech_stack`, `dependencies_health`, `metadata_synced_at`, validações de grafo, properties (`latest_release`, `outdated_libraries_count`) e migrations (schema + data)
 - [x] Classificar risco SemVer e solicitar validação de bibliotecas pelo GitHub Actions (1.5.0)
+- [x] Corrigir o conflito no changelog e preservar as entradas 1.5.0 e 1.4.26.
 - [x] Enriquecer listagem de módulos (`/modules/`) e criar página central de Overview (`/modules/<pk>/`) com grafo de dependências, saúde das bibliotecas e linha do tempo de releases
 - [x] Limitar a espera pelo GitHub na sincronização e informar falhas após redirecionamento
 - [x] Vincular automaticamente pacotes de `dependencies_health` a módulos da mesma plataforma em `depends_on`
