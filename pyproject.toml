@@ -3,11 +3,7 @@
 # ==============================================================================
 [project]
 name = "vettryx_hub"
-<<<<<<< HEAD
 version = "1.5.0"
-=======
-version = "1.4.26"
->>>>>>> f7cd880ed03fe101230667116c07d21268ce3266
 description = "Painel Central e API de Gestão SaaS da VETTRYX Tech"
 readme = "README.md"
 requires-python = ">=3.14,<4.0"
