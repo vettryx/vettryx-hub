@@ -1,76 +1,75 @@
 {% extends "base.html" %}
 {% load vettryx_ui %}
 {% block content %}
-<div class="space-y-6" x-data="vettryxTabs" data-default-tab="overview">
+<div class="vtx-grid" x-data="vettryxTabs" data-default-tab="overview">
   <!-- Cabeçalho & Ações -->
-  <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <div class="min-w-0 space-y-2">
-        <div class="flex flex-wrap items-center gap-2">
-          <h2 class="text-2xl font-bold">{{ object.name }}</h2>
-          <span class="rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold ui-badge-info">
+  <div class="vtx-card vtx-card-body">
+    <div class="vtx-actions-row">
+      <div class="vtx-grid">
+        <div class="vtx-actions-row">
+          <h2>{{ object.name }}</h2>
+          <span class="vx-badge vx-badge--info">
             {{ object.slug }}
           </span>
-          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-info">
+          <span class="vx-badge vx-badge--info">
             {{ object.platform.name }}
           </span>
-          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {% if object.is_core %}ui-badge-active{% else %}ui-badge-muted{% endif %}">
+          <span class="{% if object.is_core %}vx-badge vx-badge--ok{% else %}vx-badge vx-badge--neutral{% endif %}">
             {{ object.module_type.name }}
           </span>
           {% if object.idle %}
-            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Inativo</span>
+            <span class="vx-badge vx-badge--neutral">Inativo</span>
           {% else %}
-            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Ativo</span>
+            <span class="vx-badge vx-badge--ok">Ativo</span>
           {% endif %}
         </div>
 
         {% if object.notes %}
-          <p class="max-w-3xl text-sm ui-text-muted">{{ object.notes }}</p>
+          <p class="vtx-help-text">{{ object.notes }}</p>
         {% endif %}
 
-        <div class="flex flex-wrap items-center gap-4 text-xs ui-text-muted">
+        <div class="vtx-help-text">
           {% if object.parent_core %}
             <span>
               Core Pai:
-              <a href="{% url 'modules:detail' object.parent_core_id %}" class="font-semibold hover:underline ui-text-secondary">
+              <a href="{% url 'modules:detail' object.parent_core_id %}">
                 {{ object.parent_core.name }}
               </a>
             </span>
           {% endif %}
           {% if github_parent %}
-            <span class="ui-text-muted">Via {{ github_parent.name }}</span>
+            <span class="vtx-help-text">Via {{ github_parent.name }}</span>
           {% endif %}
           {% if github_url %}
             <a
               href="{{ github_url }}"
               target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex items-center gap-1 font-semibold hover:underline ui-text-secondary"
             >
-              <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="vtx-nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
               </svg>
               <span>{{ github_url }}</span>
             </a>
           {% endif %}
           {% if object.declared_version %}
-            <span>Versão Declarada: <strong class="font-mono ui-text">v{{ object.declared_version }}</strong></span>
+            <span>Versão Declarada: <strong>v{{ object.declared_version }}</strong></span>
           {% endif %}
           <span>
             Última sincronização técnica:
-            <strong class="font-mono ui-text">
+            <strong>
               {{ object.metadata_synced_at|date:"d/m/Y H:i"|default:"Ainda não sincronizado" }}
             </strong>
           </span>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <a href="{{ return_url }}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-ghost">&larr; Voltar</a>
-        <a href="{% url 'modules:update' object.pk %}" class="rounded-xl px-3.5 py-2 text-xs font-semibold ui-btn-secondary">Editar</a>
-        <form method="post" action="{% url 'modules:sync_github' object.pk %}" class="inline">
+      <div class="vtx-actions-row">
+        <a href="{{ return_url }}" class="vx-btn vx-btn--ghost">&larr; Voltar</a>
+        <a href="{% url 'modules:update' object.pk %}" class="vx-btn vx-btn--secondary">Editar</a>
+        <form method="post" action="{% url 'modules:sync_github' object.pk %}">
           {% csrf_token %}
-          <button type="submit" class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-primary">
+          <button type="submit" class="vx-btn vx-btn--primary">
             Sincronizar GitHub
           </button>
         </form>
@@ -78,27 +77,27 @@
     </div>
 
     <!-- KPIs Rápidos do Módulo -->
-    <div class="grid grid-cols-2 gap-3 pt-2 sm:grid-cols-4 ui-border-t">
-      <div class="rounded-xl p-3.5 ui-card-subtle">
-        <p class="text-[11px] font-semibold uppercase tracking-wider ui-text-muted">Última Versão</p>
-        <p class="mt-1 font-mono text-lg font-extrabold ui-text-accent">
+    <div>
+      <div class="vtx-card vtx-card-body">
+        <p class="vtx-help-text">Última Versão</p>
+        <p>
           {% if latest_release %}v{{ latest_release.version }}{% else %}Sem release{% endif %}
         </p>
         {% if latest_release_inherited and object.parent_core %}
-          <p class="mt-0.5 text-[11px] ui-text-muted">Via {{ object.parent_core.name }}</p>
+          <p class="vtx-help-text">Via {{ object.parent_core.name }}</p>
         {% endif %}
       </div>
-      <div class="rounded-xl p-3.5 ui-card-subtle">
-        <p class="text-[11px] font-semibold uppercase tracking-wider ui-text-muted">Licenças Ativas</p>
-        <p class="mt-1 text-lg font-extrabold ui-text-secondary">{{ active_licenses_count }}</p>
+      <div class="vtx-card vtx-card-body">
+        <p class="vtx-help-text">Licenças Ativas</p>
+        <p>{{ active_licenses_count }}</p>
       </div>
-      <div class="rounded-xl p-3.5 ui-card-subtle">
-        <p class="text-[11px] font-semibold uppercase tracking-wider ui-text-muted">Bibliotecas Monitoradas</p>
-        <p class="mt-1 text-lg font-extrabold">{{ monitored_count }}</p>
+      <div class="vtx-card vtx-card-body">
+        <p class="vtx-help-text">Bibliotecas Monitoradas</p>
+        <p>{{ monitored_count }}</p>
       </div>
-      <div class="rounded-xl p-3.5 ui-card-subtle">
-        <p class="text-[11px] font-semibold uppercase tracking-wider ui-text-muted">Desatualizadas</p>
-        <p class="mt-1 text-lg font-extrabold {% if outdated_count > 0 %}ui-text-warning{% else %}ui-text-accent{% endif %}">
+      <div class="vtx-card vtx-card-body">
+        <p class="vtx-help-text">Desatualizadas</p>
+        <p class="{% if outdated_count > 0 %}vx-badge vx-badge--warn{% else %}{% endif %}">
           {{ outdated_count }}
         </p>
       </div>
@@ -106,76 +105,72 @@
   </div>
 
   <!-- Navegação por Abas -->
-  <div class="flex flex-wrap gap-2">
+  <div class="vx-tabs">
     <button
       type="button"
-      @click="select('overview')"
-      class="rounded-xl px-4 py-2 text-xs font-semibold transition"
-      :class="isActive('overview') ? 'ui-btn-primary' : 'ui-btn-ghost'"
+      x-bind="hubTab" data-tab="overview"
+      class="vx-tab"
     >
       Grafo de Dependências
     </button>
     <button
       type="button"
-      @click="select('stack')"
-      class="rounded-xl px-4 py-2 text-xs font-semibold transition"
-      :class="isActive('stack') ? 'ui-btn-primary' : 'ui-btn-ghost'"
+      x-bind="hubTab" data-tab="stack"
+      class="vx-tab"
     >
       Stack &amp; Bibliotecas ({{ monitored_count }})
     </button>
     <button
       type="button"
-      @click="select('releases')"
-      class="rounded-xl px-4 py-2 text-xs font-semibold transition"
-      :class="isActive('releases') ? 'ui-btn-primary' : 'ui-btn-ghost'"
+      x-bind="hubTab" data-tab="releases"
+      class="vx-tab"
     >
       Releases &amp; Histórico ({{ ordered_releases|length }})
     </button>
     <button
       type="button"
-      @click="select('history')"
-      class="rounded-xl px-4 py-2 text-xs font-semibold transition"
-      :class="isActive('history') ? 'ui-btn-primary' : 'ui-btn-ghost'"
+      x-bind="hubTab" data-tab="history"
+      class="vx-tab"
     >
       Histórico do Módulo ({{ audit_events|length }})
     </button>
   </div>
 
   <!-- Aba 1: Grafo de Dependências -->
-  <div x-show="isActive('overview')" class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+  <div x-show="isActive('overview')" class="vtx-grid vtx-grid-2">
     <!-- Depende de -->
-    <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
+    <div class="vtx-card vtx-card-body">
       <div>
-        <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Depende de</h3>
-        <p class="text-xs ui-text-muted">Core base e módulos exigidos para o funcionamento deste módulo.</p>
+        <h3 class="vtx-help-text">Depende de</h3>
+        <p class="vtx-help-text">Core base e módulos exigidos para o funcionamento deste módulo.</p>
       </div>
 
-      <ul class="space-y-2.5 text-sm">
+      <ul class="vtx-grid">
         {% if object.parent_core %}
-          <li class="flex items-center justify-between gap-3 rounded-xl px-4 py-3 ui-card-subtle">
+          <li class="vtx-card vtx-card-body">
             <div>
-              <a href="{% url 'modules:detail' object.parent_core_id %}" class="font-semibold hover:underline ui-text-secondary">
+              <a href="{% url 'modules:detail' object.parent_core_id %}">
                 {{ object.parent_core.name }}
               </a>
-              <p class="font-mono text-xs ui-text-muted">{{ object.parent_core.slug }}</p>
+              <p class="vtx-help-text">{{ object.parent_core.slug }}</p>
             </div>
-            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Core Pai</span>
+            <span class="vx-badge vx-badge--ok">Core Pai</span>
           </li>
         {% endif %}
 
         {% for dep in dependencies_list %}
-          <li class="flex items-center justify-between gap-3 rounded-xl px-4 py-3 ui-card-subtle">
+          <li class="vtx-card vtx-card-body">
             <div>
-              <a href="{% url 'modules:detail' dep.pk %}" class="font-semibold hover:underline ui-text-secondary">
+              <a href="{% url 'modules:detail' dep.pk %}">
                 {{ dep.name }}
               </a>
-              <p class="font-mono text-xs ui-text-muted">{{ dep.slug }} &middot; {{ dep.platform.name }}</p>
+              <p class="vtx-help-text">{{ dep.slug }} &middot; {{ dep.platform.name }}</p>
             </div>
-            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-info">Dependência</span>
+            <span class="vx-badge vx-badge--info">Dependência</span>
           </li>
         {% empty %}
           {% if not object.parent_core %}
-            <li class="rounded-xl px-4 py-4 text-xs ui-card-subtle ui-text-muted">
+            <li class="vtx-card vtx-card-body vtx-help-text">
               Este módulo não possui dependências cadastradas.
             </li>
           {% endif %}
@@ -184,39 +179,39 @@
     </div>
 
     <!-- Dependentes (Quem depende deste módulo) -->
-    <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
+    <div class="vtx-card vtx-card-body">
       <div>
-        <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Dependentes</h3>
-        <p class="text-xs ui-text-muted">Addons filhos e módulos que dependem diretamente deste módulo.</p>
+        <h3 class="vtx-help-text">Dependentes</h3>
+        <p class="vtx-help-text">Addons filhos e módulos que dependem diretamente deste módulo.</p>
       </div>
 
-      <ul class="space-y-2.5 text-sm">
+      <ul class="vtx-grid">
         {% for addon in dependents_addons %}
-          <li class="flex items-center justify-between gap-3 rounded-xl px-4 py-3 ui-card-subtle">
+          <li class="vtx-card vtx-card-body">
             <div>
-              <a href="{% url 'modules:detail' addon.pk %}" class="font-semibold hover:underline ui-text-secondary">
+              <a href="{% url 'modules:detail' addon.pk %}">
                 {{ addon.name }}
               </a>
-              <p class="font-mono text-xs ui-text-muted">{{ addon.slug }} &middot; {{ addon.module_type.name }}</p>
+              <p class="vtx-help-text">{{ addon.slug }} &middot; {{ addon.module_type.name }}</p>
             </div>
-            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Addon Filho</span>
+            <span class="vx-badge vx-badge--ok">Addon Filho</span>
           </li>
         {% endfor %}
 
         {% for req_mod in dependents_required_by %}
-          <li class="flex items-center justify-between gap-3 rounded-xl px-4 py-3 ui-card-subtle">
+          <li class="vtx-card vtx-card-body">
             <div>
-              <a href="{% url 'modules:detail' req_mod.pk %}" class="font-semibold hover:underline ui-text-secondary">
+              <a href="{% url 'modules:detail' req_mod.pk %}">
                 {{ req_mod.name }}
               </a>
-              <p class="font-mono text-xs ui-text-muted">{{ req_mod.slug }} &middot; {{ req_mod.platform.name }}</p>
+              <p class="vtx-help-text">{{ req_mod.slug }} &middot; {{ req_mod.platform.name }}</p>
             </div>
-            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-info">Dependente</span>
+            <span class="vx-badge vx-badge--info">Dependente</span>
           </li>
         {% endfor %}
 
         {% if not dependents_addons and not dependents_required_by %}
-          <li class="rounded-xl px-4 py-4 text-xs ui-card-subtle ui-text-muted">
+          <li class="vtx-card vtx-card-body vtx-help-text">
             Nenhum outro módulo depende deste módulo até o momento.
           </li>
         {% endif %}
@@ -225,69 +220,69 @@
   </div>
 
   <!-- Aba 2: Stack & Saúde das Bibliotecas -->
-  <div x-cloak x-show="isActive('stack')" class="space-y-6">
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <div class="rounded-2xl p-5 shadow-sm ui-card">
-        <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Linguagem</p>
-        <p class="mt-1.5 text-lg font-bold">{{ tech_stack.language|default:"Não informada" }}</p>
+  <div hidden x-reveal x-show="isActive('stack')" class="vtx-grid">
+    <div class="vtx-grid vtx-grid-3">
+      <div class="vtx-card vtx-card-body">
+        <p class="vtx-help-text">Linguagem</p>
+        <p>{{ tech_stack.language|default:"Não informada" }}</p>
       </div>
-      <div class="rounded-2xl p-5 shadow-sm ui-card">
-        <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Framework / Ecossistema</p>
-        <p class="mt-1.5 text-lg font-bold">{{ tech_stack.framework|default:"Não informado" }}</p>
+      <div class="vtx-card vtx-card-body">
+        <p class="vtx-help-text">Framework / Ecossistema</p>
+        <p>{{ tech_stack.framework|default:"Não informado" }}</p>
       </div>
-      <div class="rounded-2xl p-5 shadow-sm ui-card">
-        <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Dependências Monitoradas</p>
-        <p class="mt-1.5 text-lg font-bold">
+      <div class="vtx-card vtx-card-body">
+        <p class="vtx-help-text">Dependências Monitoradas</p>
+        <p>
           {{ monitored_count }}
           {% if outdated_count > 0 %}
-            <span class="ml-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">
+            <span class="vx-badge vx-badge--warn">
               {{ outdated_count }} desatualizada{% if outdated_count != 1 %}s{% endif %}
             </span>
           {% else %}
-            <span class="ml-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Em dia</span>
+            <span class="vx-badge vx-badge--ok">Em dia</span>
           {% endif %}
         </p>
       </div>
     </div>
 
     {% if tech_stack.summary %}
-      <div class="rounded-2xl p-5 shadow-sm ui-card text-sm ui-text-muted">
-        <strong class="ui-text">Resumo Técnico:</strong> {{ tech_stack.summary }}
+      <div class="vtx-card vtx-card-body vtx-help-text">
+        <strong>Resumo Técnico:</strong> {{ tech_stack.summary }}
       </div>
     {% endif %}
 
-    <div class="rounded-2xl shadow-sm ui-card overflow-hidden">
-      <div class="px-5 py-4 ui-border-b">
-        <h3 class="text-base font-bold">Auditoria de Bibliotecas</h3>
-        <p class="text-xs ui-text-muted">Pacotes reportados pelo CI/CD na última sincronização técnica.</p>
+    <div class="vtx-card vtx-card-body">
+      <div>
+        <h3>Auditoria de Bibliotecas</h3>
+        <p class="vtx-help-text">Pacotes reportados pelo CI/CD na última sincronização técnica.</p>
       </div>
-      <div class="overflow-x-auto">
-        <table class="min-w-full text-left text-sm">
-          <thead class="text-xs uppercase tracking-wider ui-table-head">
+      <div class="vtx-table-wrapper">
+        <table class="vtx-table">
+          <thead>
             <tr>
-              <th class="px-5 py-3">Pacote</th>
-              <th class="px-5 py-3">Versão em Uso</th>
-              <th class="px-5 py-3">Última Disponível</th>
-              <th class="px-5 py-3">Status</th>
+              <th>Pacote</th>
+              <th>Versão em Uso</th>
+              <th>Última Disponível</th>
+              <th>Status</th>
             </tr>
           </thead>
-          <tbody class="ui-divide">
+          <tbody>
             {% for lib in dependencies_health %}
               <tr>
-                <td class="px-5 py-3 font-mono text-xs font-semibold">{{ lib.name }}</td>
-                <td class="px-5 py-3 font-mono text-xs">{{ lib.current|default:"—" }}</td>
-                <td class="px-5 py-3 font-mono text-xs">{{ lib.latest|default:"—" }}</td>
-                <td class="px-5 py-3">
+                <td>{{ lib.name }}</td>
+                <td>{{ lib.current|default:"—" }}</td>
+                <td>{{ lib.latest|default:"—" }}</td>
+                <td>
                   {% if lib.outdated %}
-                    <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">Desatualizada</span>
+                    <span class="vx-badge vx-badge--warn">Desatualizada</span>
                   {% else %}
-                    <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Atualizada</span>
+                    <span class="vx-badge vx-badge--ok">Atualizada</span>
                   {% endif %}
                 </td>
               </tr>
             {% empty %}
               <tr>
-                <td colspan="4" class="px-5 py-8 text-center text-sm ui-text-muted">
+                <td colspan="4" class="vtx-help-text">
                   Nenhuma auditoria de bibliotecas recebida ainda. Envie via CI/CD (`POST /api/v1/modules/sync-metadata/` ou `publish-release.yml`).
                 </td>
               </tr>
@@ -299,118 +294,118 @@
   </div>
 
   <!-- Aba 3: Controle de Versões, Histórico & Release Notes -->
-  <div x-cloak x-show="isActive('releases')" class="space-y-4">
-    <div class="flex items-center justify-between">
+  <div hidden x-reveal x-show="isActive('releases')" class="vtx-grid">
+    <div class="vtx-actions-row">
       <div>
-        <h3 class="text-base font-bold">Linha do Tempo de Releases</h3>
+        <h3>Linha do Tempo de Releases</h3>
         {% if github_parent %}
-          <span class="ui-text-muted">Via {{ github_parent.name }}</span>
+          <span class="vtx-help-text">Via {{ github_parent.name }}</span>
         {% endif %}
-        <p class="text-xs ui-text-muted">Ordenada por SemVer da versão mais recente para a mais antiga.</p>
+        <p class="vtx-help-text">Ordenada por SemVer da versão mais recente para a mais antiga.</p>
       </div>
-      <a href="{% url 'releases_web:create' %}" class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-secondary">
+      <a href="{% url 'releases_web:create' %}" class="vx-btn vx-btn--secondary">
         + Publicar Nova Release
       </a>
     </div>
 
     {% for rel in ordered_releases %}
-      <div class="rounded-2xl p-5 shadow-sm ui-card {% if latest_release and rel.pk == latest_release.pk %}ui-changelog-card-current{% endif %} space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="font-mono text-base font-extrabold">v{{ rel.version }}</span>
+      <div class="vtx-card vtx-card-body">
+        <div class="vtx-actions-row">
+          <div class="vtx-actions-row">
+            <span>v{{ rel.version }}</span>
             {% if latest_release and rel.pk == latest_release.pk %}
-              <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Atual</span>
+              <span class="vx-badge vx-badge--ok">Atual</span>
             {% endif %}
-            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase {% if rel.channel == 'stable' %}ui-badge-active{% elif rel.channel == 'rc' %}ui-badge-warning{% else %}ui-badge-info{% endif %}">
+            <span class="{% if rel.channel == 'stable' %}vx-badge vx-badge--ok{% elif rel.channel == 'rc' %}vx-badge vx-badge--warn{% else %}vx-badge vx-badge--info{% endif %}">
               {{ rel.channel }}
             </span>
             {% if not rel.is_published %}
-              <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Rascunho</span>
+              <span class="vx-badge vx-badge--neutral">Rascunho</span>
             {% endif %}
             {% if rel.inherited_from %}
-              <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-info">
+              <span class="vx-badge vx-badge--info">
                 Via {{ rel.inherited_from.name }}
               </span>
             {% endif %}
           </div>
 
-          <div class="flex flex-wrap items-center gap-3 text-xs ui-text-muted">
+          <div class="vtx-help-text">
             <span>{{ rel.published_at|date:"d/m/Y H:i"|default:rel.created_at|date:"d/m/Y H:i" }}</span>
             <span>&middot;</span>
             <span><strong>{{ rel.download_count }}</strong> download{% if rel.download_count != 1 %}s{% endif %}</span>
-            <a href="{% url 'releases_web:detail' rel.pk %}" class="font-semibold hover:underline ui-text-secondary">
+            <a href="{% url 'releases_web:detail' rel.pk %}">
               Ver Release &rarr;
             </a>
           </div>
         </div>
 
         {% if rel.changelog %}
-          <div class="rounded-xl p-4 text-xs leading-relaxed ui-card-subtle">
+          <div class="vtx-card vtx-card-body">
             {{ rel.changelog|render_release_notes }}
           </div>
         {% endif %}
 
         {% if rel.sha256 %}
           <div
-            class="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-xs ui-card-subtle"
+            class="vtx-card vtx-card-body"
             x-data="vettryxCopyBox"
             data-copy-text="{{ rel.sha256 }}"
           >
-            <div class="min-w-0 truncate font-mono">
-              <span class="ui-text-muted">SHA-256:</span> {{ rel.sha256 }}
+            <div>
+              <span class="vtx-help-text">SHA-256:</span> {{ rel.sha256 }}
             </div>
             <button
               type="button"
-              @click="copy()"
-              class="shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold ui-btn-ghost"
+              x-bind="hubCopy"
+              class="vx-btn vx-btn--ghost"
               x-text="copied ? 'Copiado!' : 'Copiar SHA-256'"
             >
               Copiar SHA-256
             </button>
           </div>
         {% elif not rel.package_file %}
-          <p class="text-[11px] ui-text-muted">Registro histórico sem artefato <code>.zip</code> anexado.</p>
+          <p class="vtx-help-text">Registro histórico sem artefato <code>.zip</code> anexado.</p>
         {% endif %}
       </div>
     {% empty %}
-      <div class="rounded-2xl p-8 text-center text-sm ui-card ui-text-muted">
+      <div class="vtx-card vtx-card-body vtx-help-text">
         Nenhuma release cadastrada para este módulo ainda.
       </div>
     {% endfor %}
   </div>
 
   <!-- Aba 4: Histórico Completo de Atividades do Módulo (ModuleAuditEvent) -->
-  <div x-cloak x-show="isActive('history')" class="space-y-4">
+  <div hidden x-reveal x-show="isActive('history')" class="vtx-grid">
     <div>
-      <h3 class="text-base font-bold">Histórico do Módulo</h3>
-      <p class="text-xs ui-text-muted">Linha do tempo cronológica de alterações cadastrais, sincronizações GitHub, auditorias CI/CD e releases publicadas.</p>
+      <h3>Histórico do Módulo</h3>
+      <p class="vtx-help-text">Linha do tempo cronológica de alterações cadastrais, sincronizações GitHub, auditorias CI/CD e releases publicadas.</p>
     </div>
 
     {% for event in audit_events %}
-      <div class="rounded-2xl p-5 shadow-sm ui-card space-y-2">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2">
+      <div class="vtx-card vtx-card-body">
+        <div class="vtx-actions-row">
+          <div class="vtx-actions-row">
             <span
-              class="rounded-full px-2.5 py-0.5 text-xs font-semibold {% if event.event_type == 'created' or event.event_type == 'release_published' %}ui-badge-active{% elif event.event_type == 'github_sync' or event.event_type == 'metadata_sync' %}ui-badge-info{% elif event.event_type == 'dependency_changed' %}ui-badge-warning{% else %}ui-badge-muted{% endif %}"
+              class="{% if event.event_type == 'created' or event.event_type == 'release_published' %}vx-badge vx-badge--ok{% elif event.event_type == 'github_sync' or event.event_type == 'metadata_sync' %}vx-badge vx-badge--info{% elif event.event_type == 'dependency_changed' %}vx-badge vx-badge--warn{% else %}vx-badge vx-badge--neutral{% endif %}"
             >
               {{ event.get_event_type_display }}
             </span>
-            <h4 class="text-sm font-bold">{{ event.title }}</h4>
+            <h4>{{ event.title }}</h4>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2 text-xs ui-text-muted">
-            <span class="font-medium ui-text">{{ event.actor|default:"Sistema" }}</span>
+          <div class="vtx-help-text">
+            <span>{{ event.actor|default:"Sistema" }}</span>
             <span>&middot;</span>
             <time datetime="{{ event.created_at|date:'c' }}">{{ event.created_at|date:"d/m/Y H:i:s" }}</time>
           </div>
         </div>
 
         {% if event.details %}
-          <p class="rounded-xl px-3.5 py-2.5 text-xs ui-card-subtle ui-text-muted">{{ event.details }}</p>
+          <p class="vtx-card vtx-card-body vtx-help-text">{{ event.details }}</p>
         {% endif %}
       </div>
     {% empty %}
-      <div class="rounded-2xl p-8 text-center text-sm ui-card ui-text-muted">
+      <div class="vtx-card vtx-card-body vtx-help-text">
         Nenhum evento registrado para este módulo até o momento.
       </div>
     {% endfor %}

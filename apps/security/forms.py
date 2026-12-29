@@ -16,7 +16,7 @@ from django.contrib.auth.password_validation import validate_password
 from security.models import DEFAULT_PASSWORD_HISTORY_LIMIT, PasswordHistory
 
 User = get_user_model()
-INPUT_CLASSES = "w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
+INPUT_CLASSES = "vtx-input"
 OTP_CODE_LENGTH = 6
 
 ONBOARDING_MODE_CHOICES = (
@@ -60,7 +60,7 @@ class RecoveryVerifyOTPForm(forms.Form):
         label="Código de 6 dígitos",
         widget=forms.TextInput(
             attrs={
-                "class": f"{INPUT_CLASSES} font-mono text-center tracking-widest text-base",
+                "class": "vtx-input vtx-otp-input",
                 "placeholder": "000000",
                 "inputmode": "numeric",
                 "autocomplete": "one-time-code",
@@ -160,7 +160,7 @@ class UserProfileForm(forms.Form):
         widget=forms.FileInput(
             attrs={
                 "accept": "image/png,image/jpeg,image/webp,image/gif",
-                "class": "sr-only",
+                "class": "vtx-sr-only",
             }
         ),
     )

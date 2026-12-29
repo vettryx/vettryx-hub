@@ -1,51 +1,51 @@
 {% if module_groups %}
-  <div class="flex justify-end gap-3 py-2 text-xs ui-text-secondary">
+  <div>
     <button type="button" data-expand-cores="true">Expandir todos</button>
     <button type="button" data-expand-cores="false">Recolher todos</button>
   </div>
 {% endif %}
-<div class="rounded-2xl shadow-sm ui-card overflow-hidden">
-  <div class="overflow-x-auto">
-    <table class="min-w-full text-left text-sm">
-      <thead class="text-xs uppercase tracking-wider ui-table-head">
+<div class="vtx-card vtx-card-body">
+  <div class="vtx-table-wrapper">
+    <table class="vtx-table">
+      <thead>
         <tr>
-          <th class="px-5 py-3">
+          <th>
             {% if current_order_field == "name" and not current_order_desc %}
               {% querystring order_by="-name" as sort_url %}
             {% else %}
               {% querystring order_by="name" as sort_url %}
             {% endif %}
-            <a href="{{ sort_url }}" hx-get="{{ sort_url }}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Módulo</a>
+            <a href="{{ sort_url }}" hx-get="{{ sort_url }}" hx-target="#list-results" hx-push-url="true">Módulo</a>
           </th>
-          <th class="px-5 py-3">Plataforma</th>
-          <th class="px-5 py-3">
+          <th>Plataforma</th>
+          <th>
             {% if current_order_field == "parent_core__name" and not current_order_desc %}
               {% querystring order_by="-parent_core__name" as sort_url %}
             {% else %}
               {% querystring order_by="parent_core__name" as sort_url %}
             {% endif %}
-            <a href="{{ sort_url }}" hx-get="{{ sort_url }}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Core Pai</a>
+            <a href="{{ sort_url }}" hx-get="{{ sort_url }}" hx-target="#list-results" hx-push-url="true">Core Pai</a>
           </th>
-          <th class="px-5 py-3">Última Versão</th>
-          <th class="px-5 py-3">Repositório</th>
-          <th class="px-5 py-3">Bibliotecas</th>
-          <th class="px-5 py-3">Status</th>
-          <th class="px-5 py-3 text-right">Ações</th>
+          <th>Última Versão</th>
+          <th>Repositório</th>
+          <th>Bibliotecas</th>
+          <th>Status</th>
+          <th>Ações</th>
         </tr>
       </thead>
-      <tbody class="ui-divide">
+      <tbody>
         {% for group in module_groups %}
           {% if group.core %}
             {% include "modules/partials/module_row.html" with mod=group.core %}
           {% else %}
-            <tr class="module-core"><th colspan="8" class="px-5 py-3">Módulos sem Core Pai</th></tr>
+            <tr><th colspan="8">Módulos sem Core Pai</th></tr>
           {% endif %}
           {% for addon in group.addons %}
             {% include "modules/partials/module_row.html" with mod=addon %}
           {% endfor %}
         {% empty %}
           <tr>
-            <td colspan="8" class="px-5 py-8 text-center text-sm ui-text-muted">
+            <td colspan="8" class="vtx-help-text">
               Nenhum módulo encontrado.
             </td>
           </tr>

@@ -4,41 +4,40 @@
   x-data="vettryxWhatsNewModal"
   data-auto-open="{% if show_whats_new_modal %}true{% else %}false{% endif %}"
   data-ack-url="{% url 'common:changelog_ack' %}"
-  @vettryx-open-whats-new.window="openManual()"
-  @keydown.escape.window="if (open) acknowledge()"
+  x-bind="hubReleaseModal"
 >
   <div
-    x-cloak
+    hidden x-reveal
     x-show="open"
     x-transition.opacity
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 ui-modal-backdrop"
+    class="vtx-modal-backdrop" :class="{ 'is-open': open }"
     role="dialog"
     aria-modal="true"
     aria-labelledby="whats-new-modal-title"
   >
     <div
-      @click.away="acknowledge()"
+      x-bind="hubAcknowledgeOutside"
       x-transition.scale.origin.center
-      class="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl shadow-2xl ui-card"
+      class="vtx-modal-dialog vtx-modal-body"
     >
       <!-- Cabeçalho -->
-      <div class="flex items-start justify-between gap-4 border-b border-[var(--ui-border)] px-6 py-5">
-        <div class="flex items-start gap-3">
-          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ui-brand-mark">
-            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <div>
+        <div class="vtx-actions-row">
+          <span class="vtx-auth-brand">
+            <svg class="vtx-nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
             </svg>
           </span>
           <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="rounded-full px-2.5 py-0.5 font-mono text-xs font-bold ui-badge-active">
+            <div class="vtx-actions-row">
+              <span class="vx-badge vx-badge--ok">
                 v{{ latest_platform_release.version }}
               </span>
-              <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider ui-badge-info">
+              <span class="vx-badge vx-badge--info">
                 Novidades da Atualização
               </span>
             </div>
-            <h2 id="whats-new-modal-title" class="mt-2 text-lg font-bold leading-snug">
+            <h2 id="whats-new-modal-title">
               {{ latest_platform_release.title }}
             </h2>
           </div>
@@ -46,8 +45,8 @@
 
         <button
           type="button"
-          @click="acknowledge()"
-          class="rounded-lg p-1.5 text-sm ui-btn-ghost"
+          x-bind="hubAcknowledge"
+          class="vx-btn vx-btn--ghost"
           aria-label="Fechar novidades"
         >
           &times;
@@ -55,24 +54,24 @@
       </div>
 
       <!-- Conteúdo -->
-      <div class="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-        <p class="text-sm leading-relaxed ui-text-muted">
+      <div class="vtx-actions-row">
+        <p class="vtx-help-text">
           {{ latest_platform_release.summary|render_release_inline }}
         </p>
 
-        <div class="space-y-2.5">
-          <h3 class="text-xs font-bold uppercase tracking-wider ui-text-muted">
+        <div class="vtx-grid">
+          <h3 class="vtx-help-text">
             O que mudou nesta versão
           </h3>
-          <ul class="space-y-2.5">
+          <ul class="vtx-grid">
             {% for note in latest_platform_release.notes %}
-              <li class="flex items-start gap-2.5 rounded-xl p-3 text-sm ui-card-subtle">
+              <li class="vtx-card vtx-card-body">
                 <span
-                  class="mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold {% if note.category == 'Novidade' %}ui-badge-active{% elif note.category == 'Melhoria' %}ui-badge-info{% elif note.category == 'Correção' %}ui-badge-warning{% else %}ui-badge-security{% endif %}"
+                  class="{% if note.category == 'Novidade' %}vx-badge vx-badge--ok{% elif note.category == 'Melhoria' %}vx-badge vx-badge--info{% elif note.category == 'Correção' %}vx-badge vx-badge--warn{% else %}vx-badge vx-badge--info{% endif %}"
                 >
                   {{ note.category }}
                 </span>
-                <span class="leading-relaxed">{{ note.text|render_release_inline }}</span>
+                <span>{{ note.text|render_release_inline }}</span>
               </li>
             {% endfor %}
           </ul>
@@ -80,18 +79,18 @@
       </div>
 
       <!-- Rodapé -->
-      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ui-border)] px-6 py-4">
+      <div>
         <a
           href="{% url 'common:changelog' %}"
-          class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-ghost"
+          class="vx-btn vx-btn--ghost"
         >
           Histórico completo
         </a>
         <button
           type="button"
-          @click="acknowledge()"
+          x-bind="hubAcknowledge"
           :disabled="submitting"
-          class="rounded-xl px-5 py-2 text-sm shadow-sm ui-btn-primary disabled:opacity-60"
+          class="vx-btn vx-btn--primary"
           x-text="submitting ? 'Salvando...' : 'Entendi'"
         >
           Entendi

@@ -1,11 +1,6 @@
 {% extends "vettryx_ui/auth_base.html" %}
-{% load static %}
 
 {% block title %}{% block auth_page_title %}Autenticação{% endblock %} — {{ brand_theme.name|default:"VETTRYX Hub" }}{% endblock %}
-
-{% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/hub.css' %}" />
-{% endblock %}
 
 {% block auth_subtitle %}
   <p class="vtx-auth-subtitle">Acesso seguro com autenticação em dois fatores (2FA)</p>

@@ -1,148 +1,146 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="space-y-5">
-  <div class="flex flex-wrap items-center justify-between gap-3">
+<div class="vtx-grid">
+  <div class="vtx-actions-row">
     <div>
-      <h2 class="text-xl font-bold">Gestão de Usuários</h2>
-      <p class="text-xs ui-text-muted">Controle contas da equipe interna, clientes do Portal, proteção 2FA/Passkey e convites de ativação.</p>
+      <h2>Gestão de Usuários</h2>
+      <p class="vtx-help-text">Controle contas da equipe interna, clientes do Portal, proteção 2FA/Passkey e convites de ativação.</p>
     </div>
-    <a href="{% url 'users:create' %}" class="rounded-xl px-4 py-2 text-sm ui-btn-primary">+ Novo Usuário</a>
+    <a href="{% url 'users:create' %}" class="vx-btn vx-btn--primary">+ Novo Usuário</a>
   </div>
 
   <!-- Banner One-Time: Link de Ativação ou Senha Temporária Forte -->
   {% if onboarding_flash %}
     <div
-      class="rounded-2xl p-5 shadow-sm ui-card ui-changelog-card-current space-y-3"
+      class="vtx-card vtx-card-body"
       x-data="vettryxCopyBox"
       data-copy-text="{{ onboarding_flash.value }}"
     >
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="vtx-actions-row">
         <div>
-          <p class="text-sm font-bold">
+          <p>
             {% if onboarding_flash.mode == 'temp_password' %}
               Senha Temporária Forte gerada para <code>{{ onboarding_flash.username }}</code>
             {% else %}
               Link de Ativação Zero-Knowledge (24h) gerado para <code>{{ onboarding_flash.username }}</code>
             {% endif %}
           </p>
-          <p class="text-xs ui-text-muted">
+          <p class="vtx-help-text">
             Exibido uma única vez por segurança. Copie agora caso o servidor SMTP não esteja configurado.
           </p>
         </div>
         <button
           type="button"
-          @click="copy()"
-          class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-primary"
+          x-bind="hubCopy"
+          class="vx-btn vx-btn--primary"
           x-text="copied ? 'Copiado!' : 'Copiar'"
         >
           Copiar
         </button>
       </div>
-      <div class="overflow-x-auto rounded-xl p-3 font-mono text-xs ui-card-subtle">
+      <div class="vtx-card vtx-card-body">
         {{ onboarding_flash.value }}
       </div>
     </div>
   {% endif %}
 
   <!-- Filtros -->
-  <form method="get" class="grid grid-cols-1 gap-3 rounded-2xl p-4 ui-card sm:grid-cols-4">
+  <form method="get" class="vtx-card vtx-card-body">
     <input
       type="text"
       name="q"
       value="{{ request.GET.q|default:'' }}"
       placeholder="Buscar nome, usuário ou e-mail..."
-      class="rounded-xl px-3.5 py-2 text-sm ui-input sm:col-span-2"
+      class="vtx-input"
     />
-    <select name="user_type" class="rounded-xl px-3 py-2 text-sm ui-input">
+    <select name="user_type" class="vtx-input">
       <option value="">Todos os tipos</option>
       <option value="staff" {% if selected_user_type == 'staff' %}selected{% endif %}>Equipe / Staff</option>
       <option value="portal" {% if selected_user_type == 'portal' %}selected{% endif %}>Portal do Cliente</option>
     </select>
-    <div class="flex gap-2">
-      <select name="status" class="w-full rounded-xl px-3 py-2 text-sm ui-input">
+    <div class="vtx-actions-row">
+      <select name="status" class="vtx-input">
         <option value="">Todos os status</option>
         <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Ativos</option>
         <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inativos</option>
         <option value="pending" {% if selected_status == 'pending' %}selected{% endif %}>Aguardando Ativação</option>
       </select>
-      <button type="submit" class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-secondary">Filtrar</button>
+      <button type="submit" class="vx-btn vx-btn--secondary">Filtrar</button>
     </div>
   </form>
 
   <!-- Tabela de Usuários -->
-  <div class="rounded-2xl shadow-sm ui-card overflow-hidden">
-    <div class="overflow-x-auto">
-      <table class="min-w-full text-left text-sm">
-        <thead class="text-xs uppercase tracking-wider ui-table-head">
+  <div class="vtx-card vtx-card-body">
+    <div class="vtx-table-wrapper">
+      <table class="vtx-table">
+        <thead>
           <tr>
-            <th class="px-5 py-3">Usuário</th>
-            <th class="px-5 py-3">Papel</th>
-            <th class="px-5 py-3">Segurança (2FA/Passkey)</th>
-            <th class="px-5 py-3">Status</th>
-            <th class="px-5 py-3">Último Acesso</th>
-            <th class="px-5 py-3 text-right">Ações</th>
+            <th>Usuário</th>
+            <th>Papel</th>
+            <th>Segurança (2FA/Passkey)</th>
+            <th>Status</th>
+            <th>Último Acesso</th>
+            <th>Ações</th>
           </tr>
         </thead>
-        <tbody class="ui-divide">
+        <tbody>
           {% for u in object_list %}
             <tr>
-              <td class="px-5 py-3">
-                <p class="font-semibold">{{ u.username }}</p>
-                <p class="text-xs ui-text-muted">
+              <td>
+                <p>{{ u.username }}</p>
+                <p class="vtx-help-text">
                   {% if u.get_full_name %}{{ u.get_full_name }} • {% endif %}{{ u.email|default:"Sem e-mail" }}
                 </p>
               </td>
-              <td class="px-5 py-3 whitespace-nowrap space-x-1">
+              <td>
                 {% if u.is_superuser %}
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Superusuário</span>
+                  <span class="vx-badge vx-badge--ok">Superusuário</span>
                 {% elif u.is_staff %}
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-info">Staff</span>
+                  <span class="vx-badge vx-badge--info">Staff</span>
                 {% endif %}
                 {% if u.client_portal_profile %}
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">
+                  <span class="vx-badge vx-badge--neutral">
                     Portal ({{ u.client_portal_profile.client.name }})
                   </span>
                 {% endif %}
               </td>
-              <td class="px-5 py-3 whitespace-nowrap">
+              <td>
                 {% if u.has_totp or u.has_passkey %}
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Protegido</span>
+                  <span class="vx-badge vx-badge--ok">Protegido</span>
                 {% else %}
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">Sem 2FA</span>
+                  <span class="vx-badge vx-badge--warn">Sem 2FA</span>
                 {% endif %}
               </td>
-              <td class="px-5 py-3 whitespace-nowrap">
+              <td>
                 {% if not u.is_active %}
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-danger">Inativo</span>
+                  <span class="vx-badge vx-badge--danger">Inativo</span>
                 {% elif u.security_state and u.security_state.is_pending_activation %}
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">Aguardando Ativação</span>
+                  <span class="vx-badge vx-badge--warn">Aguardando Ativação</span>
                 {% else %}
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Ativo</span>
+                  <span class="vx-badge vx-badge--ok">Ativo</span>
                 {% endif %}
               </td>
-              <td class="px-5 py-3 font-mono text-xs ui-text-muted whitespace-nowrap">
+              <td class="vtx-help-text">
                 {{ u.last_login|date:"d/m/Y H:i"|default:"Nunca acessou" }}
               </td>
-              <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">
-                <a href="{% url 'users:update' u.pk %}" class="text-xs font-semibold hover:underline ui-text-secondary">Editar</a>
+              <td>
+                <a href="{% url 'users:update' u.pk %}">Editar</a>
                 <form
                   method="post"
                   action="{% url 'users:force_reset' u.pk %}"
-                  class="inline"
                   data-confirm="Gerar novo link de ativação/redefinição obrigatória (24h) para '{{ u.username }}'?"
                 >
                   {% csrf_token %}
-                  <button type="submit" class="text-xs font-semibold hover:underline ui-text-muted">Resetar Senha</button>
+                  <button type="submit" class="vtx-help-text">Resetar Senha</button>
                 </form>
                 {% if u.pk != request.user.pk %}
                   <form
                     method="post"
                     action="{% url 'users:toggle_active' u.pk %}"
-                    class="inline"
                     data-confirm="{% if u.is_active %}Inativar{% else %}Reativar{% endif %} a conta '{{ u.username }}'?"
                   >
                     {% csrf_token %}
-                    <button type="submit" class="text-xs font-semibold hover:underline ui-text-danger">
+                    <button type="submit" class="vtx-error-text">
                       {% if u.is_active %}Inativar{% else %}Reativar{% endif %}
                     </button>
                   </form>
@@ -151,7 +149,7 @@
             </tr>
           {% empty %}
             <tr>
-              <td colspan="6" class="px-5 py-8 text-center text-sm ui-text-muted">Nenhum usuário encontrado.</td>
+              <td colspan="6" class="vtx-help-text">Nenhum usuário encontrado.</td>
             </tr>
           {% endfor %}
         </tbody>

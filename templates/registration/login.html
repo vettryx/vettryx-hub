@@ -1,11 +1,6 @@
 {% extends "vettryx_ui/auth_base.html" %}
-{% load static %}
 
 {% block title %}Entrar — {{ brand_theme.name|default:"VETTRYX Hub" }}{% endblock %}
-
-{% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/hub.css' %}" />
-{% endblock %}
 
 {% block auth_subtitle %}
   <p class="vtx-auth-subtitle">Acesse o painel de gestão integrada</p>
@@ -13,21 +8,21 @@
 
 {% block auth_content %}
   {% if form.non_field_errors %}
-    <div class="mb-4 rounded-xl px-4 py-3 text-sm ui-badge-danger">
+    <div class="vx-badge vx-badge--danger">
       {% for error in form.non_field_errors %}
         <p>{{ error }}</p>
       {% endfor %}
     </div>
   {% endif %}
 
-  <form method="post" class="space-y-5">
+  <form method="post" class="vtx-grid">
     {% csrf_token %}
     {% if next %}
       <input type="hidden" name="next" value="{{ next }}" />
     {% endif %}
 
     <div>
-      <label for="id_username" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+      <label for="id_username" class="vtx-label">
         Usuário
       </label>
       <input
@@ -38,13 +33,13 @@
         required
         autofocus
         autocomplete="username"
-        class="w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
+        class="vtx-input"
         placeholder="Digite seu usuário"
       />
     </div>
 
     <div>
-      <label for="id_password" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+      <label for="id_password" class="vtx-label">
         Senha
       </label>
       <input
@@ -53,12 +48,12 @@
         id="id_password"
         required
         autocomplete="current-password"
-        class="w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
+        class="vtx-input"
         placeholder="••••••••"
       />
     </div>
 
-    <button type="submit" class="w-full rounded-xl px-4 py-2.5 text-sm transition shadow-sm ui-btn-primary">
+    <button type="submit" class="vx-btn vx-btn--primary">
       Entrar no Painel
     </button>
   </form>

@@ -1,49 +1,49 @@
-<div class="rounded-2xl shadow-sm ui-card overflow-hidden">
-  <div class="overflow-x-auto">
-    <table class="min-w-full text-left text-sm">
-      <thead class="text-xs uppercase tracking-wider ui-table-head">
+<div class="vtx-card vtx-card-body">
+  <div class="vtx-table-wrapper">
+    <table class="vtx-table">
+      <thead>
         <tr>
-          <th class="px-5 py-3">
-            <a href="?order_by={% if current_order_field == 'level' and not current_order_desc %}-level{% else %}level{% endif %}" hx-get="?order_by={% if current_order_field == 'level' and not current_order_desc %}-level{% else %}level{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Nível</a>
+          <th>
+            <a href="?order_by={% if current_order_field == 'level' and not current_order_desc %}-level{% else %}level{% endif %}" hx-get="?order_by={% if current_order_field == 'level' and not current_order_desc %}-level{% else %}level{% endif %}" hx-target="#list-results" hx-push-url="true">Nível</a>
           </th>
-          <th class="px-5 py-3">Licença / Site</th>
-          <th class="px-5 py-3">
-            <a href="?order_by={% if current_order_field == 'module_slug' and not current_order_desc %}-module_slug{% else %}module_slug{% endif %}" hx-get="?order_by={% if current_order_field == 'module_slug' and not current_order_desc %}-module_slug{% else %}module_slug{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Módulo</a>
+          <th>Licença / Site</th>
+          <th>
+            <a href="?order_by={% if current_order_field == 'module_slug' and not current_order_desc %}-module_slug{% else %}module_slug{% endif %}" hx-get="?order_by={% if current_order_field == 'module_slug' and not current_order_desc %}-module_slug{% else %}module_slug{% endif %}" hx-target="#list-results" hx-push-url="true">Módulo</a>
           </th>
-          <th class="px-5 py-3">Mensagem</th>
-          <th class="px-5 py-3">
-            <a href="?order_by={% if current_order_field == 'created_at' and not current_order_desc %}-created_at{% else %}created_at{% endif %}" hx-get="?order_by={% if current_order_field == 'created_at' and not current_order_desc %}-created_at{% else %}created_at{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Data/Hora</a>
+          <th>Mensagem</th>
+          <th>
+            <a href="?order_by={% if current_order_field == 'created_at' and not current_order_desc %}-created_at{% else %}created_at{% endif %}" hx-get="?order_by={% if current_order_field == 'created_at' and not current_order_desc %}-created_at{% else %}created_at{% endif %}" hx-target="#list-results" hx-push-url="true">Data/Hora</a>
           </th>
-          <th class="px-5 py-3 text-right">Payload</th>
+          <th>Payload</th>
         </tr>
       </thead>
-      <tbody class="ui-divide">
+      <tbody>
         {% for row in rows %}
           {% with log=row.log %}
           <tr>
-            <td class="px-5 py-3 whitespace-nowrap">
-              <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {% if log.level == 'ERR' %}ui-badge-danger{% elif log.level == 'WARN' %}ui-badge-warning{% elif log.level == 'AUDIT' %}ui-badge-active{% else %}ui-badge-info{% endif %}">
+            <td>
+              <span class="{% if log.level == 'ERR' %}vx-badge vx-badge--danger{% elif log.level == 'WARN' %}vx-badge vx-badge--warn{% elif log.level == 'AUDIT' %}vx-badge vx-badge--ok{% else %}vx-badge vx-badge--info{% endif %}">
                 {{ log.level }}
               </span>
             </td>
-            <td class="px-5 py-3">
-              <a href="{% url 'licenses_web:detail' log.license_id %}" class="font-medium hover:underline ui-text-secondary">{{ log.license.site_url }}</a>
-              <div class="text-xs ui-text-muted">{{ log.license.client.name }}</div>
+            <td>
+              <a href="{% url 'licenses_web:detail' log.license_id %}">{{ log.license.site_url }}</a>
+              <div class="vtx-help-text">{{ log.license.client.name }}</div>
             </td>
-            <td class="px-5 py-3 font-mono text-xs">{{ log.module_slug|default:"—" }}</td>
-            <td class="px-5 py-3 max-w-md truncate">{{ log.message }}</td>
-            <td class="px-5 py-3 whitespace-nowrap text-xs ui-text-muted">{{ log.created_at|date:"d/m/Y H:i" }}</td>
-            <td class="px-5 py-3 text-right whitespace-nowrap">
+            <td>{{ log.module_slug|default:"—" }}</td>
+            <td>{{ log.message }}</td>
+            <td class="vtx-help-text">{{ log.created_at|date:"d/m/Y H:i" }}</td>
+            <td>
               <button
                 type="button"
-                @click="openPayload($el)"
+                x-bind="hubOpenPayload"
                 data-level="{{ log.level }}"
                 data-site="{{ log.license.site_url }}"
                 data-module="{{ log.module_slug|default:'' }}"
                 data-date="{{ log.created_at|date:'d/m/Y H:i:s' }}"
                 data-message="{{ log.message }}"
                 data-payload="{{ row.payload_pretty }}"
-                class="rounded-lg px-3 py-1 text-xs font-semibold ui-btn-secondary"
+                class="vx-btn vx-btn--secondary"
               >
                 Ver JSON
               </button>
@@ -52,7 +52,7 @@
           {% endwith %}
         {% empty %}
           <tr>
-            <td colspan="6" class="px-5 py-8 text-center text-sm ui-text-muted">
+            <td colspan="6" class="vtx-help-text">
               Nenhum log de telemetria encontrado.
             </td>
           </tr>

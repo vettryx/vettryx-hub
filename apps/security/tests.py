@@ -697,6 +697,10 @@ class PCIPasswordProfileAndUsersManagementTests(TestCase):
 
         # 1. GET /account/profile/ deve preencher TODOS os campos iniciais no HTML
         get_resp = self.client.get(profile_url)
+        self.assertContains(get_resp, 'class="vx-avatar-initials"')
+        self.assertNotContains(get_resp, 'class="vx-topbar-avatar"')
+        for component in ("vx-profile-header", "vx-profile-avatar", "vx-security-confirm-box", "vx-status-row"):
+            self.assertContains(get_resp, f'class="{component}"')
         self.assertEqual(get_resp.status_code, status.HTTP_200_OK)
         form = get_resp.context["form"]
         self.assertEqual(form["first_name"].value(), "André")
@@ -739,6 +743,8 @@ class PCIPasswordProfileAndUsersManagementTests(TestCase):
                 self.assertEqual(state.phone, "(31) 98888-7777")
                 self.assertTrue(bool(state.avatar))
                 self.assertTrue(upload_resp.context["current_user_avatar_url"])
+                self.assertContains(upload_resp, 'class="vx-topbar-avatar"')
+                self.assertNotContains(upload_resp, 'class="vx-avatar-initials"')
 
                 # Remoção imediata do avatar via AJAX
                 del_resp = self.client.post(

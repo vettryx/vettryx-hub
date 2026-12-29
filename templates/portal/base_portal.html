@@ -1,12 +1,7 @@
 {% extends "vettryx_ui/base.html" %}
-{% load static %}
 
 {% block title %}{{ title|default:"Portal do Cliente" }} — {{ brand_theme.name|default:"VETTRYX Hub" }}{% endblock %}
 {% block page_title %}{% block header_title %}{{ title|default:"Portal do Cliente" }}{% endblock %}{% endblock %}
-
-{% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/hub.css' %}" />
-{% endblock %}
 
 {% block brand_url %}{% url 'portal:dashboard' %}{% endblock %}
 
@@ -16,7 +11,7 @@
     class="vtx-nav-item{% if active_portal_menu == 'dashboard' %} is-active{% endif %}"
     title="Minhas Licenças"
   >
-    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+    <svg class="vtx-nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
     <span class="vtx-nav-label">Minhas Licenças</span>
   </a>
 
@@ -25,7 +20,7 @@
     class="vtx-nav-item{% if active_portal_menu == 'account' %} is-active{% endif %}"
     title="Minha Conta & 2FA"
   >
-    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+    <svg class="vtx-nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
     <span class="vtx-nav-label">Minha Conta &amp; 2FA</span>
   </a>
 
@@ -34,7 +29,7 @@
     class="vtx-nav-item{% if '/account/two_factor' in request.path %} is-active{% endif %}"
     title="Configurar 2FA"
   >
-    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+    <svg class="vtx-nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
     <span class="vtx-nav-label">Segurança (2FA)</span>
   </a>
 {% endblock %}
@@ -46,30 +41,16 @@
 {% block topbar_actions %}
   <a
     href="{% url 'security:profile' %}"
-    class="inline-flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-semibold hover:opacity-90 ui-text-secondary"
+    class="vtx-actions-row"
     title="Abrir Meu Perfil"
   >
-    {% if current_user_avatar_url %}
-      <img
-        src="{{ current_user_avatar_url }}"
-        alt="{{ user.get_username }}"
-        data-topbar-avatar-img
-        class="h-7 w-7 rounded-full object-cover ui-avatar-ring"
-      />
-    {% else %}
-      <span
-        data-topbar-avatar-initials
-        class="inline-flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-extrabold ui-avatar-fallback"
-      >
-        {{ current_user_initials|default:"U" }}
-      </span>
-    {% endif %}
-    <span class="hidden md:inline hover:underline">{{ user.get_username }}</span>
+    {% include "includes/topbar_avatar.html" %}
+    <span>{{ user.get_username }}</span>
   </a>
 
-  <form method="post" action="{% url 'logout' %}" class="inline">
+  <form method="post" action="{% url 'logout' %}">
     {% csrf_token %}
-    <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ui-btn-ghost">
+    <button type="submit" class="vx-btn vx-btn--ghost">
       Sair
     </button>
   </form>

@@ -10,12 +10,8 @@ from modules.models import Module
 
 from releases.models import Release
 
-INPUT_CLASSES = "w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
-FILE_CLASSES = (
-    "block w-full text-xs ui-input rounded-xl px-3 py-2 "
-    "file:mr-3 file:rounded-lg file:border-0 file:px-3 file:py-1.5 file:text-xs file:font-semibold"
-)
-CHECKBOX_CLASSES = "h-4 w-4 rounded accent-[var(--brand-accent)]"
+INPUT_CLASSES = "vtx-input"
+FILE_CLASSES = "vtx-file-input"
 
 
 class ReleaseForm(forms.ModelForm):
@@ -48,8 +44,8 @@ class ReleaseForm(forms.ModelForm):
             "changelog": forms.Textarea(
                 attrs={"class": INPUT_CLASSES, "rows": 5, "placeholder": "Descreva novidades e correções..."}
             ),
-            "is_published": forms.CheckboxInput(attrs={"class": CHECKBOX_CLASSES}),
-            "is_mandatory": forms.CheckboxInput(attrs={"class": CHECKBOX_CLASSES}),
+            "is_published": forms.CheckboxInput(),
+            "is_mandatory": forms.CheckboxInput(),
             "idle": forms.Select(attrs={"class": INPUT_CLASSES}),
             "notes": forms.Textarea(attrs={"class": INPUT_CLASSES, "rows": 3}),
         }

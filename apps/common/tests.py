@@ -388,6 +388,17 @@ class ThemeCSSAndTemplateAuditTests(TestCase):
         self.assertContains(resp_custom, "--brand-primary: #123456;")
         self.assertContains(resp_custom, "--brand-accent: #ABCDEF;")
 
+    def test_hub_uses_core_styles_only(self):
+        self.assertEqual(settings.VETTRYX_UI_BASE_TEMPLATE, "base.html")
+        self.assertFalse(list((settings.BASE_DIR / "static" / "css").rglob("*.css")))
+        actions = (settings.BASE_DIR / "static/js/hub-ui.js").read_text(encoding="utf-8")
+        for template in (settings.BASE_DIR / "templates").rglob("*.html"):
+            with self.subTest(template=template.name):
+                source = template.read_text(encoding="utf-8")
+                for binding in re.findall(r'x-bind="(hub\w+)"', source):
+                    self.assertIn(f'Alpine.bind("{binding}"', actions)
+                self.assertNotRegex(source, r"hub\.css|tailwind|ui-(?:btn|card|badge|input)\b|\s@[\w.-]+=")
+
     def test_templates_have_no_inline_style_or_script_blocks(self):
         templates_dir = settings.BASE_DIR / "templates"
         html_files = sorted(templates_dir.rglob("*.html"))

@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="mx-auto max-w-4xl space-y-6">
-  <div class="flex items-center justify-between">
-    <h2 class="text-xl font-bold">{{ title }}</h2>
-    <a href="{{ return_url }}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-ghost">&larr; Voltar</a>
+<div class="vtx-grid">
+  <div class="vtx-actions-row">
+    <h2>{{ title }}</h2>
+    <a href="{{ return_url }}" class="vx-btn vx-btn--ghost">&larr; Voltar</a>
   </div>
 
   <form
     method="post"
-    class="space-y-6 rounded-2xl p-6 shadow-sm ui-card"
+    class="vtx-card vtx-card-body"
     data-client-form
     x-data="vettryxClientForm"
     data-cep-url-template="{% url 'clients:api_cep_lookup' '00000000' %}"
@@ -19,48 +19,48 @@
     {% csrf_token %}
 
     <!-- Bloco 1: Dados Cadastrais & Fiscais -->
-    <div class="space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Dados Cadastrais &amp; Fiscais</h3>
+    <div class="vtx-grid">
+      <div class="vtx-actions-row">
+        <h3 class="vtx-help-text">Dados Cadastrais &amp; Fiscais</h3>
         <label
           for="{{ form.is_international.id_for_label }}"
-          class="inline-flex cursor-pointer items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold ui-card-subtle"
+          class="vtx-label"
         >
           {{ form.is_international }}
           <span>Cliente do Exterior (Internacional)</span>
         </label>
       </div>
 
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div class="sm:col-span-2">
-          <label for="{{ form.name.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.name.label }}</label>
+      <div class="vtx-grid vtx-grid-2">
+        <div>
+          <label for="{{ form.name.id_for_label }}" class="vtx-label">{{ form.name.label }}</label>
           {{ form.name }}
-          {% for error in form.name.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+          {% for error in form.name.errors %}<p class="vtx-error-text">{{ error }}</p>{% endfor %}
         </div>
         <div>
-          <label for="{{ form.fantasy_name.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.fantasy_name.label }}</label>
+          <label for="{{ form.fantasy_name.id_for_label }}" class="vtx-label">{{ form.fantasy_name.label }}</label>
           {{ form.fantasy_name }}
-          {% for error in form.fantasy_name.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+          {% for error in form.fantasy_name.errors %}<p class="vtx-error-text">{{ error }}</p>{% endfor %}
         </div>
         <div>
-          <label for="{{ form.person_type.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.person_type.label }}</label>
+          <label for="{{ form.person_type.id_for_label }}" class="vtx-label">{{ form.person_type.label }}</label>
           {{ form.person_type }}
         </div>
         <div>
           <label
             for="{{ form.cpf_cnpj.id_for_label }}"
-            class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted"
+            class="vtx-label"
             x-text="isInternational ? 'Tax ID / EIN / NIF / VAT' : 'CPF/CNPJ'"
           >
             {{ form.cpf_cnpj.label }}
           </label>
           {{ form.cpf_cnpj }}
-          {% for error in form.cpf_cnpj.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+          {% for error in form.cpf_cnpj.errors %}<p class="vtx-error-text">{{ error }}</p>{% endfor %}
         </div>
         <div>
           <label
             for="{{ form.rg_ie.id_for_label }}"
-            class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted"
+            class="vtx-label"
             x-text="isInternational ? 'Registro / ID Local' : 'RG / Inscrição Estadual'"
           >
             {{ form.rg_ie.label }}
@@ -68,146 +68,145 @@
           {{ form.rg_ie }}
         </div>
         <div x-show="!isInternational">
-          <label for="{{ form.municipal_registration.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.municipal_registration.label }}</label>
+          <label for="{{ form.municipal_registration.id_for_label }}" class="vtx-label">{{ form.municipal_registration.label }}</label>
           {{ form.municipal_registration }}
         </div>
         <div x-show="!isInternational">
-          <label for="{{ form.tax_regime.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.tax_regime.label }}</label>
+          <label for="{{ form.tax_regime.id_for_label }}" class="vtx-label">{{ form.tax_regime.label }}</label>
           {{ form.tax_regime }}
         </div>
-        <div x-cloak x-show="isInternational" class="sm:col-span-2">
-          <label for="{{ form.country.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.country.label }}</label>
+        <div hidden x-reveal x-show="isInternational">
+          <label for="{{ form.country.id_for_label }}" class="vtx-label">{{ form.country.label }}</label>
           {{ form.country }}
-          {% for error in form.country.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+          {% for error in form.country.errors %}<p class="vtx-error-text">{{ error }}</p>{% endfor %}
         </div>
         <div>
-          <label for="{{ form.email.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.email.label }}</label>
+          <label for="{{ form.email.id_for_label }}" class="vtx-label">{{ form.email.label }}</label>
           {{ form.email }}
-          {% for error in form.email.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+          {% for error in form.email.errors %}<p class="vtx-error-text">{{ error }}</p>{% endfor %}
         </div>
         <div>
-          <label for="{{ form.phone.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.phone.label }}</label>
+          <label for="{{ form.phone.id_for_label }}" class="vtx-label">{{ form.phone.label }}</label>
           {{ form.phone }}
         </div>
         <div>
-          <label for="{{ form.website.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.website.label }}</label>
+          <label for="{{ form.website.id_for_label }}" class="vtx-label">{{ form.website.label }}</label>
           {{ form.website }}
-          {% for error in form.website.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+          {% for error in form.website.errors %}<p class="vtx-error-text">{{ error }}</p>{% endfor %}
         </div>
         <div>
-          <label for="{{ form.idle.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.idle.label }}</label>
+          <label for="{{ form.idle.id_for_label }}" class="vtx-label">{{ form.idle.label }}</label>
           {{ form.idle }}
         </div>
       </div>
     </div>
 
     <!-- Bloco 2: Endereço Completo (Busca Bidirecional Inteligente: CEP <-> Logradouro) -->
-    <div class="space-y-4 pt-5 ui-border-t" data-address-group>
-      <div class="flex flex-wrap items-center justify-between gap-2">
+    <div data-address-group>
+      <div class="vtx-actions-row">
         <div>
-          <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Endereço Completo</h3>
-          <p class="text-xs ui-text-muted" x-show="!isInternational">
+          <h3 class="vtx-help-text">Endereço Completo</h3>
+          <p class="vtx-help-text" x-show="!isInternational">
             Informe o CEP (preenchimento automático ao completar 8 dígitos) ou digite o logradouro para buscar sugestões com CEP oficial.
           </p>
-          <p class="text-xs ui-text-muted" x-cloak x-show="isInternational">
+          <p class="vtx-help-text" hidden x-reveal x-show="isInternational">
             Digite o endereço no campo Logradouro para pesquisar sugestões internacionais (OpenStreetMap) ou preencha os campos manualmente.
           </p>
         </div>
         <span
-          x-cloak
+          hidden x-reveal
           x-show="feedback"
           x-text="feedback"
-          class="rounded-full px-3 py-0.5 text-xs font-semibold"
-          :class="feedbackError ? 'ui-badge-danger' : 'ui-badge-active'"
+          :class="feedbackError ? 'vx-badge vx-badge--danger' : 'vx-badge vx-badge--ok'"
         ></span>
       </div>
 
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
-        <div class="sm:col-span-2">
+      <div class="vtx-grid">
+        <div>
           <label
             for="{{ form.cep.id_for_label }}"
-            class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted"
+            class="vtx-label"
             x-text="isInternational ? 'Postal Code / ZIP Code' : 'CEP'"
           >
             {{ form.cep.label }}
           </label>
-          <div class="flex gap-2">
+          <div class="vtx-actions-row">
             {{ form.cep }}
             <button
               type="button"
               data-cep-search
               x-show="!isInternational"
-              @click="lookupCep(true)"
+              x-bind="hubLookupCep"
               :disabled="loadingCep"
-              class="shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold ui-btn-secondary disabled:opacity-50"
+              class="vx-btn vx-btn--secondary"
               x-text="loadingCep ? 'Buscando...' : 'Buscar CEP'"
             >
               Buscar CEP
             </button>
           </div>
-          {% for error in form.cep.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+          {% for error in form.cep.errors %}<p class="vtx-error-text">{{ error }}</p>{% endfor %}
         </div>
 
-        <div class="relative sm:col-span-3" @click.outside="closeSuggestions()">
-          <div class="mb-1.5 flex items-center justify-between gap-2">
-            <label for="{{ form.street.id_for_label }}" class="block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.street.label }}</label>
-            <span x-cloak x-show="searchingAddress" class="text-[11px] ui-text-secondary">Buscando endereços...</span>
+        <div x-bind="hubCloseSuggestionsOutside">
+          <div class="vtx-actions-row">
+            <label for="{{ form.street.id_for_label }}" class="vtx-label">{{ form.street.label }}</label>
+            <span hidden x-reveal x-show="searchingAddress">Buscando endereços...</span>
           </div>
           {{ form.street }}
 
           <!-- Dropdown de Sugestões de Endereço -->
           <div
-            x-cloak
+            hidden x-reveal
             x-show="suggestionsOpen"
             x-transition.opacity
-            class="absolute left-0 right-0 z-30 mt-1.5 rounded-xl ui-autocomplete-menu"
+            class="vx-searchable-list"
             role="listbox"
             aria-label="Sugestões de endereço"
           >
             <template x-for="(item, idx) in suggestions" :key="idx">
               <button
                 type="button"
-                @mousedown.prevent="selectSuggestion(item)"
-                class="flex w-full items-start justify-between gap-2 px-3.5 py-2.5 text-left text-xs ui-autocomplete-item"
+                x-bind="hubSelectSuggestion"
+                class="vx-btn vx-btn--ghost"
                 role="option"
               >
-                <span class="min-w-0 flex-1">
-                  <span class="block font-semibold" x-text="item.street || item.label"></span>
+                <span class="vtx-actions-row">
+                  <span x-text="item.street || item.label"></span>
                   <span
-                    class="block truncate text-[11px] ui-text-muted"
+                    class="vtx-help-text"
                     x-text="[item.neighborhood, item.city && item.state ? `${item.city}/${item.state}` : (item.city || item.state), isInternational ? item.country : ''].filter(Boolean).join(', ')"
                   ></span>
                 </span>
                 <span
                   x-show="item.cep"
                   x-text="item.cep"
-                  class="shrink-0 rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold ui-badge-info"
+                  class="vx-badge vx-badge--info"
                 ></span>
               </button>
             </template>
           </div>
         </div>
 
-        <div class="sm:col-span-1">
-          <label for="{{ form.number.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.number.label }}</label>
+        <div>
+          <label for="{{ form.number.id_for_label }}" class="vtx-label">{{ form.number.label }}</label>
           {{ form.number }}
         </div>
-        <div class="sm:col-span-2">
-          <label for="{{ form.complement.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.complement.label }}</label>
+        <div>
+          <label for="{{ form.complement.id_for_label }}" class="vtx-label">{{ form.complement.label }}</label>
           {{ form.complement }}
         </div>
-        <div class="sm:col-span-2">
-          <label for="{{ form.neighborhood.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.neighborhood.label }}</label>
+        <div>
+          <label for="{{ form.neighborhood.id_for_label }}" class="vtx-label">{{ form.neighborhood.label }}</label>
           {{ form.neighborhood }}
         </div>
-        <div class="sm:col-span-1">
-          <label for="{{ form.city.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.city.label }}</label>
+        <div>
+          <label for="{{ form.city.id_for_label }}" class="vtx-label">{{ form.city.label }}</label>
           {{ form.city }}
         </div>
-        <div class="sm:col-span-1">
+        <div>
           <label
             for="{{ form.state.id_for_label }}"
-            class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted"
+            class="vtx-label"
             x-text="isInternational ? 'Estado / Província / Região' : 'UF'"
           >
             {{ form.state.label }}
@@ -218,112 +217,112 @@
     </div>
 
     <!-- Bloco 3: Representante Legal / Signatário -->
-    <div class="space-y-4 pt-5 ui-border-t">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Representante Legal / Signatário de Contratos</h3>
+    <div>
+      <div class="vtx-actions-row">
+        <h3 class="vtx-help-text">Representante Legal / Signatário de Contratos</h3>
         <label
-          x-cloak
+          hidden x-reveal
           x-show="isPersonPF"
           for="{{ form.legal_rep_same_as_client.id_for_label }}"
-          class="inline-flex cursor-pointer items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold ui-card-subtle"
+          class="vtx-label"
         >
           {{ form.legal_rep_same_as_client }}
           <span>Mesmos dados de Dados Cadastrais &amp; Fiscais (Pessoa Física)</span>
         </label>
       </div>
 
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div class="sm:col-span-2">
-          <label for="{{ form.legal_rep_name.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.legal_rep_name.label }}</label>
+      <div class="vtx-grid vtx-grid-2">
+        <div>
+          <label for="{{ form.legal_rep_name.id_for_label }}" class="vtx-label">{{ form.legal_rep_name.label }}</label>
           {{ form.legal_rep_name }}
         </div>
         <div>
           <label
             for="{{ form.legal_rep_cpf.id_for_label }}"
-            class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted"
+            class="vtx-label"
             x-text="isInternational ? 'Documento / Passport / ID do Signatário' : 'CPF do Representante Legal'"
           >
             {{ form.legal_rep_cpf.label }}
           </label>
           {{ form.legal_rep_cpf }}
-          {% for error in form.legal_rep_cpf.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+          {% for error in form.legal_rep_cpf.errors %}<p class="vtx-error-text">{{ error }}</p>{% endfor %}
         </div>
         <div>
-          <label for="{{ form.legal_rep_role.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.legal_rep_role.label }}</label>
+          <label for="{{ form.legal_rep_role.id_for_label }}" class="vtx-label">{{ form.legal_rep_role.label }}</label>
           {{ form.legal_rep_role }}
         </div>
         <div>
-          <label for="{{ form.legal_rep_email.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.legal_rep_email.label }}</label>
+          <label for="{{ form.legal_rep_email.id_for_label }}" class="vtx-label">{{ form.legal_rep_email.label }}</label>
           {{ form.legal_rep_email }}
-          {% for error in form.legal_rep_email.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+          {% for error in form.legal_rep_email.errors %}<p class="vtx-error-text">{{ error }}</p>{% endfor %}
         </div>
         <div>
-          <label for="{{ form.legal_rep_phone.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.legal_rep_phone.label }}</label>
+          <label for="{{ form.legal_rep_phone.id_for_label }}" class="vtx-label">{{ form.legal_rep_phone.label }}</label>
           {{ form.legal_rep_phone }}
         </div>
       </div>
     </div>
 
     <!-- Bloco 4: Observações & Contatos Adicionais Modernos -->
-    <div class="space-y-4 pt-5 ui-border-t">
+    <div>
       <div>
-        <label for="{{ form.notes.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">{{ form.notes.label }}</label>
+        <label for="{{ form.notes.id_for_label }}" class="vtx-label">{{ form.notes.label }}</label>
         {{ form.notes }}
       </div>
 
-      <div class="space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Contatos Adicionais</h3>
+      <div class="vtx-grid">
+        <div class="vtx-actions-row">
+          <h3 class="vtx-help-text">Contatos Adicionais</h3>
           <button
             type="button"
             data-add-contact
-            class="rounded-xl px-3.5 py-2 text-xs font-semibold ui-btn-secondary"
+            class="vx-btn vx-btn--secondary"
           >
             + Adicionar Contato
           </button>
         </div>
 
         <div
-          x-cloak
+          hidden x-reveal
           x-show="contactToast"
           x-transition
-          class="flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-xs font-medium"
-          :class="contactToastError ? 'ui-badge-danger' : 'ui-badge-active'"
+          class="vtx-actions-row"
+          :class="contactToastError ? 'vx-badge vx-badge--danger' : 'vx-badge vx-badge--ok'"
           role="status"
         >
           <span x-text="contactToast"></span>
-          <button type="button" @click="contactToast = ''" class="opacity-70 hover:opacity-100">&times;</button>
+          <button type="button" x-bind="hubDismissContactToast">&times;</button>
         </div>
 
         {{ contact_formset.management_form }}
 
-        <div class="space-y-3" data-contacts-container>
+        <div class="vtx-grid" data-contacts-container>
           {% for cform in contact_formset %}
             <div
-              class="grid grid-cols-1 gap-3 rounded-xl p-3 sm:grid-cols-3 ui-card-subtle ui-contact-row"
+              class="vtx-card vtx-card-body"
               data-contact-row
               data-contact-id="{{ cform.instance.pk|default:'' }}"
             >
               {% for hidden in cform.hidden_fields %}{{ hidden }}{% endfor %}
               <div>
-                <label class="mb-1 block text-xs ui-text-muted">Tipo</label>
+                <label class="vtx-label">Tipo</label>
                 {{ cform.contact_type }}
-                {% for error in cform.contact_type.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+                {% for error in cform.contact_type.errors %}<p class="vtx-error-text">{{ error }}</p>{% endfor %}
               </div>
               <div>
-                <label class="mb-1 block text-xs ui-text-muted">Valor</label>
+                <label class="vtx-label">Valor</label>
                 {{ cform.value }}
-                {% for error in cform.value.errors %}<p class="mt-1 text-xs ui-text-danger">{{ error }}</p>{% endfor %}
+                {% for error in cform.value.errors %}<p class="vtx-error-text">{{ error }}</p>{% endfor %}
               </div>
-              <div class="flex items-end gap-2">
-                <div class="flex-1">
-                  <label class="mb-1 block text-xs ui-text-muted">Obs.</label>
+              <div class="vtx-actions-row">
+                <div class="vtx-actions-row">
+                  <label class="vtx-label">Obs.</label>
                   {{ cform.notes }}
                 </div>
                 <button
                   type="button"
                   data-remove-contact
-                  class="shrink-0 rounded-xl px-3 py-2.5 text-xs font-semibold ui-btn-danger"
+                  class="vx-btn vx-btn--danger"
                 >
                   Remover
                 </button>
@@ -335,28 +334,28 @@
         <!-- Molde oculto para adição dinâmica de novos contatos -->
         <template data-contact-empty-form>
           <div
-            class="grid grid-cols-1 gap-3 rounded-xl p-3 sm:grid-cols-3 ui-card-subtle ui-contact-row"
+            class="vtx-card vtx-card-body"
             data-contact-row
             data-contact-id=""
           >
             {% for hidden in contact_formset.empty_form.hidden_fields %}{{ hidden }}{% endfor %}
             <div>
-              <label class="mb-1 block text-xs ui-text-muted">Tipo</label>
+              <label class="vtx-label">Tipo</label>
               {{ contact_formset.empty_form.contact_type }}
             </div>
             <div>
-              <label class="mb-1 block text-xs ui-text-muted">Valor</label>
+              <label class="vtx-label">Valor</label>
               {{ contact_formset.empty_form.value }}
             </div>
-            <div class="flex items-end gap-2">
-              <div class="flex-1">
-                <label class="mb-1 block text-xs ui-text-muted">Obs.</label>
+            <div class="vtx-actions-row">
+              <div class="vtx-actions-row">
+                <label class="vtx-label">Obs.</label>
                 {{ contact_formset.empty_form.notes }}
               </div>
               <button
                 type="button"
                 data-remove-contact
-                class="shrink-0 rounded-xl px-3 py-2.5 text-xs font-semibold ui-btn-danger"
+                class="vx-btn vx-btn--danger"
               >
                 Remover
               </button>
@@ -366,58 +365,58 @@
       </div>
     </div>
 
-    <div class="flex justify-end gap-3 pt-2">
-      <a href="{{ return_url }}" class="rounded-xl px-4 py-2.5 text-sm font-medium ui-btn-ghost">Cancelar</a>
-      <button type="submit" class="rounded-xl px-6 py-2.5 text-sm ui-btn-primary">Salvar Cliente</button>
+    <div class="vtx-actions-row">
+      <a href="{{ return_url }}" class="vx-btn vx-btn--ghost">Cancelar</a>
+      <button type="submit" class="vx-btn vx-btn--primary">Salvar Cliente</button>
     </div>
 
     <!-- Modal de Confirmação — Remoção Instantânea de Contato Salvo -->
     <div
-      x-cloak
+      hidden x-reveal
       x-show="deleteModalOpen"
       x-transition.opacity
-      @keydown.escape.window="closeDeleteModal()"
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 ui-modal-backdrop"
+      x-bind="hubCloseDeleteModalEscape"
+      class="vtx-modal-backdrop" :class="{ 'is-open': deleteModalOpen }"
       role="dialog"
       aria-modal="true"
       aria-labelledby="delete-contact-modal-title"
     >
       <div
-        @click.outside="closeDeleteModal()"
-        class="w-full max-w-md rounded-2xl p-6 shadow-2xl ui-card space-y-4"
+        x-bind="hubCloseDeleteModalOutside"
+        class="vtx-modal-dialog vtx-modal-body"
       >
-        <div class="flex items-start gap-3">
-          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ui-badge-danger">
-            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div class="vtx-actions-row">
+          <span class="vx-badge vx-badge--danger">
+            <svg class="vtx-nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
             </svg>
           </span>
-          <div class="min-w-0">
-            <h3 id="delete-contact-modal-title" class="text-base font-bold">Remover contato adicional?</h3>
-            <p class="mt-1 text-xs leading-relaxed ui-text-muted">
+          <div>
+            <h3 id="delete-contact-modal-title">Remover contato adicional?</h3>
+            <p class="vtx-help-text">
               O contato abaixo será excluído permanentemente da ficha deste cliente:
             </p>
-            <div class="mt-2 rounded-xl px-3 py-2 text-xs ui-card-subtle">
-              <span class="font-semibold" x-text="deleteTarget.typeLabel"></span>:
-              <span class="font-mono" x-text="deleteTarget.valueLabel"></span>
+            <div class="vtx-card vtx-card-body">
+              <span x-text="deleteTarget.typeLabel"></span>:
+              <span x-text="deleteTarget.valueLabel"></span>
             </div>
           </div>
         </div>
 
-        <div class="flex justify-end gap-2 pt-2">
+        <div class="vtx-actions-row">
           <button
             type="button"
-            @click="closeDeleteModal()"
+            x-bind="hubCloseDeleteModal"
             :disabled="deletingContact"
-            class="rounded-xl px-4 py-2 text-xs font-medium ui-btn-ghost"
+            class="vx-btn vx-btn--ghost"
           >
             Cancelar
           </button>
           <button
             type="button"
-            @click="confirmRemoveContact()"
+            x-bind="hubConfirmRemoveContact"
             :disabled="deletingContact"
-            class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-danger disabled:opacity-50"
+            class="vx-btn vx-btn--danger"
             x-text="deletingContact ? 'Removendo...' : 'Sim, remover contato'"
           >
             Sim, remover contato

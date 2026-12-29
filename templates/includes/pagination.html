@@ -1,18 +1,18 @@
 {% if is_paginated %}
-  <div class="mt-4 flex flex-wrap items-center justify-between gap-3 px-1 text-xs ui-text-muted">
+  <div class="vtx-pagination">
     <div>
-      Página <strong class="ui-text">{{ page_obj.number }}</strong> de
-      <strong class="ui-text">{{ page_obj.paginator.num_pages }}</strong>
+      Página <strong>{{ page_obj.number }}</strong> de
+      <strong>{{ page_obj.paginator.num_pages }}</strong>
       ({{ page_obj.paginator.count }} registros)
     </div>
-    <div class="flex items-center gap-1.5">
+    <div class="vtx-pagination-list">
       {% if page_obj.has_previous %}
         <a
           href="?page={{ page_obj.previous_page_number }}{% if query_params %}&{{ query_params }}{% endif %}"
           hx-get="?page={{ page_obj.previous_page_number }}{% if query_params %}&{{ query_params }}{% endif %}"
           hx-target="#list-results"
           hx-push-url="true"
-          class="rounded-lg px-3 py-1.5 font-medium ui-btn-ghost"
+          class="vtx-page-link"
         >Anterior</a>
       {% endif %}
 
@@ -22,7 +22,7 @@
           hx-get="?page={{ page_obj.next_page_number }}{% if query_params %}&{{ query_params }}{% endif %}"
           hx-target="#list-results"
           hx-push-url="true"
-          class="rounded-lg px-3 py-1.5 font-medium ui-btn-ghost"
+          class="vtx-page-link"
         >Próxima</a>
       {% endif %}
     </div>

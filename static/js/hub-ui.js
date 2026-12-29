@@ -24,7 +24,7 @@
 
   const HEX_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 
-  function safeHex(raw, fallback = "#023047") {
+  function safeHex(raw, fallback) {
     const cleaned = String(raw || "").trim().toUpperCase();
     return HEX_PATTERN.test(cleaned) ? cleaned : fallback;
   }
@@ -124,7 +124,6 @@
         const contactId = (row.dataset.contactId || "").trim();
         if (!contactId) {
           // Linha nova ainda não persistida no banco: remove imediatamente sem chamar API
-          row.classList.add("ui-row-removing");
           window.setTimeout(() => {
             row.remove();
             syncContactsManagementForm(formEl);
@@ -143,22 +142,125 @@
   }
 
   document.addEventListener("alpine:init", () => {
+    Alpine.directive("reveal", (el) => {
+      queueMicrotask(() => el.removeAttribute("hidden"));
+    });
+
+    // Ações compartilhadas pelos templates do painel e do portal.
+    Alpine.bind("hubReleaseModal", () => ({
+      "@vettryx-open-whats-new.window"() { this.openManual(); },
+      "@keydown.escape.window"() { if (this.open) this.acknowledge(); },
+    }));
+    Alpine.bind("hubTab", () => ({
+      "@click"() { this.select(this.$el.dataset.tab); },
+      ":aria-selected"() { return this.isActive(this.$el.dataset.tab); },
+    }));
+    Alpine.bind("hubAcknowledge", () => ({
+      "@click"() { this.acknowledge(); },
+    }));
+    Alpine.bind("hubAcknowledgeOutside", () => ({
+      "@click.away"() { this.acknowledge(); },
+    }));
+    Alpine.bind("hubCloseDeleteModal", () => ({
+      "@click"() { this.closeDeleteModal(); },
+    }));
+    Alpine.bind("hubCloseDeleteModalEscape", () => ({
+      "@keydown.escape.window"() { this.closeDeleteModal(); },
+    }));
+    Alpine.bind("hubCloseDeleteModalOutside", () => ({
+      "@click.outside"() { this.closeDeleteModal(); },
+    }));
+    Alpine.bind("hubCloseDrawer", () => ({
+      "@click"() { this.drawerOpen = false; },
+    }));
+    Alpine.bind("hubCloseDrawerOutside", () => ({
+      "@click.away"() { this.drawerOpen = false; },
+    }));
+    Alpine.bind("hubCloseRemoveModal", () => ({
+      "@click"() { this.closeRemoveModal(); },
+    }));
+    Alpine.bind("hubCloseRemoveModalEscape", () => ({
+      "@keydown.escape.window"() { this.closeRemoveModal(); },
+    }));
+    Alpine.bind("hubCloseRemoveModalOutside", () => ({
+      "@click.outside"() { this.closeRemoveModal(); },
+    }));
+    Alpine.bind("hubCloseRotation", () => ({
+      "@click"() { this.showRotateModal = false; },
+    }));
+    Alpine.bind("hubCloseRotationOutside", () => ({
+      "@click.away"() { this.showRotateModal = false; },
+    }));
+    Alpine.bind("hubCloseSuggestionsOutside", () => ({
+      "@click.outside"() { this.closeSuggestions(); },
+    }));
+    Alpine.bind("hubConfirmRemoveAvatar", () => ({
+      "@click"() { this.confirmRemoveAvatar(); },
+    }));
+    Alpine.bind("hubConfirmRemoveContact", () => ({
+      "@click"() { this.confirmRemoveContact(); },
+    }));
+    Alpine.bind("hubCopy", () => ({
+      "@click"() { this.copy(); },
+    }));
+    Alpine.bind("hubCopyApiKey", () => ({
+      "@click"() { this.copyApiKey(); },
+    }));
+    Alpine.bind("hubDismissContactToast", () => ({
+      "@click"() { this.contactToast = ''; },
+    }));
+    Alpine.bind("hubDismissToast", () => ({
+      "@click"() { this.toastMessage = ''; },
+    }));
+    Alpine.bind("hubLoginWithPasskey", () => ({
+      "@click"() { this.loginWithPasskey(); },
+    }));
+    Alpine.bind("hubLookupCep", () => ({
+      "@click"() { this.lookupCep(true); },
+    }));
+    Alpine.bind("hubOpenModal", () => ({
+      "@click"() { this.openModal(); },
+    }));
+    Alpine.bind("hubOpenPayload", () => ({
+      "@click"() { this.openPayload(this.$el); },
+    }));
+    Alpine.bind("hubOpenRemoveModal", () => ({
+      "@click"() { this.openRemoveModal(); },
+    }));
+    Alpine.bind("hubOpenRotation", () => ({
+      "@click"() { this.showRotateModal = true; },
+    }));
+    Alpine.bind("hubRegister", () => ({
+      "@click"() { this.register(); },
+    }));
+    Alpine.bind("hubSelectSuggestion", () => ({
+      "@mousedown.prevent"() { this.selectSuggestion(this.item); },
+    }));
+    Alpine.bind("hubStartProvisioning", () => ({
+      "@submit"() { this.startProvisioning(); },
+    }));
+    Alpine.bind("hubTestConnection", () => ({
+      "@click"() { this.testConnection(); },
+    }));
+    Alpine.bind("hubToggleReveal", () => ({
+      "@click"() { this.toggleReveal(); },
+    }));
+
     // Preview leve de Branding no Setup Wizard (/setup/branding/)
     Alpine.data("vettryxThemeEditor", () => ({
       brandName: "",
-      primary: "#023047",
-      accent: "#39E74F",
-      secondary: "#00C2FF",
-      surface: "#F0F8FF",
-      muted: "#64748B",
+      primary: "",
+      accent: "",
+      secondary: "",
+      surface: "",
+      muted: "",
       init() {
         const d = this.$el.dataset;
         this.brandName = d.brandName || "VETTRYX Hub";
-        this.primary = safeHex(d.primary, "#023047");
-        this.accent = safeHex(d.accent, "#39E74F");
-        this.secondary = safeHex(d.secondary, "#00C2FF");
-        this.surface = safeHex(d.surface, "#F0F8FF");
-        this.muted = safeHex(d.muted, "#64748B");
+        const tokens = getComputedStyle(document.documentElement);
+        for (const key of ["primary", "accent", "secondary", "surface", "muted"]) {
+          this[key] = safeHex(d[key], tokens.getPropertyValue("--brand-" + key).trim());
+        }
       },
       syncColor(key, value) {
         if (HEX_PATTERN.test(String(value || "").trim())) {
@@ -304,12 +406,12 @@
         if (isCore) {
           parentSelect.value = "";
           parentSelect.disabled = true;
-          wrapper.classList.add("hidden");
+          wrapper.classList.add("vtx-hidden");
           return;
         }
 
         parentSelect.disabled = false;
-        wrapper.classList.remove("hidden");
+        wrapper.classList.remove("vtx-hidden");
 
         const currentValue = String(parentSelect.value || "");
         const filtered = this.coreModules.filter(
@@ -361,10 +463,10 @@
         items.forEach((item) => {
           const matches = Boolean(selectedCoreId) && item.dataset.parentCoreId === selectedCoreId;
           if (matches) {
-            item.classList.remove("hidden");
+            item.classList.remove("vtx-hidden");
             visibleCount += 1;
           } else {
-            item.classList.add("hidden");
+            item.classList.add("vtx-hidden");
             const checkbox = item.querySelector('input[type="checkbox"]');
             if (checkbox) checkbox.checked = false;
           }
@@ -372,9 +474,9 @@
 
         if (emptyState) {
           if (visibleCount === 0) {
-            emptyState.classList.remove("hidden");
+            emptyState.classList.remove("vtx-hidden");
           } else {
-            emptyState.classList.add("hidden");
+            emptyState.classList.add("vtx-hidden");
           }
         }
       },
@@ -426,7 +528,7 @@
           });
           this.acknowledged = true;
           document.querySelectorAll("[data-unseen-dot]").forEach((dot) => {
-            dot.classList.add("hidden");
+            dot.classList.add("vtx-hidden");
           });
         } catch {
           // Fecha suavemente mesmo se houver falha transitória de rede
@@ -530,8 +632,7 @@
           document.querySelectorAll("[data-topbar-avatar-img]").forEach((img) => {
             const badge = document.createElement("span");
             badge.dataset.topbarAvatarInitials = "";
-            badge.className =
-              "inline-flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-extrabold ui-avatar-fallback";
+            badge.className = "vx-avatar-initials";
             badge.textContent = data.initials || this.initials;
             img.replaceWith(badge);
           });
@@ -710,7 +811,6 @@
             const dst = this.formEl.querySelector(`[name="${dstName}"]`);
             if (dst instanceof HTMLInputElement) {
               dst.readOnly = synced;
-              dst.classList.toggle("ui-input-synced", synced);
             }
           });
         },
@@ -956,7 +1056,6 @@
             this.deleteModalOpen = false;
 
             if (rowEl) {
-              rowEl.classList.add("ui-row-removing");
               window.setTimeout(() => {
                 rowEl.remove();
                 syncContactsManagementForm(formEl);

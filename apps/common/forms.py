@@ -15,11 +15,8 @@ from django import forms
 from common.color_engine import validate_palette
 from common.models import DEFAULT_BRAND_THEME, BrandTheme
 
-INPUT_CLASSES = "w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
-FILE_CLASSES = (
-    "block w-full text-xs ui-input rounded-xl px-3 py-2 "
-    "file:mr-3 file:rounded-lg file:border-0 file:px-3 file:py-1.5 file:text-xs file:font-semibold"
-)
+INPUT_CLASSES = "vtx-input"
+FILE_CLASSES = "vtx-file-input"
 
 
 class BrandThemeForm(forms.ModelForm):
@@ -45,21 +42,21 @@ class BrandThemeForm(forms.ModelForm):
             "default_mode": forms.Select(attrs={"class": INPUT_CLASSES}),
             "logo_light": forms.FileInput(
                 attrs={
-                    "class": "sr-only",
+                    "class": "vtx-sr-only",
                     "accept": "image/*",
                     "data-brand-asset-input": "logo_light",
                 }
             ),
             "logo_dark": forms.FileInput(
                 attrs={
-                    "class": "sr-only",
+                    "class": "vtx-sr-only",
                     "accept": "image/*",
                     "data-brand-asset-input": "logo_dark",
                 }
             ),
             "favicon": forms.FileInput(
                 attrs={
-                    "class": "sr-only",
+                    "class": "vtx-sr-only",
                     "accept": "image/*,.ico",
                     "data-brand-asset-input": "favicon",
                 }

@@ -11,7 +11,7 @@ from django.db.models import Q
 
 from modules.models import Module, is_core_module_type
 
-INPUT_CLASSES = "w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
+INPUT_CLASSES = "vtx-input"
 
 
 class ModuleForm(forms.ModelForm):
@@ -48,7 +48,7 @@ class ModuleForm(forms.ModelForm):
                 }
             ),
             "depends_on": forms.SelectMultiple(
-                attrs={"class": f"{INPUT_CLASSES} min-h-[120px]"}
+                attrs={"class": "vtx-select"}
             ),
             "idle": forms.Select(attrs={"class": INPUT_CLASSES}),
             "notes": forms.Textarea(attrs={"class": INPUT_CLASSES, "rows": 3}),

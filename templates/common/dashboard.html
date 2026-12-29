@@ -1,52 +1,52 @@
 {% extends "base.html" %}
 {% load vettryx_ui %}
 {% block content %}
-<div class="space-y-6">
+<div class="vtx-grid">
   <!-- KPIs -->
-  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
-    <a href="{% url 'clients:list' %}?idle=False" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
-      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Clientes Ativos</p>
-      <p class="mt-2 text-3xl font-extrabold ui-text-secondary">{{ kpis.active_clients }}</p>
+  <div class="vtx-grid vtx-grid-4">
+    <a href="{% url 'clients:list' %}?idle=False" class="vtx-card vtx-card-body">
+      <p class="vtx-help-text">Clientes Ativos</p>
+      <p>{{ kpis.active_clients }}</p>
     </a>
 
-    <a href="{% url 'licenses_web:list' %}?status=active" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
-      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Licenças Ativas</p>
-      <p class="mt-2 text-3xl font-extrabold ui-text-accent">{{ kpis.active_licenses }}</p>
+    <a href="{% url 'licenses_web:list' %}?status=active" class="vtx-card vtx-card-body">
+      <p class="vtx-help-text">Licenças Ativas</p>
+      <p>{{ kpis.active_licenses }}</p>
     </a>
 
-    <a href="{% url 'licenses_web:list' %}?order_by=-last_seen_at" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
-      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Instâncias Online (24h)</p>
-      <p class="mt-2 text-3xl font-extrabold ui-text-accent">{{ kpis.online_instances }}</p>
+    <a href="{% url 'licenses_web:list' %}?order_by=-last_seen_at" class="vtx-card vtx-card-body">
+      <p class="vtx-help-text">Instâncias Online (24h)</p>
+      <p>{{ kpis.online_instances }}</p>
     </a>
 
-    <a href="{% url 'licenses_web:list' %}?status=active" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
-      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Expirando em 30d</p>
-      <p class="mt-2 text-3xl font-extrabold ui-text-warning">{{ kpis.expiring_licenses }}</p>
+    <a href="{% url 'licenses_web:list' %}?status=active" class="vtx-card vtx-card-body">
+      <p class="vtx-help-text">Expirando em 30d</p>
+      <p class="vx-badge vx-badge--warn">{{ kpis.expiring_licenses }}</p>
     </a>
 
-    <a href="{% url 'modules:list' %}?idle=False" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
-      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Módulos Ativos</p>
-      <p class="mt-2 text-3xl font-extrabold ui-text-secondary">{{ kpis.active_modules }}</p>
+    <a href="{% url 'modules:list' %}?idle=False" class="vtx-card vtx-card-body">
+      <p class="vtx-help-text">Módulos Ativos</p>
+      <p>{{ kpis.active_modules }}</p>
     </a>
 
-    <a href="{% url 'releases_web:list' %}?status=published" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
-      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Releases Publicadas</p>
-      <p class="mt-2 text-3xl font-extrabold ui-text-accent">{{ kpis.published_releases }}</p>
+    <a href="{% url 'releases_web:list' %}?status=published" class="vtx-card vtx-card-body">
+      <p class="vtx-help-text">Releases Publicadas</p>
+      <p>{{ kpis.published_releases }}</p>
     </a>
 
-    <a href="{% url 'telemetry_web:list' %}?level=ERR" class="rounded-2xl p-5 shadow-sm transition hover:opacity-95 ui-card">
-      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Erros (24h)</p>
-      <p class="mt-2 text-3xl font-extrabold ui-text-danger">{{ kpis.telemetry_errors_24h }}</p>
+    <a href="{% url 'telemetry_web:list' %}?level=ERR" class="vtx-card vtx-card-body">
+      <p class="vtx-help-text">Erros (24h)</p>
+      <p class="vtx-error-text">{{ kpis.telemetry_errors_24h }}</p>
     </a>
   </div>
 
   <!-- Ações Rápidas -->
-  <div class="flex flex-wrap items-center gap-3">
-    <a href="{% url 'clients:create' %}" class="rounded-xl px-4 py-2 text-sm ui-btn-primary">+ Novo Cliente</a>
-    <a href="{% url 'licenses_web:create' %}" class="rounded-xl px-4 py-2 text-sm font-medium ui-btn-secondary">+ Nova Licença</a>
-    <a href="{% url 'releases_web:create' %}" class="rounded-xl px-4 py-2 text-sm font-medium ui-btn-secondary">+ Nova Release</a>
-    <a href="{% url 'modules:create' %}" class="rounded-xl px-4 py-2 text-sm font-medium ui-btn-ghost">+ Novo Módulo</a>
-    <a href="{% url 'vettryx_ui:theme_settings' %}" class="rounded-xl px-4 py-2 text-sm font-medium ui-btn-ghost">Personalizar Marca</a>
+  <div class="vtx-actions-row">
+    <a href="{% url 'clients:create' %}" class="vx-btn vx-btn--primary">+ Novo Cliente</a>
+    <a href="{% url 'licenses_web:create' %}" class="vx-btn vx-btn--secondary">+ Nova Licença</a>
+    <a href="{% url 'releases_web:create' %}" class="vx-btn vx-btn--secondary">+ Nova Release</a>
+    <a href="{% url 'modules:create' %}" class="vx-btn vx-btn--ghost">+ Novo Módulo</a>
+    <a href="{% url 'vettryx_ui:theme_settings' %}" class="vx-btn vx-btn--ghost">Personalizar Marca</a>
   </div>
 
   {% url 'common:api_dashboard_metrics' as metrics_url %}
@@ -56,49 +56,49 @@
   {% vettryx_bi_board "dashboard" metrics_url drilldown_url preferences_url reset_url widgets "Painel BI" %}
 
   <!-- Últimos Eventos de Telemetria -->
-  <div class="rounded-2xl shadow-sm ui-card overflow-hidden">
-    <div class="flex items-center justify-between px-5 py-4 ui-border-b">
+  <div class="vtx-card vtx-card-body">
+    <div>
       <div>
-        <h2 class="text-base font-bold">Últimos Eventos de Telemetria</h2>
-        <p class="text-xs ui-text-muted">Atividade mais recente reportada pelas licenças conectadas</p>
+        <h2>Últimos Eventos de Telemetria</h2>
+        <p class="vtx-help-text">Atividade mais recente reportada pelas licenças conectadas</p>
       </div>
-      <a href="{% url 'telemetry_web:list' %}" class="text-xs font-semibold hover:underline ui-text-secondary">
+      <a href="{% url 'telemetry_web:list' %}">
         Ver todos &rarr;
       </a>
     </div>
 
-    <div class="overflow-x-auto">
-      <table class="min-w-full text-left text-sm">
-        <thead class="text-xs uppercase tracking-wider ui-table-head">
+    <div class="vtx-table-wrapper">
+      <table class="vtx-table">
+        <thead>
           <tr>
-            <th class="px-5 py-3">Nível</th>
-            <th class="px-5 py-3">Site / Licença</th>
-            <th class="px-5 py-3">Módulo</th>
-            <th class="px-5 py-3">Mensagem</th>
-            <th class="px-5 py-3">Data/Hora</th>
+            <th>Nível</th>
+            <th>Site / Licença</th>
+            <th>Módulo</th>
+            <th>Mensagem</th>
+            <th>Data/Hora</th>
           </tr>
         </thead>
-        <tbody class="ui-divide">
+        <tbody>
           {% for log in recent_logs %}
             <tr>
-              <td class="px-5 py-3 whitespace-nowrap">
-                <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {% if log.level == 'ERR' %}ui-badge-danger{% elif log.level == 'WARN' %}ui-badge-warning{% elif log.level == 'AUDIT' %}ui-badge-active{% else %}ui-badge-info{% endif %}">
+              <td>
+                <span class="{% if log.level == 'ERR' %}vx-badge vx-badge--danger{% elif log.level == 'WARN' %}vx-badge vx-badge--warn{% elif log.level == 'AUDIT' %}vx-badge vx-badge--ok{% else %}vx-badge vx-badge--info{% endif %}">
                   {{ log.level }}
                 </span>
               </td>
-              <td class="px-5 py-3 font-medium">
-                <a href="{% url 'licenses_web:detail' log.license_id %}" class="hover:underline ui-text-secondary">
+              <td>
+                <a href="{% url 'licenses_web:detail' log.license_id %}">
                   {{ log.license.site_url }}
                 </a>
-                <div class="text-xs ui-text-muted">{{ log.license.client.name }}</div>
+                <div class="vtx-help-text">{{ log.license.client.name }}</div>
               </td>
-              <td class="px-5 py-3 font-mono text-xs">{{ log.module_slug|default:"—" }}</td>
-              <td class="px-5 py-3 max-w-md truncate">{{ log.message }}</td>
-              <td class="px-5 py-3 whitespace-nowrap text-xs ui-text-muted">{{ log.created_at|date:"d/m/Y H:i" }}</td>
+              <td>{{ log.module_slug|default:"—" }}</td>
+              <td>{{ log.message }}</td>
+              <td class="vtx-help-text">{{ log.created_at|date:"d/m/Y H:i" }}</td>
             </tr>
           {% empty %}
             <tr>
-              <td colspan="5" class="px-5 py-8 text-center text-sm ui-text-muted">
+              <td colspan="5" class="vtx-help-text">
                 Nenhum evento de telemetria registrado até o momento.
               </td>
             </tr>

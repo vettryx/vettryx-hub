@@ -14,51 +14,51 @@
   {% include "vettryx_ui/js_includes.html" %}
   {% include "js_includes.html" %}
 </head>
-<body class="min-h-screen px-4 py-8 sm:py-12 antialiased" x-data="vettryxLogin">
-  <div class="mx-auto w-full max-w-4xl space-y-6">
+<body x-data="vettryxLogin">
+  <div class="vtx-grid">
     <!-- Cabeçalho do Instalador -->
-    <div class="flex flex-wrap items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <div class="flex h-11 w-11 items-center justify-center rounded-2xl text-lg font-black shadow-md ui-brand-mark">V</div>
+    <div class="vtx-actions-row">
+      <div class="vtx-actions-row">
+        <div class="vtx-auth-brand">V</div>
         <div>
-          <h1 class="text-xl font-extrabold tracking-tight">{{ brand_theme.name|default:"VETTRYX Hub" }} — Instalador</h1>
-          <p class="text-xs ui-text-muted">Assistente Zero-Terminal de configuração inicial</p>
+          <h1>{{ brand_theme.name|default:"VETTRYX Hub" }} — Instalador</h1>
+          <p class="vtx-help-text">Assistente Zero-Terminal de configuração inicial</p>
         </div>
       </div>
 
       <button
         type="button"
         data-theme-toggle
-        class="rounded-xl px-3 py-2 text-xs font-medium ui-btn-ghost"
+        class="vx-btn vx-btn--ghost"
       >
         <span data-theme-toggle-label>Escuro</span>
       </button>
     </div>
 
     <!-- Stepper 4 Passos -->
-    <ol class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <li class="rounded-xl px-4 py-3 text-xs ui-card {% if step == 1 %}ui-badge-active{% elif step > 1 %}ui-badge-info{% else %}ui-text-muted{% endif %}">
-        <span class="block font-bold">1. Ambiente</span>
-        <span class="opacity-80">Requisitos</span>
+    <ol class="vtx-grid vtx-grid-4">
+      <li class="{% if step == 1 %}vx-badge vx-badge--ok{% elif step > 1 %}vx-badge vx-badge--info{% else %}vtx-help-text{% endif %}">
+        <span>1. Ambiente</span>
+        <span>Requisitos</span>
       </li>
-      <li class="rounded-xl px-4 py-3 text-xs ui-card {% if step == 2 %}ui-badge-active{% elif step > 2 %}ui-badge-info{% else %}ui-text-muted{% endif %}">
-        <span class="block font-bold">2. Banco de Dados</span>
-        <span class="opacity-80">SQLite / PG / MySQL</span>
+      <li class="{% if step == 2 %}vx-badge vx-badge--ok{% elif step > 2 %}vx-badge vx-badge--info{% else %}vtx-help-text{% endif %}">
+        <span>2. Banco de Dados</span>
+        <span>SQLite / PG / MySQL</span>
       </li>
-      <li class="rounded-xl px-4 py-3 text-xs ui-card {% if step == 3 %}ui-badge-active{% elif step > 3 %}ui-badge-info{% else %}ui-text-muted{% endif %}">
-        <span class="block font-bold">3. Identidade</span>
-        <span class="opacity-80">White-Label &amp; Hosts</span>
+      <li class="{% if step == 3 %}vx-badge vx-badge--ok{% elif step > 3 %}vx-badge vx-badge--info{% else %}vtx-help-text{% endif %}">
+        <span>3. Identidade</span>
+        <span>White-Label &amp; Hosts</span>
       </li>
-      <li class="rounded-xl px-4 py-3 text-xs ui-card {% if step == 4 %}ui-badge-active{% else %}ui-text-muted{% endif %}">
-        <span class="block font-bold">4. Administrador</span>
-        <span class="opacity-80">Provisionar</span>
+      <li class="{% if step == 4 %}vx-badge vx-badge--ok{% else %}vtx-help-text{% endif %}">
+        <span>4. Administrador</span>
+        <span>Provisionar</span>
       </li>
     </ol>
 
     {% if messages %}
-      <div class="space-y-2">
+      <div class="vtx-grid">
         {% for message in messages %}
-          <div class="rounded-xl px-4 py-3 text-sm ui-card {% if message.tags == 'error' %}ui-badge-danger{% else %}ui-badge-active{% endif %}">
+          <div class="{% if message.tags == 'error' %}vx-badge vx-badge--danger{% else %}vx-badge vx-badge--ok{% endif %}">
             {{ message }}
           </div>
         {% endfor %}
@@ -66,11 +66,11 @@
     {% endif %}
 
     <!-- Conteúdo da Etapa -->
-    <div class="rounded-2xl p-6 sm:p-8 shadow-xl ui-card">
+    <div class="vtx-card vtx-card-body">
       {% block setup_content %}{% endblock %}
     </div>
 
-    <p class="text-center text-xs ui-text-muted">
+    <p class="vtx-help-text">
       VETTRYX Hub • Setup Wizard v0.4.0
     </p>
   </div>

@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="space-y-5">
-  <div class="flex flex-wrap items-center justify-between gap-3">
+<div class="vtx-grid">
+  <div class="vtx-actions-row">
     <div>
-      <h2 class="text-xl font-bold">Catálogo de Módulos</h2>
-      <p class="text-xs ui-text-muted">Gerencie plugins e soluções disponíveis por plataforma e categoria.</p>
+      <h2>Catálogo de Módulos</h2>
+      <p class="vtx-help-text">Gerencie plugins e soluções disponíveis por plataforma e categoria.</p>
     </div>
-    <a href="{% url 'modules:create' %}" class="rounded-xl px-4 py-2 text-sm ui-btn-primary">+ Novo Módulo</a>
+    <a href="{% url 'modules:create' %}" class="vx-btn vx-btn--primary">+ Novo Módulo</a>
   </div>
 
   <!-- Filtros HTMX -->
@@ -15,34 +15,34 @@
     hx-target="#list-results"
     hx-trigger="submit, change from:select, keyup changed delay:350ms from:input[name='q']"
     hx-push-url="true"
-    class="grid grid-cols-1 gap-3 rounded-2xl p-4 ui-card sm:grid-cols-2 lg:grid-cols-5"
+    class="vtx-card vtx-card-body"
   >
     <input
       type="text"
       name="q"
       value="{{ request.GET.q|default:'' }}"
       placeholder="Buscar nome ou slug..."
-      class="rounded-xl px-3.5 py-2 text-sm ui-input"
+      class="vtx-input"
     />
-    <select name="platform" class="rounded-xl px-3 py-2 text-sm ui-input">
+    <select name="platform" class="vtx-input">
       <option value="">Todas as plataformas</option>
       {% for plat in platforms %}
         <option value="{{ plat.pk }}" {% if request.GET.platform == plat.pk|stringformat:'s' %}selected{% endif %}>{{ plat.name }}</option>
       {% endfor %}
     </select>
-    <select name="module_type" class="rounded-xl px-3 py-2 text-sm ui-input">
+    <select name="module_type" class="vtx-input">
       <option value="">Todos os tipos</option>
       {% for mtype in module_types %}
         <option value="{{ mtype.pk }}" {% if request.GET.module_type == mtype.pk|stringformat:'s' %}selected{% endif %}>{{ mtype.name }}</option>
       {% endfor %}
     </select>
-    <select name="parent_core" class="rounded-xl px-3 py-2 text-sm ui-input">
+    <select name="parent_core" class="vtx-input">
       <option value="">Todos os Cores Pai</option>
       {% for core in core_modules %}
         <option value="{{ core.pk }}" {% if request.GET.parent_core == core.pk|stringformat:'s' %}selected{% endif %}>{{ core.name }}</option>
       {% endfor %}
     </select>
-    <select name="idle" class="rounded-xl px-3 py-2 text-sm ui-input">
+    <select name="idle" class="vtx-input">
       <option value="">Todos os status</option>
       <option value="False" {% if request.GET.idle == 'False' %}selected{% endif %}>Ativos</option>
       <option value="True" {% if request.GET.idle == 'True' %}selected{% endif %}>Inativos</option>

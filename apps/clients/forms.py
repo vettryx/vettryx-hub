@@ -13,7 +13,7 @@ from django.forms import inlineformset_factory
 
 from clients.models import CEP_LENGTH, CNPJ_LENGTH, CPF_LENGTH, Client, ClientContact
 
-INPUT_CLASSES = "w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
+INPUT_CLASSES = "vtx-input"
 BR_LANDLINE_DIGITS = 10
 BR_MOBILE_DIGITS = 11
 
@@ -67,9 +67,7 @@ class ClientForm(forms.ModelForm):
             "notes",
         ]
         widgets = {
-            "is_international": forms.CheckboxInput(
-                attrs={"class": "h-4 w-4 rounded accent-current"}
-            ),
+            "is_international": forms.CheckboxInput(),
             "country": forms.TextInput(
                 attrs={"class": INPUT_CLASSES, "placeholder": "Ex.: Brasil, Estados Unidos, Portugal"}
             ),
@@ -131,9 +129,7 @@ class ClientForm(forms.ModelForm):
                     "placeholder": "MG",
                 }
             ),
-            "legal_rep_same_as_client": forms.CheckboxInput(
-                attrs={"class": "h-4 w-4 rounded accent-current"}
-            ),
+            "legal_rep_same_as_client": forms.CheckboxInput(),
             "legal_rep_name": forms.TextInput(attrs={"class": INPUT_CLASSES}),
             "legal_rep_cpf": forms.TextInput(
                 attrs={

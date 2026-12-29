@@ -2,19 +2,19 @@
 {% load two_factor_tags %}
 {% block header_title %}Segurança da Conta (2FA &amp; Passkeys){% endblock %}
 {% block content %}
-<div class="mx-auto max-w-4xl space-y-6">
+<div class="vtx-grid">
   {% if active_recovery_request %}
-    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-5 ui-badge-danger">
-      <div class="text-sm">
-        <p class="font-bold">Alerta: Recuperação de 2FA/Chaves em andamento</p>
-        <p class="mt-0.5 text-xs">
+    <div class="vx-badge vx-badge--danger">
+      <div>
+        <p>Alerta: Recuperação de 2FA/Chaves em andamento</p>
+        <p>
           Existe uma solicitação ativa ({{ active_recovery_request.get_status_display }}).
           Se você não reconhece esta ação, cancele imediatamente.
         </p>
       </div>
       <form method="post" action="{% url 'security:recovery_cancel' active_recovery_request.action_token %}">
         {% csrf_token %}
-        <button type="submit" class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-danger">
+        <button type="submit" class="vx-btn vx-btn--danger">
           Cancelar Recuperação Agora
         </button>
       </form>
@@ -22,52 +22,52 @@
   {% endif %}
 
   <!-- Bloco 1: Autenticação em Dois Fatores (TOTP) -->
-  <div class="rounded-2xl p-6 sm:p-8 shadow-sm ui-card space-y-5">
-    <div class="flex flex-wrap items-center justify-between gap-3">
+  <div class="vtx-card vtx-card-body">
+    <div class="vtx-actions-row">
       <div>
-        <h2 class="text-xl font-bold">Autenticação em Dois Fatores (2FA)</h2>
-        <p class="mt-1 text-xs ui-text-muted">Proteja o acesso administrativo ao {{ brand_theme.name|default:"VETTRYX Hub" }}.</p>
+        <h2>Autenticação em Dois Fatores (2FA)</h2>
+        <p class="vtx-help-text">Proteja o acesso administrativo ao {{ brand_theme.name|default:"VETTRYX Hub" }}.</p>
       </div>
       {% if default_device %}
-        <span class="rounded-full px-3 py-1 text-xs font-semibold ui-badge-active">2FA Ativo</span>
+        <span class="vx-badge vx-badge--ok">2FA Ativo</span>
       {% else %}
-        <span class="rounded-full px-3 py-1 text-xs font-semibold ui-badge-warning">2FA Não Configurado</span>
+        <span class="vx-badge vx-badge--warn">2FA Não Configurado</span>
       {% endif %}
     </div>
 
     {% if default_device %}
-      <div class="rounded-xl p-4 ui-card-subtle text-sm">
-        <p class="text-xs uppercase ui-text-muted">Método Principal</p>
-        <p class="mt-1 font-semibold">{{ default_device|as_action }}</p>
+      <div class="vtx-card vtx-card-body">
+        <p class="vtx-help-text">Método Principal</p>
+        <p>{{ default_device|as_action }}</p>
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl p-4 ui-card-subtle">
+      <div class="vtx-card vtx-card-body">
         <div>
-          <h3 class="text-sm font-bold">Códigos de Backup</h3>
-          <p class="mt-0.5 text-xs ui-text-muted">
-            Você possui <strong class="ui-text">{{ backup_tokens }}</strong> código(s) de backup restante(s).
+          <h3>Códigos de Backup</h3>
+          <p class="vtx-help-text">
+            Você possui <strong>{{ backup_tokens }}</strong> código(s) de backup restante(s).
           </p>
         </div>
-        <a href="{% url 'two_factor:backup_tokens' %}" class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-secondary">
+        <a href="{% url 'two_factor:backup_tokens' %}" class="vx-btn vx-btn--secondary">
           Gerenciar Códigos
         </a>
       </div>
 
-      <div class="pt-4 ui-border-t flex flex-wrap items-center justify-between gap-4">
+      <div>
         <div>
-          <h3 class="text-sm font-bold ui-text-danger">Desativar 2FA</h3>
-          <p class="text-xs ui-text-muted">Desabilitar a verificação em dois fatores reduz a segurança da conta.</p>
+          <h3 class="vtx-error-text">Desativar 2FA</h3>
+          <p class="vtx-help-text">Desabilitar a verificação em dois fatores reduz a segurança da conta.</p>
         </div>
-        <a href="{% url 'two_factor:disable' %}" class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-danger">
+        <a href="{% url 'two_factor:disable' %}" class="vx-btn vx-btn--danger">
           Desativar 2FA
         </a>
       </div>
     {% else %}
-      <div class="rounded-xl p-4 text-sm ui-card-subtle ui-text-muted">
+      <div class="vtx-card vtx-card-body vtx-help-text">
         A autenticação em dois fatores ainda não está habilitada para a sua conta. Ative agora usando um aplicativo autenticador TOTP (Google Authenticator, Authy, 1Password, Bitwarden).
       </div>
       <div>
-        <a href="{% url 'two_factor:setup' %}" class="inline-flex rounded-xl px-5 py-2.5 text-sm shadow-sm ui-btn-primary">
+        <a href="{% url 'two_factor:setup' %}" class="vx-btn vx-btn--primary">
           Ativar Autenticação 2FA
         </a>
       </div>
@@ -76,26 +76,26 @@
 
   <!-- Bloco 2: Chaves de Acesso (Passkeys / WebAuthn) -->
   <div
-    class="rounded-2xl p-6 sm:p-8 shadow-sm ui-card space-y-5"
+    class="vtx-card vtx-card-body"
     x-data="vettryxPasskeyRegister"
     data-options-url="{% url 'security:passkey_register_options' %}"
     data-verify-url="{% url 'security:passkey_register_verify' %}"
   >
-    <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="vtx-actions-row">
       <div>
-        <h2 class="text-xl font-bold">Chaves de Acesso (Passkeys)</h2>
-        <p class="mt-1 text-xs ui-text-muted">
+        <h2>Chaves de Acesso (Passkeys)</h2>
+        <p class="vtx-help-text">
           Entre sem senha usando biometria, Bitwarden, iCloud Keychain, Windows Hello ou chave FIDO2.
         </p>
       </div>
-      <span class="rounded-full px-3 py-1 text-xs font-semibold ui-badge-info">
+      <span class="vx-badge vx-badge--info">
         {{ passkeys|length }} cadastrada(s)
       </span>
     </div>
 
-    <div class="flex flex-col gap-3 rounded-xl p-4 ui-card-subtle sm:flex-row sm:items-end">
-      <div class="flex-1">
-        <label for="passkey-name-input" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+    <div class="vtx-card vtx-card-body">
+      <div class="vtx-actions-row">
+        <label for="passkey-name-input" class="vtx-label">
           Nome da Nova Chave
         </label>
         <input
@@ -104,32 +104,32 @@
           x-model="keyName"
           maxlength="100"
           placeholder="Ex.: Bitwarden, iPhone, Notebook Dell..."
-          class="w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
+          class="vtx-input"
         />
       </div>
       <button
         type="button"
-        @click="register()"
+        x-bind="hubRegister"
         :disabled="!supported || loading"
-        class="rounded-xl px-5 py-2.5 text-sm shadow-sm ui-btn-primary disabled:opacity-50"
+        class="vx-btn vx-btn--primary"
         x-text="loading ? 'Aguardando chave...' : '+ Cadastrar Chave de Acesso'"
       >
         + Cadastrar Chave de Acesso
       </button>
     </div>
 
-    <p x-cloak x-show="!supported" class="rounded-xl px-4 py-2.5 text-xs ui-badge-warning">
+    <p hidden x-reveal x-show="!supported" class="vx-badge vx-badge--warn">
       Este navegador não oferece suporte à API WebAuthn (Passkeys).
     </p>
-    <p x-cloak x-show="errorMessage" x-text="errorMessage" class="rounded-xl px-4 py-2.5 text-xs ui-badge-danger"></p>
-    <p x-cloak x-show="successMessage" x-text="successMessage" class="rounded-xl px-4 py-2.5 text-xs ui-badge-active"></p>
+    <p hidden x-reveal x-show="errorMessage" x-text="errorMessage" class="vx-badge vx-badge--danger"></p>
+    <p hidden x-reveal x-show="successMessage" x-text="successMessage" class="vx-badge vx-badge--ok"></p>
 
-    <div class="space-y-2.5">
+    <div class="vtx-grid">
       {% for key in passkeys %}
-        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 ui-card-subtle">
-          <div class="min-w-0">
-            <p class="truncate text-sm font-bold">{{ key.name }}</p>
-            <p class="mt-0.5 text-xs ui-text-muted">
+        <div class="vtx-card vtx-card-body">
+          <div>
+            <p>{{ key.name }}</p>
+            <p class="vtx-help-text">
               Cadastrada em {{ key.created_at|date:"d/m/Y H:i" }}
               • Último uso: {{ key.last_used_at|date:"d/m/Y H:i"|default:"Ainda não usada" }}
               • Assinaturas: {{ key.sign_count }}
@@ -141,49 +141,49 @@
             data-confirm="Remover a chave de acesso '{{ key.name }}'? Ela não poderá mais ser usada para login."
           >
             {% csrf_token %}
-            <button type="submit" class="rounded-xl px-3.5 py-1.5 text-xs font-semibold ui-btn-danger">
+            <button type="submit" class="vx-btn vx-btn--danger">
               Remover
             </button>
           </form>
         </div>
       {% empty %}
-        <p class="text-sm ui-text-muted">Nenhuma Chave de Acesso cadastrada até o momento.</p>
+        <p class="vtx-help-text">Nenhuma Chave de Acesso cadastrada até o momento.</p>
       {% endfor %}
     </div>
   </div>
 
   <!-- Bloco 3: Atividade Recente de Segurança -->
-  <div class="rounded-2xl p-6 sm:p-8 shadow-sm ui-card space-y-4">
+  <div class="vtx-card vtx-card-body">
     <div>
-      <h2 class="text-lg font-bold">Atividade Recente de Segurança</h2>
-      <p class="mt-1 text-xs ui-text-muted">Últimos 10 eventos críticos registrados para a sua conta.</p>
+      <h2>Atividade Recente de Segurança</h2>
+      <p class="vtx-help-text">Últimos 10 eventos críticos registrados para a sua conta.</p>
     </div>
 
-    <div class="overflow-x-auto">
-      <table class="min-w-full text-left text-xs">
-        <thead class="uppercase tracking-wider ui-table-head">
+    <div class="vtx-table-wrapper">
+      <table class="vtx-table">
+        <thead>
           <tr>
-            <th class="px-3 py-2.5">Data / Hora</th>
-            <th class="px-3 py-2.5">Evento</th>
-            <th class="px-3 py-2.5">IP</th>
-            <th class="px-3 py-2.5">Detalhes</th>
+            <th>Data / Hora</th>
+            <th>Evento</th>
+            <th>IP</th>
+            <th>Detalhes</th>
           </tr>
         </thead>
-        <tbody class="ui-divide">
+        <tbody>
           {% for log in security_audit_logs %}
             <tr>
-              <td class="px-3 py-2.5 font-mono whitespace-nowrap">{{ log.created_at|date:"d/m/Y H:i:s" }}</td>
-              <td class="px-3 py-2.5 whitespace-nowrap">
-                <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold ui-badge-info">
+              <td>{{ log.created_at|date:"d/m/Y H:i:s" }}</td>
+              <td>
+                <span class="vx-badge vx-badge--info">
                   {{ log.get_event_type_display }}
                 </span>
               </td>
-              <td class="px-3 py-2.5 font-mono whitespace-nowrap">{{ log.ip_address|default:"—" }}</td>
-              <td class="px-3 py-2.5">{{ log.description }}</td>
+              <td>{{ log.ip_address|default:"—" }}</td>
+              <td>{{ log.description }}</td>
             </tr>
           {% empty %}
             <tr>
-              <td colspan="4" class="px-3 py-6 text-center ui-text-muted">
+              <td colspan="4" class="vtx-help-text">
                 Nenhum evento de segurança registrado recentemente.
               </td>
             </tr>

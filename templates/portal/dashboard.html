@@ -1,108 +1,108 @@
 {% extends "portal/base_portal.html" %}
 {% block content %}
-<div class="space-y-6">
+<div class="vtx-grid">
   <!-- Cabeçalho do Cliente -->
-  <div class="rounded-2xl p-6 shadow-sm ui-card flex flex-wrap items-center justify-between gap-4">
+  <div class="vtx-card vtx-card-body">
     <div>
-      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Bem-vindo ao Portal do Cliente</p>
-      <h2 class="mt-1 text-2xl font-extrabold tracking-tight">
+      <p class="vtx-help-text">Bem-vindo ao Portal do Cliente</p>
+      <h2>
         {{ portal_client.fantasy_name|default:portal_client.name }}
       </h2>
-      <p class="mt-0.5 text-xs ui-text-muted">
-        {{ portal_client.name }} • <span class="font-mono font-semibold">UID {{ portal_client.uid_formatted }}</span>
+      <p class="vtx-help-text">
+        {{ portal_client.name }} • <span>UID {{ portal_client.uid_formatted }}</span>
       </p>
     </div>
-    <span class="rounded-full px-3 py-1 text-xs font-semibold ui-badge-info">
+    <span class="vx-badge vx-badge--info">
       {{ portal_profile.get_role_display }}
     </span>
   </div>
 
   <!-- KPIs do Cliente -->
-  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-    <div class="rounded-2xl p-5 shadow-sm ui-card">
-      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Licenças Ativas</p>
-      <p class="mt-2 text-3xl font-extrabold ui-text-accent">{{ kpis.active_licenses }}</p>
+  <div class="vtx-grid vtx-grid-4">
+    <div class="vtx-card vtx-card-body">
+      <p class="vtx-help-text">Licenças Ativas</p>
+      <p>{{ kpis.active_licenses }}</p>
     </div>
 
-    <div class="rounded-2xl p-5 shadow-sm ui-card">
-      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Instâncias Online (24h)</p>
-      <p class="mt-2 text-3xl font-extrabold ui-text-secondary">{{ kpis.online_instances }}</p>
+    <div class="vtx-card vtx-card-body">
+      <p class="vtx-help-text">Instâncias Online (24h)</p>
+      <p>{{ kpis.online_instances }}</p>
     </div>
 
-    <div class="rounded-2xl p-5 shadow-sm ui-card">
-      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Módulos Contratados</p>
-      <p class="mt-2 text-3xl font-extrabold ui-text-secondary">{{ kpis.contracted_modules }}</p>
+    <div class="vtx-card vtx-card-body">
+      <p class="vtx-help-text">Módulos Contratados</p>
+      <p>{{ kpis.contracted_modules }}</p>
     </div>
 
-    <div class="rounded-2xl p-5 shadow-sm ui-card">
-      <p class="text-xs font-semibold uppercase tracking-wider ui-text-muted">Atualizações Disponíveis</p>
-      <p class="mt-2 text-3xl font-extrabold {% if kpis.updates_available %}ui-text-warning{% else %}ui-text-accent{% endif %}">
+    <div class="vtx-card vtx-card-body">
+      <p class="vtx-help-text">Atualizações Disponíveis</p>
+      <p class="{% if kpis.updates_available %}vx-badge vx-badge--warn{% else %}{% endif %}">
         {{ kpis.updates_available }}
       </p>
     </div>
   </div>
 
   <!-- Licenças Consolidadas -->
-  <div class="rounded-2xl shadow-sm ui-card overflow-hidden">
-    <div class="px-5 py-4 ui-border-b">
-      <h3 class="text-base font-bold">Minhas Licenças &amp; Instâncias</h3>
-      <p class="text-xs ui-text-muted">Acompanhe licenças VETTRYX OS, VETTRYX WP Core e demais soluções vinculadas à sua conta.</p>
+  <div class="vtx-card vtx-card-body">
+    <div>
+      <h3>Minhas Licenças &amp; Instâncias</h3>
+      <p class="vtx-help-text">Acompanhe licenças VETTRYX OS, VETTRYX WP Core e demais soluções vinculadas à sua conta.</p>
     </div>
 
-    <div class="overflow-x-auto">
-      <table class="min-w-full text-left text-sm">
-        <thead class="text-xs uppercase tracking-wider ui-table-head">
+    <div class="vtx-table-wrapper">
+      <table class="vtx-table">
+        <thead>
           <tr>
-            <th class="px-5 py-3">Site / Aplicação</th>
-            <th class="px-5 py-3">Status</th>
-            <th class="px-5 py-3">Conexão</th>
-            <th class="px-5 py-3">Versão Instalada</th>
-            <th class="px-5 py-3">Expiração</th>
-            <th class="px-5 py-3 text-right">Ações</th>
+            <th>Site / Aplicação</th>
+            <th>Status</th>
+            <th>Conexão</th>
+            <th>Versão Instalada</th>
+            <th>Expiração</th>
+            <th>Ações</th>
           </tr>
         </thead>
-        <tbody class="ui-divide">
+        <tbody>
           {% for lic in licenses %}
             <tr>
-              <td class="px-5 py-3">
-                <a href="{% url 'portal:license_detail' lic.pk %}" class="font-semibold hover:underline ui-text-secondary">
+              <td>
+                <a href="{% url 'portal:license_detail' lic.pk %}">
                   {{ lic.site_url }}
                 </a>
-                <div class="text-xs ui-text-muted">{{ lic.get_environment_display }}</div>
+                <div class="vtx-help-text">{{ lic.get_environment_display }}</div>
               </td>
-              <td class="px-5 py-3 whitespace-nowrap">
+              <td>
                 {% if lic.status == 'active' %}
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Ativa</span>
+                  <span class="vx-badge vx-badge--ok">Ativa</span>
                 {% elif lic.status == 'expired' %}
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">Expirada</span>
+                  <span class="vx-badge vx-badge--warn">Expirada</span>
                 {% else %}
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Inativa</span>
+                  <span class="vx-badge vx-badge--neutral">Inativa</span>
                 {% endif %}
               </td>
-              <td class="px-5 py-3 whitespace-nowrap">
+              <td>
                 {% if lic.connection_status == 'online' %}
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Online</span>
+                  <span class="vx-badge vx-badge--ok">Online</span>
                 {% elif lic.connection_status == 'stale' %}
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">Sem sinal</span>
+                  <span class="vx-badge vx-badge--warn">Sem sinal</span>
                 {% else %}
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Nunca conectou</span>
+                  <span class="vx-badge vx-badge--neutral">Nunca conectou</span>
                 {% endif %}
               </td>
-              <td class="px-5 py-3 font-mono text-xs">
+              <td>
                 {% if lic.installed_version %}v{{ lic.installed_version }}{% else %}—{% endif %}
               </td>
-              <td class="px-5 py-3 whitespace-nowrap text-xs ui-text-muted">
+              <td class="vtx-help-text">
                 {{ lic.expiration_date|date:"d/m/Y H:i"|default:"Sem expiração" }}
               </td>
-              <td class="px-5 py-3 text-right whitespace-nowrap">
-                <a href="{% url 'portal:license_detail' lic.pk %}" class="rounded-lg px-3 py-1.5 text-xs font-semibold ui-btn-secondary">
+              <td>
+                <a href="{% url 'portal:license_detail' lic.pk %}" class="vx-btn vx-btn--secondary">
                   Ver Detalhes
                 </a>
               </td>
             </tr>
           {% empty %}
             <tr>
-              <td colspan="6" class="px-5 py-8 text-center text-sm ui-text-muted">
+              <td colspan="6" class="vtx-help-text">
                 Nenhuma licença ativa vinculada à sua empresa no momento.
               </td>
             </tr>

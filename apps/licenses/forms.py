@@ -12,7 +12,7 @@ from modules.models import Module
 
 from licenses.models import License, LicenseModulePermission
 
-INPUT_CLASSES = "w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
+INPUT_CLASSES = "vtx-input"
 
 
 class LicenseForm(forms.ModelForm):

@@ -1,68 +1,68 @@
-<div class="rounded-2xl shadow-sm ui-card overflow-hidden">
-  <div class="overflow-x-auto">
-    <table class="min-w-full text-left text-sm">
-      <thead class="text-xs uppercase tracking-wider ui-table-head">
+<div class="vtx-card vtx-card-body">
+  <div class="vtx-table-wrapper">
+    <table class="vtx-table">
+      <thead>
         <tr>
-          <th class="px-5 py-3">
-            <a href="?order_by={% if current_order_field == 'site_url' and not current_order_desc %}-site_url{% else %}site_url{% endif %}" hx-get="?order_by={% if current_order_field == 'site_url' and not current_order_desc %}-site_url{% else %}site_url{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Site Autorizado</a>
+          <th>
+            <a href="?order_by={% if current_order_field == 'site_url' and not current_order_desc %}-site_url{% else %}site_url{% endif %}" hx-get="?order_by={% if current_order_field == 'site_url' and not current_order_desc %}-site_url{% else %}site_url{% endif %}" hx-target="#list-results" hx-push-url="true">Site Autorizado</a>
           </th>
-          <th class="px-5 py-3">
-            <a href="?order_by={% if current_order_field == 'client__name' and not current_order_desc %}-client__name{% else %}client__name{% endif %}" hx-get="?order_by={% if current_order_field == 'client__name' and not current_order_desc %}-client__name{% else %}client__name{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Cliente</a>
+          <th>
+            <a href="?order_by={% if current_order_field == 'client__name' and not current_order_desc %}-client__name{% else %}client__name{% endif %}" hx-get="?order_by={% if current_order_field == 'client__name' and not current_order_desc %}-client__name{% else %}client__name{% endif %}" hx-target="#list-results" hx-push-url="true">Cliente</a>
           </th>
-          <th class="px-5 py-3">Status</th>
-          <th class="px-5 py-3">
-            <a href="?order_by={% if current_order_field == 'last_seen_at' and not current_order_desc %}-last_seen_at{% else %}last_seen_at{% endif %}" hx-get="?order_by={% if current_order_field == 'last_seen_at' and not current_order_desc %}-last_seen_at{% else %}last_seen_at{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Instância / Conexão</a>
+          <th>Status</th>
+          <th>
+            <a href="?order_by={% if current_order_field == 'last_seen_at' and not current_order_desc %}-last_seen_at{% else %}last_seen_at{% endif %}" hx-get="?order_by={% if current_order_field == 'last_seen_at' and not current_order_desc %}-last_seen_at{% else %}last_seen_at{% endif %}" hx-target="#list-results" hx-push-url="true">Instância / Conexão</a>
           </th>
-          <th class="px-5 py-3">
-            <a href="?order_by={% if current_order_field == 'expiration_date' and not current_order_desc %}-expiration_date{% else %}expiration_date{% endif %}" hx-get="?order_by={% if current_order_field == 'expiration_date' and not current_order_desc %}-expiration_date{% else %}expiration_date{% endif %}" hx-target="#list-results" hx-push-url="true" class="hover:underline">Expiração</a>
+          <th>
+            <a href="?order_by={% if current_order_field == 'expiration_date' and not current_order_desc %}-expiration_date{% else %}expiration_date{% endif %}" hx-get="?order_by={% if current_order_field == 'expiration_date' and not current_order_desc %}-expiration_date{% else %}expiration_date{% endif %}" hx-target="#list-results" hx-push-url="true">Expiração</a>
           </th>
-          <th class="px-5 py-3 text-right">Ações</th>
+          <th>Ações</th>
         </tr>
       </thead>
-      <tbody class="ui-divide">
+      <tbody>
         {% for lic in object_list %}
           <tr>
-            <td class="px-5 py-3 font-semibold">
-              <a href="{% url 'licenses_web:detail' lic.pk %}" class="hover:underline ui-text-secondary">{{ lic.site_url }}</a>
+            <td>
+              <a href="{% url 'licenses_web:detail' lic.pk %}">{{ lic.site_url }}</a>
               {% if lic.core_module %}
-                <span class="mt-0.5 block text-xs font-normal ui-text-muted">{{ lic.core_module.name }}</span>
+                <span class="vtx-help-text">{{ lic.core_module.name }}</span>
               {% endif %}
             </td>
-            <td class="px-5 py-3">
-              <a href="{% url 'clients:detail' lic.client_id %}" class="hover:underline">{{ lic.client.name }}</a>
+            <td>
+              <a href="{% url 'clients:detail' lic.client_id %}">{{ lic.client.name }}</a>
             </td>
-            <td class="px-5 py-3 whitespace-nowrap">
+            <td>
               {% if lic.status == 'active' %}
-                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Ativa</span>
+                <span class="vx-badge vx-badge--ok">Ativa</span>
               {% elif lic.status == 'expired' %}
-                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">Expirada</span>
+                <span class="vx-badge vx-badge--warn">Expirada</span>
               {% else %}
-                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Inativa</span>
+                <span class="vx-badge vx-badge--neutral">Inativa</span>
               {% endif %}
             </td>
-            <td class="px-5 py-3 whitespace-nowrap">
+            <td>
               {% if lic.connection_status == 'online' %}
-                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Online</span>
+                <span class="vx-badge vx-badge--ok">Online</span>
               {% elif lic.connection_status == 'stale' %}
-                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">Sem sinal &gt;24h</span>
+                <span class="vx-badge vx-badge--warn">Sem sinal &gt;24h</span>
               {% else %}
-                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Nunca conectou</span>
+                <span class="vx-badge vx-badge--neutral">Nunca conectou</span>
               {% endif %}
               {% if lic.installed_version %}
-                <span class="ml-1.5 font-mono text-xs ui-text-muted">v{{ lic.installed_version }}</span>
+                <span class="vtx-help-text">v{{ lic.installed_version }}</span>
               {% endif %}
             </td>
-            <td class="px-5 py-3 text-xs ui-text-muted whitespace-nowrap">
+            <td class="vtx-help-text">
               {{ lic.expiration_date|date:"d/m/Y H:i"|default:"Sem expiração" }}
             </td>
-            <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">
-              <a href="{% url 'licenses_web:detail' lic.pk %}" class="text-xs font-semibold hover:underline ui-text-secondary">Gerenciar</a>
-              <a href="{% url 'licenses_web:update' lic.pk %}" class="text-xs font-semibold hover:underline ui-text-muted">Editar</a>
+            <td>
+              <a href="{% url 'licenses_web:detail' lic.pk %}">Gerenciar</a>
+              <a href="{% url 'licenses_web:update' lic.pk %}" class="vtx-help-text">Editar</a>
             </td>
           </tr>
         {% empty %}
           <tr>
-            <td colspan="6" class="px-5 py-8 text-center text-sm ui-text-muted">
+            <td colspan="6" class="vtx-help-text">
               Nenhuma licença encontrada.
             </td>
           </tr>

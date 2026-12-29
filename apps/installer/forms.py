@@ -11,7 +11,7 @@ from django.contrib.auth.password_validation import validate_password
 
 from vettryx_hub.instance_config import DEFAULT_DB_PORTS
 
-INPUT_CLASSES = "w-full rounded-xl px-3.5 py-2.5 text-sm ui-input"
+INPUT_CLASSES = "vtx-input"
 
 
 class DatabaseSetupForm(forms.Form):

@@ -1,179 +1,179 @@
 {% extends "base.html" %}
 {% load formatting_filters %}
 {% block content %}
-<div class="space-y-6">
-  <div class="flex flex-wrap items-center justify-between gap-3">
+<div class="vtx-grid">
+  <div class="vtx-actions-row">
     <div>
-      <div class="flex items-center gap-3">
-        <h2 class="text-xl font-bold">{{ object.name }}</h2>
+      <div class="vtx-actions-row">
+        <h2>{{ object.name }}</h2>
         {% if object.idle %}
-          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Inativo</span>
+          <span class="vx-badge vx-badge--neutral">Inativo</span>
         {% else %}
-          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Ativo</span>
+          <span class="vx-badge vx-badge--ok">Ativo</span>
         {% endif %}
       </div>
-      <p class="mt-0.5 font-mono text-xs ui-text-muted">UID {{ object.uid_formatted }}</p>
+      <p class="vtx-help-text">UID {{ object.uid_formatted }}</p>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2">
-      <a href="{% url 'clients:list' %}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-ghost">&larr; Voltar</a>
-      <a href="{% url 'clients:update' object.pk %}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-secondary">Editar</a>
-      <form method="post" action="{% url 'clients:toggle_idle' object.pk %}" class="inline">
+    <div class="vtx-actions-row">
+      <a href="{% url 'clients:list' %}" class="vx-btn vx-btn--ghost">&larr; Voltar</a>
+      <a href="{% url 'clients:update' object.pk %}" class="vx-btn vx-btn--secondary">Editar</a>
+      <form method="post" action="{% url 'clients:toggle_idle' object.pk %}">
         {% csrf_token %}
-        <button type="submit" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-ghost">
+        <button type="submit" class="vx-btn vx-btn--ghost">
           {% if object.idle %}Reativar{% else %}Inativar{% endif %}
         </button>
       </form>
-      <a href="{% url 'clients:delete' object.pk %}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-danger">Excluir</a>
+      <a href="{% url 'clients:delete' object.pk %}" class="vx-btn vx-btn--danger">Excluir</a>
     </div>
   </div>
 
   <!-- Banner One-Time: Credencial / Link de Ativação do Novo Usuário do Portal -->
   {% if onboarding_flash %}
     <div
-      class="rounded-2xl p-5 shadow-sm ui-card ui-changelog-card-current space-y-3"
+      class="vtx-card vtx-card-body"
       x-data="vettryxCopyBox"
       data-copy-text="{{ onboarding_flash.value }}"
     >
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="vtx-actions-row">
         <div>
-          <p class="text-sm font-bold">
+          <p>
             {% if onboarding_flash.mode == 'temp_password' %}
               Senha Temporária Forte (uso único) para <code>{{ onboarding_flash.username }}</code>
             {% else %}
               Link Único de Ativação Zero-Knowledge (24h) para <code>{{ onboarding_flash.username }}</code>
             {% endif %}
           </p>
-          <p class="text-xs ui-text-muted">
+          <p class="vtx-help-text">
             Exibido uma única vez. Copie agora caso deseje enviar manualmente ao cliente.
           </p>
         </div>
         <button
           type="button"
-          @click="copy()"
-          class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-primary"
+          x-bind="hubCopy"
+          class="vx-btn vx-btn--primary"
           x-text="copied ? 'Copiado!' : 'Copiar'"
         >
           Copiar
         </button>
       </div>
-      <div class="overflow-x-auto rounded-xl p-3 font-mono text-xs ui-card-subtle">
+      <div class="vtx-card vtx-card-body">
         {{ onboarding_flash.value }}
       </div>
     </div>
   {% endif %}
 
   <!-- Bloco 1: Dados Cadastrais & Fiscais -->
-  <div class="rounded-2xl p-6 ui-card space-y-4">
-    <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Dados Cadastrais &amp; Fiscais</h3>
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+  <div class="vtx-card vtx-card-body">
+    <h3 class="vtx-help-text">Dados Cadastrais &amp; Fiscais</h3>
+    <div class="vtx-grid vtx-grid-4">
       <div>
-        <p class="text-xs uppercase ui-text-muted">Nome Fantasia</p>
-        <p class="mt-1 text-sm font-medium">{{ object.fantasy_name|default:"—" }}</p>
+        <p class="vtx-help-text">Nome Fantasia</p>
+        <p>{{ object.fantasy_name|default:"—" }}</p>
       </div>
       <div>
-        <p class="text-xs uppercase ui-text-muted">Tipo / Origem</p>
-        <p class="mt-1 flex flex-wrap items-center gap-1.5 text-sm font-medium">
+        <p class="vtx-help-text">Tipo / Origem</p>
+        <p class="vtx-actions-row">
           <span>{{ object.get_person_type_display }}</span>
           {% if object.is_international %}
-            <span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ui-badge-info">
+            <span class="vx-badge vx-badge--info">
               Exterior{% if object.country %} &middot; {{ object.country }}{% endif %}
             </span>
           {% endif %}
         </p>
       </div>
       <div>
-        <p class="text-xs uppercase ui-text-muted">{% if object.is_international %}Tax ID / EIN / NIF / VAT{% else %}CPF / CNPJ{% endif %}</p>
-        <p class="mt-1 font-mono text-sm font-medium">{{ object.cpf_cnpj|format_document:object.is_international|default:"—" }}</p>
+        <p class="vtx-help-text">{% if object.is_international %}Tax ID / EIN / NIF / VAT{% else %}CPF / CNPJ{% endif %}</p>
+        <p>{{ object.cpf_cnpj|format_document:object.is_international|default:"—" }}</p>
       </div>
       <div>
-        <p class="text-xs uppercase ui-text-muted">{% if object.is_international %}Registro / ID Local{% else %}RG / IE{% endif %}</p>
-        <p class="mt-1 font-mono text-sm font-medium">{{ object.rg_ie|default:"—" }}</p>
+        <p class="vtx-help-text">{% if object.is_international %}Registro / ID Local{% else %}RG / IE{% endif %}</p>
+        <p>{{ object.rg_ie|default:"—" }}</p>
       </div>
       {% if not object.is_international %}
         <div>
-          <p class="text-xs uppercase ui-text-muted">Inscrição Municipal</p>
-          <p class="mt-1 font-mono text-sm font-medium">{{ object.municipal_registration|default:"—" }}</p>
+          <p class="vtx-help-text">Inscrição Municipal</p>
+          <p>{{ object.municipal_registration|default:"—" }}</p>
         </div>
         <div>
-          <p class="text-xs uppercase ui-text-muted">Regime Tributário</p>
-          <p class="mt-1 text-sm font-medium">{{ object.tax_regime|default:"—" }}</p>
+          <p class="vtx-help-text">Regime Tributário</p>
+          <p>{{ object.tax_regime|default:"—" }}</p>
         </div>
       {% else %}
         <div>
-          <p class="text-xs uppercase ui-text-muted">País</p>
-          <p class="mt-1 text-sm font-medium">{{ object.country|default:"Exterior" }}</p>
+          <p class="vtx-help-text">País</p>
+          <p>{{ object.country|default:"Exterior" }}</p>
         </div>
       {% endif %}
       <div>
-        <p class="text-xs uppercase ui-text-muted">E-mail Institucional</p>
-        <p class="mt-1 text-sm font-medium">{{ object.email|default:"—" }}</p>
+        <p class="vtx-help-text">E-mail Institucional</p>
+        <p>{{ object.email|default:"—" }}</p>
       </div>
       <div>
-        <p class="text-xs uppercase ui-text-muted">Telefone / Website</p>
-        <p class="mt-1 text-sm font-medium">
+        <p class="vtx-help-text">Telefone / Website</p>
+        <p>
           {{ object.phone|format_phone|default:"—" }}
           {% if object.website %}
-            <span class="block text-xs ui-text-secondary">{{ object.website }}</span>
+            <span>{{ object.website }}</span>
           {% endif %}
         </p>
       </div>
       {% if object.notes %}
-        <div class="sm:col-span-2 lg:col-span-4">
-          <p class="text-xs uppercase ui-text-muted">Observações</p>
-          <p class="mt-1 text-sm">{{ object.notes }}</p>
+        <div>
+          <p class="vtx-help-text">Observações</p>
+          <p>{{ object.notes }}</p>
         </div>
       {% endif %}
     </div>
   </div>
 
   <!-- Bloco 2: Endereço Completo & Representante Legal -->
-  <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-    <div class="rounded-2xl p-6 ui-card space-y-3">
-      <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Endereço Completo</h3>
+  <div class="vtx-grid vtx-grid-2">
+    <div class="vtx-card vtx-card-body">
+      <h3 class="vtx-help-text">Endereço Completo</h3>
       {% if object.full_address %}
-        <p class="text-sm font-medium leading-relaxed">{{ object.full_address }}</p>
+        <p>{{ object.full_address }}</p>
         {% if object.cep %}
-          <p class="text-xs ui-text-muted">
+          <p class="vtx-help-text">
             {% if object.is_international %}Postal Code / ZIP:{% else %}CEP:{% endif %}
-            <span class="font-mono ui-text">{{ object.cep|format_cep:object.is_international }}</span>
+            <span>{{ object.cep|format_cep:object.is_international }}</span>
           </p>
         {% endif %}
       {% else %}
-        <p class="text-sm ui-text-muted">Endereço não informado.</p>
+        <p class="vtx-help-text">Endereço não informado.</p>
       {% endif %}
     </div>
 
-    <div class="rounded-2xl p-6 ui-card space-y-3">
-      <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Representante Legal / Signatário</h3>
+    <div class="vtx-card vtx-card-body">
+      <h3 class="vtx-help-text">Representante Legal / Signatário</h3>
       {% if object.legal_rep_name %}
-        <div class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
-          <div class="sm:col-span-2">
-            <span class="font-bold">{{ object.legal_rep_name }}</span>
+        <div class="vtx-grid vtx-grid-2">
+          <div>
+            <span>{{ object.legal_rep_name }}</span>
             {% if object.legal_rep_role %}
-              <span class="ml-1.5 text-xs ui-text-muted">({{ object.legal_rep_role }})</span>
+              <span class="vtx-help-text">({{ object.legal_rep_role }})</span>
             {% endif %}
           </div>
-          <div class="text-xs ui-text-muted">{% if object.is_international %}Documento:{% else %}CPF:{% endif %} <span class="font-mono ui-text">{{ object.legal_rep_cpf|format_document:object.is_international|default:"—" }}</span></div>
-          <div class="text-xs ui-text-muted">Tel: <span class="ui-text">{{ object.legal_rep_phone|format_phone|default:"—" }}</span></div>
-          <div class="text-xs ui-text-muted sm:col-span-2">E-mail: <span class="ui-text">{{ object.legal_rep_email|default:"—" }}</span></div>
+          <div class="vtx-help-text">{% if object.is_international %}Documento:{% else %}CPF:{% endif %} <span>{{ object.legal_rep_cpf|format_document:object.is_international|default:"—" }}</span></div>
+          <div class="vtx-help-text">Tel: <span>{{ object.legal_rep_phone|format_phone|default:"—" }}</span></div>
+          <div class="vtx-help-text">E-mail: <span>{{ object.legal_rep_email|default:"—" }}</span></div>
         </div>
       {% else %}
-        <p class="text-sm ui-text-muted">Representante legal não informado.</p>
+        <p class="vtx-help-text">Representante legal não informado.</p>
       {% endif %}
     </div>
   </div>
 
-  <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+  <div class="vtx-grid vtx-grid-2">
     <!-- Contatos -->
-    <div class="rounded-2xl p-6 ui-card">
-      <h3 class="mb-4 text-base font-bold">Contatos</h3>
-      <ul class="space-y-2.5 text-sm">
+    <div class="vtx-card vtx-card-body">
+      <h3>Contatos</h3>
+      <ul class="vtx-grid">
         {% for contact in object.contacts.all %}
-          <li class="flex items-center justify-between rounded-xl px-4 py-2.5 ui-card-subtle">
+          <li class="vtx-card vtx-card-body">
             <div>
-              <span class="text-xs font-semibold uppercase ui-text-muted">{{ contact.contact_type.name }}</span>
-              <div class="font-mono text-sm">
+              <span class="vtx-help-text">{{ contact.contact_type.name }}</span>
+              <div>
                 {% if contact.contact_type.resolve_category == 'phone_br' or contact.contact_type.resolve_category == 'phone_intl' %}
                   {{ contact.value|format_phone }}
                 {% else %}
@@ -182,85 +182,85 @@
               </div>
             </div>
             {% if contact.notes %}
-              <span class="text-xs ui-text-muted">{{ contact.notes }}</span>
+              <span class="vtx-help-text">{{ contact.notes }}</span>
             {% endif %}
           </li>
         {% empty %}
-          <li class="text-sm ui-text-muted">Nenhum contato cadastrado.</li>
+          <li class="vtx-help-text">Nenhum contato cadastrado.</li>
         {% endfor %}
       </ul>
     </div>
 
     <!-- Licenças Vinculadas -->
-    <div class="rounded-2xl p-6 ui-card">
-      <div class="mb-4 flex items-center justify-between">
-        <h3 class="text-base font-bold">Licenças Vinculadas</h3>
-        <a href="{% url 'licenses_web:create' %}" class="text-xs font-semibold hover:underline ui-text-secondary">+ Nova Licença</a>
+    <div class="vtx-card vtx-card-body">
+      <div class="vtx-actions-row">
+        <h3>Licenças Vinculadas</h3>
+        <a href="{% url 'licenses_web:create' %}">+ Nova Licença</a>
       </div>
-      <ul class="space-y-2.5 text-sm">
+      <ul class="vtx-grid">
         {% for lic in object.licenses.all %}
-          <li class="flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 ui-card-subtle">
-            <div class="min-w-0">
-              <a href="{% url 'licenses_web:detail' lic.pk %}" class="block truncate font-semibold hover:underline ui-text-secondary">
+          <li class="vtx-card vtx-card-body">
+            <div>
+              <a href="{% url 'licenses_web:detail' lic.pk %}">
                 {{ lic.site_url }}
               </a>
-              <span class="text-xs ui-text-muted">
+              <span class="vtx-help-text">
                 Expira em: {{ lic.expiration_date|date:"d/m/Y H:i"|default:"Sem expiração" }}
               </span>
             </div>
-            <span class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold {% if lic.status == 'active' %}ui-badge-active{% elif lic.status == 'expired' %}ui-badge-warning{% else %}ui-badge-muted{% endif %}">
+            <span class="{% if lic.status == 'active' %}vx-badge vx-badge--ok{% elif lic.status == 'expired' %}vx-badge vx-badge--warn{% else %}vx-badge vx-badge--neutral{% endif %}">
               {% if lic.status == 'active' %}Ativa{% elif lic.status == 'expired' %}Expirada{% else %}Inativa{% endif %}
             </span>
           </li>
         {% empty %}
-          <li class="text-sm ui-text-muted">Nenhuma licença vinculada.</li>
+          <li class="vtx-help-text">Nenhuma licença vinculada.</li>
         {% endfor %}
       </ul>
     </div>
   </div>
 
   <!-- Acessos ao Portal do Cliente -->
-  <div class="rounded-2xl p-6 ui-card space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-3">
+  <div class="vtx-card vtx-card-body">
+    <div class="vtx-actions-row">
       <div>
-        <h3 class="text-base font-bold">Usuários do Portal do Cliente</h3>
-        <p class="text-xs ui-text-muted">Contas não-staff com acesso isolado às licenças desta empresa em <code>/portal/</code>.</p>
+        <h3>Usuários do Portal do Cliente</h3>
+        <p class="vtx-help-text">Contas não-staff com acesso isolado às licenças desta empresa em <code>/portal/</code>.</p>
       </div>
-      <a href="{% url 'clients:portal_user_create' object.pk %}" class="rounded-xl px-4 py-2 text-xs font-semibold ui-btn-primary">
+      <a href="{% url 'clients:portal_user_create' object.pk %}" class="vx-btn vx-btn--primary">
         + Novo Acesso ao Portal
       </a>
     </div>
 
-    <div class="overflow-x-auto">
-      <table class="min-w-full text-left text-sm">
-        <thead class="text-xs uppercase tracking-wider ui-table-head">
+    <div class="vtx-table-wrapper">
+      <table class="vtx-table">
+        <thead>
           <tr>
-            <th class="px-4 py-2.5">Usuário</th>
-            <th class="px-4 py-2.5">E-mail</th>
-            <th class="px-4 py-2.5">Papel</th>
-            <th class="px-4 py-2.5">Status</th>
-            <th class="px-4 py-2.5 text-right">Ações</th>
+            <th>Usuário</th>
+            <th>E-mail</th>
+            <th>Papel</th>
+            <th>Status</th>
+            <th>Ações</th>
           </tr>
         </thead>
-        <tbody class="ui-divide">
+        <tbody>
           {% for access in object.portal_users.all %}
             <tr>
-              <td class="px-4 py-3 font-semibold">{{ access.user.username }}</td>
-              <td class="px-4 py-3 text-xs ui-text-muted">{{ access.user.email|default:"—" }}</td>
-              <td class="px-4 py-3 text-xs">
-                <span class="rounded-full px-2.5 py-0.5 font-semibold ui-badge-info">{{ access.get_role_display }}</span>
+              <td>{{ access.user.username }}</td>
+              <td class="vtx-help-text">{{ access.user.email|default:"—" }}</td>
+              <td>
+                <span class="vx-badge vx-badge--info">{{ access.get_role_display }}</span>
               </td>
-              <td class="px-4 py-3 text-xs">
+              <td>
                 {% if access.idle %}
-                  <span class="rounded-full px-2.5 py-0.5 font-semibold ui-badge-muted">Inativo</span>
+                  <span class="vx-badge vx-badge--neutral">Inativo</span>
                 {% else %}
-                  <span class="rounded-full px-2.5 py-0.5 font-semibold ui-badge-active">Ativo</span>
+                  <span class="vx-badge vx-badge--ok">Ativo</span>
                 {% endif %}
               </td>
-              <td class="px-4 py-3 text-right">
-                <form method="post" action="{% url 'clients:portal_user_toggle' object.pk access.pk %}" class="inline">
+              <td>
+                <form method="post" action="{% url 'clients:portal_user_toggle' object.pk access.pk %}">
                   {% csrf_token %}
-                  <button type="submit" class="rounded-lg px-3 py-1 text-xs font-semibold ui-btn-ghost">
+                  <button type="submit" class="vx-btn vx-btn--ghost">
                     {% if access.idle %}Reativar{% else %}Inativar{% endif %}
                   </button>
                 </form>
@@ -268,7 +268,7 @@
             </tr>
           {% empty %}
             <tr>
-              <td colspan="5" class="px-4 py-6 text-center text-sm ui-text-muted">
+              <td colspan="5" class="vtx-help-text">
                 Nenhum acesso ao Portal cadastrado para este cliente.
               </td>
             </tr>

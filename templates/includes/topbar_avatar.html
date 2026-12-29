@@ -1,0 +1,15 @@
+{% if current_user_avatar_url %}
+  <img
+    src="{{ current_user_avatar_url }}"
+    alt="{{ user.get_username }}"
+    data-topbar-avatar-img
+    class="vx-topbar-avatar"
+  />
+{% else %}
+  <span
+    data-topbar-avatar-initials
+    class="vx-avatar-initials"
+  >
+    {{ current_user_initials|default:"U" }}
+  </span>
+{% endif %}

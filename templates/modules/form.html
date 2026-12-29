@@ -1,55 +1,54 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="mx-auto max-w-2xl space-y-6">
-  <div class="flex items-center justify-between">
-    <h2 class="text-xl font-bold">{{ title }}</h2>
-    <a href="{{ return_url }}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-ghost">&larr; Voltar</a>
+<div class="vtx-grid">
+  <div class="vtx-actions-row">
+    <h2>{{ title }}</h2>
+    <a href="{{ return_url }}" class="vx-btn vx-btn--ghost">&larr; Voltar</a>
   </div>
 
   <form
     method="post"
-    class="space-y-5 rounded-2xl p-6 shadow-sm ui-card"
+    class="vtx-card vtx-card-body"
     x-data="vettryxModuleForm"
     data-core-type-ids="{{ core_type_ids_json }}"
     data-core-modules="{{ core_modules_json }}"
   >
     {% csrf_token %}
     {% if form.non_field_errors %}
-      <div class="rounded-xl p-3.5 text-xs ui-badge-danger">
+      <div class="vx-badge vx-badge--danger">
         {% for error in form.non_field_errors %}
           <p>{{ error }}</p>
         {% endfor %}
       </div>
     {% endif %}
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <div class="vtx-grid vtx-grid-2">
       {% for field in form %}
         <div
-          class="{% if field.name == 'name' or field.name == 'notes' or field.name == 'parent_core' or field.name == 'repository_url' or field.name == 'depends_on' %}sm:col-span-2{% endif %}"
           data-field-wrapper="{{ field.name }}"
         >
-          <label for="{{ field.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider ui-text-muted">
+          <label for="{{ field.id_for_label }}" class="vtx-label">
             {{ field.label }}
           </label>
           {{ field }}
           {% if field.name == 'parent_core' %}
-            <p class="mt-1 text-xs ui-text-muted">
+            <p class="vtx-help-text">
               Obrigatório para Addons/Extensões (filtrado pela plataforma selecionada). Deixe vazio para módulos Core.
             </p>
           {% elif field.name == 'depends_on' %}
-            <p class="mt-1 text-xs ui-text-muted">
+            <p class="vtx-help-text">
               Opcional: selecione módulos da mesma plataforma dos quais este módulo depende (Ctrl/Cmd para múltipla seleção).
             </p>
           {% endif %}
           {% for error in field.errors %}
-            <p class="mt-1 text-xs ui-text-danger">{{ error }}</p>
+            <p class="vtx-error-text">{{ error }}</p>
           {% endfor %}
         </div>
       {% endfor %}
     </div>
 
-    <div class="flex justify-end gap-3">
-      <a href="{{ return_url }}" class="rounded-xl px-4 py-2.5 text-sm font-medium ui-btn-ghost">Cancelar</a>
-      <button type="submit" class="rounded-xl px-6 py-2.5 text-sm ui-btn-primary">Salvar Módulo</button>
+    <div class="vtx-actions-row">
+      <a href="{{ return_url }}" class="vx-btn vx-btn--ghost">Cancelar</a>
+      <button type="submit" class="vx-btn vx-btn--primary">Salvar Módulo</button>
     </div>
   </form>
 </div>

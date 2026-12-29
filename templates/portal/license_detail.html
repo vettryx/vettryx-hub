@@ -1,68 +1,68 @@
 {% extends "portal/base_portal.html" %}
 {% block content %}
-<div class="space-y-6">
+<div class="vtx-grid">
   <!-- Cabeçalho -->
-  <div class="flex flex-wrap items-center justify-between gap-3">
+  <div class="vtx-actions-row">
     <div>
-      <div class="flex flex-wrap items-center gap-2.5">
-        <h2 class="text-xl font-bold">{{ object.site_url }}</h2>
+      <div class="vtx-actions-row">
+        <h2>{{ object.site_url }}</h2>
         {% if object.status == 'active' %}
-          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Ativa</span>
+          <span class="vx-badge vx-badge--ok">Ativa</span>
         {% elif object.status == 'expired' %}
-          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">Expirada</span>
+          <span class="vx-badge vx-badge--warn">Expirada</span>
         {% else %}
-          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-muted">Inativa</span>
+          <span class="vx-badge vx-badge--neutral">Inativa</span>
         {% endif %}
       </div>
-      <p class="mt-0.5 text-xs ui-text-muted">
+      <p class="vtx-help-text">
         Expiração: {{ object.expiration_date|date:"d/m/Y H:i"|default:"Sem expiração" }} • Ambiente: {{ object.get_environment_display }}
       </p>
     </div>
 
-    <a href="{% url 'portal:dashboard' %}" class="rounded-xl px-3.5 py-2 text-xs font-medium ui-btn-ghost">
+    <a href="{% url 'portal:dashboard' %}" class="vx-btn vx-btn--ghost">
       &larr; Minhas Licenças
     </a>
   </div>
 
   <!-- Saúde da Instância -->
-  <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <h3 class="text-base font-bold">Saúde da Instância</h3>
+  <div class="vtx-card vtx-card-body">
+    <div class="vtx-actions-row">
+      <h3>Saúde da Instância</h3>
       {% if object.connection_status == 'online' %}
-        <span class="rounded-full px-3 py-1 text-xs font-semibold ui-badge-active">Online</span>
+        <span class="vx-badge vx-badge--ok">Online</span>
       {% elif object.connection_status == 'stale' %}
-        <span class="rounded-full px-3 py-1 text-xs font-semibold ui-badge-warning">Sem sinal &gt;24h</span>
+        <span class="vx-badge vx-badge--warn">Sem sinal &gt;24h</span>
       {% else %}
-        <span class="rounded-full px-3 py-1 text-xs font-semibold ui-badge-muted">Nunca conectou</span>
+        <span class="vx-badge vx-badge--neutral">Nunca conectou</span>
       {% endif %}
     </div>
 
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 text-sm">
-      <div class="rounded-xl p-3.5 ui-card-subtle">
-        <p class="text-xs uppercase ui-text-muted">Último Sinal</p>
-        <p class="mt-1 font-medium">{{ object.last_seen_at|date:"d/m/Y H:i:s"|default:"Aguardando conexão" }}</p>
+    <div class="vtx-grid vtx-grid-4">
+      <div class="vtx-card vtx-card-body">
+        <p class="vtx-help-text">Último Sinal</p>
+        <p>{{ object.last_seen_at|date:"d/m/Y H:i:s"|default:"Aguardando conexão" }}</p>
       </div>
-      <div class="rounded-xl p-3.5 ui-card-subtle">
-        <p class="text-xs uppercase ui-text-muted">Versão Instalada</p>
-        <p class="mt-1 font-mono font-semibold">{{ object.installed_version|default:"—" }}</p>
+      <div class="vtx-card vtx-card-body">
+        <p class="vtx-help-text">Versão Instalada</p>
+        <p>{{ object.installed_version|default:"—" }}</p>
       </div>
-      <div class="rounded-xl p-3.5 ui-card-subtle">
-        <p class="text-xs uppercase ui-text-muted">Plataforma</p>
-        <p class="mt-1 font-mono text-xs">{{ object.platform_version|default:"—" }}</p>
+      <div class="vtx-card vtx-card-body">
+        <p class="vtx-help-text">Plataforma</p>
+        <p>{{ object.platform_version|default:"—" }}</p>
       </div>
-      <div class="rounded-xl p-3.5 ui-card-subtle">
-        <p class="text-xs uppercase ui-text-muted">Ambiente</p>
-        <p class="mt-1 font-semibold">{{ object.get_environment_display }}</p>
+      <div class="vtx-card vtx-card-body">
+        <p class="vtx-help-text">Ambiente</p>
+        <p>{{ object.get_environment_display }}</p>
       </div>
     </div>
   </div>
 
   <!-- Chave de API Mascarada + Rotação (somente Owner) -->
-  <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-3">
+  <div class="vtx-card vtx-card-body">
+    <div class="vtx-actions-row">
       <div>
-        <h3 class="text-sm font-bold uppercase tracking-wider ui-text-muted">Chave de API da Licença</h3>
-        <p class="text-xs ui-text-muted">Mantenha sua chave em sigilo. Utilize os botões abaixo para revelar ou copiar.</p>
+        <h3 class="vtx-help-text">Chave de API da Licença</h3>
+        <p class="vtx-help-text">Mantenha sua chave em sigilo. Utilize os botões abaixo para revelar ou copiar.</p>
       </div>
 
       {% if is_owner %}
@@ -72,7 +72,7 @@
           data-confirm="Rotacionar a chave revogará imediatamente a chave atual. Deseja continuar?"
         >
           {% csrf_token %}
-          <button type="submit" class="rounded-xl px-3.5 py-2 text-xs font-semibold ui-btn-danger">
+          <button type="submit" class="vx-btn vx-btn--danger">
             Rotacionar API Key
           </button>
         </form>
@@ -82,121 +82,119 @@
     <div
       x-data="vettryxSecretBox"
       data-secret="{{ object.api_key }}"
-      class="flex flex-wrap items-center gap-2.5 rounded-xl p-3.5 ui-card-subtle"
+      class="vtx-card vtx-card-body"
     >
-      <code class="flex-1 break-all font-mono text-sm font-semibold" x-text="displayValue"></code>
+      <code class="vtx-actions-row" x-text="displayValue"></code>
       <button
         type="button"
-        @click="toggleReveal()"
-        class="rounded-lg px-3 py-1.5 text-xs font-semibold ui-btn-ghost"
+        x-bind="hubToggleReveal"
+        class="vx-btn vx-btn--ghost"
         x-text="revealed ? 'Ocultar' : 'Revelar'"
       ></button>
       <button
         type="button"
-        @click="copy()"
-        class="rounded-lg px-3.5 py-1.5 text-xs font-semibold ui-btn-primary"
+        x-bind="hubCopy"
+        class="vx-btn vx-btn--primary"
         x-text="copied ? 'Copiado!' : 'Copiar'"
       ></button>
     </div>
   </div>
 
   <!-- Snippets de Conexão -->
-  <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4" x-data="vettryxTabs" data-default-tab="wp">
-    <div class="flex flex-wrap items-center justify-between gap-3">
+  <div class="vtx-card vtx-card-body" x-data="vettryxTabs" data-default-tab="wp">
+    <div class="vtx-actions-row">
       <div>
-        <h3 class="text-base font-bold">Conectar Aplicação</h3>
-        <p class="text-xs ui-text-muted">Credenciais prontas para VETTRYX WP Core (WordPress) e VETTRYX OS (Python/Django).</p>
+        <h3>Conectar Aplicação</h3>
+        <p class="vtx-help-text">Credenciais prontas para VETTRYX WP Core (WordPress) e VETTRYX OS (Python/Django).</p>
       </div>
-      <div class="inline-flex rounded-xl p-1 ui-card-subtle">
+      <div class="vx-tabs">
         <button
           type="button"
-          @click="select('wp')"
-          class="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
-          :class="isActive('wp') ? 'ui-btn-primary' : 'ui-text-muted'"
+          x-bind="hubTab" data-tab="wp"
+          class="vx-tab"
         >
           VETTRYX WP Core
         </button>
         <button
           type="button"
-          @click="select('os')"
-          class="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
-          :class="isActive('os') ? 'ui-btn-primary' : 'ui-text-muted'"
+          x-bind="hubTab" data-tab="os"
+          class="vx-tab"
         >
           VETTRYX OS
         </button>
       </div>
     </div>
 
-    <div x-show="isActive('wp')" x-data="vettryxCopyBox" data-copy-text="{{ wp_snippet }}" class="space-y-2">
-      <div class="flex items-center justify-between">
-        <p class="text-xs ui-text-muted">Adicione ao <code>wp-config.php</code>:</p>
-        <button type="button" @click="copy()" class="rounded-lg px-3 py-1 text-xs font-semibold ui-btn-secondary" x-text="copied ? 'Copiado!' : 'Copiar snippet'"></button>
+    <div x-show="isActive('wp')" x-data="vettryxCopyBox" data-copy-text="{{ wp_snippet }}" class="vtx-grid">
+      <div class="vtx-actions-row">
+        <p class="vtx-help-text">Adicione ao <code>wp-config.php</code>:</p>
+        <button type="button" x-bind="hubCopy" class="vx-btn vx-btn--secondary" x-text="copied ? 'Copiado!' : 'Copiar snippet'"></button>
       </div>
-      <pre class="overflow-x-auto rounded-xl p-4 font-mono text-xs leading-relaxed ui-card-subtle">{{ wp_snippet }}</pre>
+      <pre class="vtx-card vtx-card-body">{{ wp_snippet }}</pre>
     </div>
 
-    <div x-show="isActive('os')" x-cloak x-data="vettryxCopyBox" data-copy-text="{{ os_snippet }}" class="space-y-2">
-      <div class="flex items-center justify-between">
-        <p class="text-xs ui-text-muted">Adicione ao <code>.env</code> da sua instância VETTRYX OS:</p>
-        <button type="button" @click="copy()" class="rounded-lg px-3 py-1 text-xs font-semibold ui-btn-secondary" x-text="copied ? 'Copiado!' : 'Copiar snippet'"></button>
+    <div x-show="isActive('os')" hidden x-reveal x-data="vettryxCopyBox" data-copy-text="{{ os_snippet }}" class="vtx-grid">
+      <div class="vtx-actions-row">
+        <p class="vtx-help-text">Adicione ao <code>.env</code> da sua instância VETTRYX OS:</p>
+        <button type="button" x-bind="hubCopy" class="vx-btn vx-btn--secondary" x-text="copied ? 'Copiado!' : 'Copiar snippet'"></button>
       </div>
-      <pre class="overflow-x-auto rounded-xl p-4 font-mono text-xs leading-relaxed ui-card-subtle">{{ os_snippet }}</pre>
+      <pre class="vtx-card vtx-card-body">{{ os_snippet }}</pre>
     </div>
   </div>
 
   <!-- Módulos Contratados & Vitrine de Expansão -->
-  <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-    <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
+  <div class="vtx-grid vtx-grid-2">
+    <div class="vtx-card vtx-card-body">
       <div>
-        <h3 class="text-base font-bold">Módulos Contratados</h3>
-        <p class="text-xs ui-text-muted">Recursos ativos nesta licença e status de versão publicada.</p>
+        <h3>Módulos Contratados</h3>
+        <p class="vtx-help-text">Recursos ativos nesta licença e status de versão publicada.</p>
       </div>
 
-      <ul class="space-y-3">
+      <ul class="vtx-grid">
         {% for item in contracted_modules %}
-          <li class="flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3 ui-card-subtle">
+          <li class="vtx-card vtx-card-body">
             <div>
-              <p class="text-sm font-semibold">{{ item.module.name }}</p>
-              <p class="text-xs ui-text-muted">
+              <p>{{ item.module.name }}</p>
+              <p class="vtx-help-text">
                 {{ item.module.platform.name }} • <code>{{ item.module.slug }}</code>
               </p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="vtx-actions-row">
               {% if item.latest_version %}
-                <span class="font-mono text-xs ui-text-muted">Última: v{{ item.latest_version }}</span>
+                <span class="vtx-help-text">Última: v{{ item.latest_version }}</span>
               {% endif %}
               {% if item.update_available %}
-                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-warning">Atualização disponível</span>
+                <span class="vx-badge vx-badge--warn">Atualização disponível</span>
               {% else %}
-                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-active">Ativo</span>
+                <span class="vx-badge vx-badge--ok">Ativo</span>
               {% endif %}
             </div>
           </li>
         {% empty %}
-          <li class="text-sm ui-text-muted">Nenhum módulo contratado para esta licença.</li>
+          <li class="vtx-help-text">Nenhum módulo contratado para esta licença.</li>
         {% endfor %}
       </ul>
     </div>
 
-    <div class="rounded-2xl p-6 shadow-sm ui-card space-y-4">
+    <div class="vtx-card vtx-card-body">
       <div>
-        <h3 class="text-base font-bold">Vitrine de Expansão</h3>
-        <p class="text-xs ui-text-muted">Módulos disponíveis no ecossistema para contratação adicional.</p>
+        <h3>Vitrine de Expansão</h3>
+        <p class="vtx-help-text">Módulos disponíveis no ecossistema para contratação adicional.</p>
       </div>
 
-      <ul class="space-y-3">
+      <ul class="vtx-grid">
         {% for mod in expansion_modules %}
-          <li class="flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3 ui-card-subtle">
+          <li class="vtx-card vtx-card-body">
             <div>
-              <p class="text-sm font-semibold">{{ mod.name }}</p>
-              <p class="text-xs ui-text-muted">
+              <p>{{ mod.name }}</p>
+              <p class="vtx-help-text">
                 {{ mod.platform.name }} • {{ mod.module_type.name }}
               </p>
             </div>
-            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ui-badge-info">Disponível</span>
+            <span class="vx-badge vx-badge--info">Disponível</span>
           </li>
         {% empty %}
-          <li class="text-sm ui-text-muted">Todos os módulos ativos do catálogo já estão habilitados nesta licença.</li>
+          <li class="vtx-help-text">Todos os módulos ativos do catálogo já estão habilitados nesta licença.</li>
         {% endfor %}
       </ul>
     </div>
