@@ -86,6 +86,7 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 - [x] Criar histórico estruturado `apps/common/changelog_data.py` (v0.1.0 a v0.10.0) e sincronizar `version = "0.10.0"` em `pyproject.toml`
 - [x] Criar model `UserChangelogState`, helper `mark_version_as_seen` e migration em `apps/common/`
 - [x] Implementar context processor `platform_changelog`, página `/changelog/` e endpoint `POST /changelog/ack/`
+- [x] Alinhar cabeçalho e rodapé do modal de novidades ao Solutions e remover o resumo duplicado (v1.4.21)
 - [x] Adicionar badge de versão na topbar, item "Novidades" na sidebar e modal automático "Novidades da Atualização" (zero CSS/JS inline)
 - [x] Adicionar testes automatizados cobrindo consistência SemVer, estado de leitura, modal e auditoria de templates
 

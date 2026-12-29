@@ -156,7 +156,7 @@
       ":aria-selected"() { return this.isActive(this.$el.dataset.tab); },
     }));
     Alpine.bind("hubAcknowledge", () => ({
-      "@click"() { this.acknowledge(); },
+      "@submit.prevent"() { this.acknowledge(); },
     }));
     Alpine.bind("hubAcknowledgeOutside", () => ({
       "@click.away"() { this.acknowledge(); },

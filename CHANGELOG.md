@@ -10,6 +10,13 @@ Histórico oficial da série ativa (`1.x.x`) da **VETTRYX Hub**.
 
 - Atualiza o vettryx-ui-core para v1.7.1 e corrige a leitura das versões publicadas pelo CI.
 
+## [1.4.21] - 2026-12-29 — Novidades da atualização
+> O modal de novidades segue o padrão visual do VETTRYX Solutions.
+
+### Correção
+
+- Mantém o botão de fechar ao lado do título, alinha as ações à direita e remove o resumo repetido no modal de novidades.
+
 ## [1.4.20] - 2026-12-29
 
 - Atualiza vettryx-ui-core para v1.10.7.

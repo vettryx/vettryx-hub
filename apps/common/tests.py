@@ -21,6 +21,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.template.loader import render_to_string
 from django.test import Client as Browser
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -655,6 +656,33 @@ class PlatformChangelogAndWhatsNewTests(TestCase):
 
         # Deve estar ordenado estritamente da versão mais recente para a mais antiga
         self.assertEqual(parsed_versions, sorted(parsed_versions, reverse=True))
+
+    def test_whats_new_modal_layout_and_duplicate_summary(self):
+        note = "Texto da primeira nota"
+        html = render_to_string(
+            "includes/whats_new_modal.html",
+            {
+                "user": self.staff_user,
+                "latest_platform_release": {
+                    "version": "1.2.3",
+                    "title": "Atualização",
+                    "summary": note,
+                    "notes": [{"category": "Correção", "text": note}],
+                },
+            },
+        )
+        self.assertIn('id="vx-release-notes-modal"', html)
+        self.assertIn('class="vtx-modal-dialog"', html)
+        header, body = html.split("</header>")
+        self.assertIn('<header class="vtx-modal-header">', header)
+        self.assertIn('form="vx-release-ack"', header)
+        self.assertIn('<section class="vtx-modal-body">', body)
+        self.assertEqual(html.count(note), 1)
+        self.assertLess(body.index("O que mudou nesta versão"), body.index(note))
+        footer = body.split("</section>")[1].split("</form>")[0]
+        self.assertIn('class="vtx-modal-footer"', footer)
+        self.assertIn("Histórico completo", footer)
+        self.assertIn("Entendi", footer)
 
     def test_whats_new_modal_auto_opens_and_ack_persists_read_state(self):
         # Usuário anônimo na tela de login não vê o modal
