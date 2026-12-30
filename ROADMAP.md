@@ -19,6 +19,7 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 
 ## Milestones
 
+- [x] v1.5.4 — Reduzir a coluna de ações da lista de módulos a dois botões compactos.
 - [x] v1.5.3 — Encurtar buscas e compactar ações e metadados na lista de módulos.
 - [x] v1.5.2 — Remover o CSS local e alinhar indicadores, cards e cópia do SHA-256 ao UI Core.
 - [x] v1.5.1 — Unificar filtros AJAX e ações das listagens e restaurar a árvore de módulos.

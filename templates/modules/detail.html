@@ -73,6 +73,13 @@
             Sincronizar GitHub
           </button>
         </form>
+        <form method="post" action="{% url 'modules:toggle_idle' object.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="vx-btn {% if object.idle %}vx-btn--secondary{% else %}vx-btn--danger{% endif %}">
+            {{ object.idle|yesno:"Reativar,Inativar" }}
+          </button>
+        </form>
+        <a href="{% url 'modules:delete' object.pk %}" class="vx-btn vx-btn--danger">Excluir</a>
       </div>
     </div>
 

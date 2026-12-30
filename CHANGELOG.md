@@ -10,6 +10,10 @@ Histórico oficial da série ativa (`1.x.x`) da **VETTRYX Hub**.
 
 - Atualiza o vettryx-ui-core para v1.7.1 e corrige a leitura das versões publicadas pelo CI.
 
+## [1.5.4] - 2026-12-30
+
+- Mantém Detalhes e Editar na lista de módulos e transfere Inativar, Reativar e Excluir para a página de detalhes.
+
 ## [1.5.3] - 2026-12-30
 
 - Encurta os textos de busca de clientes e releases, compacta as ações de módulos e posiciona o selo Core Base ao lado do nome.

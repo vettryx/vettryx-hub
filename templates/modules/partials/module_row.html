@@ -110,13 +110,6 @@
       <div class="vx-table-actions">
         <a href="{% url 'modules:detail' mod.pk %}" title="Detalhes" aria-label="Detalhes de {{ mod.name }}" class="vx-btn vx-btn--sm vx-btn--secondary"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></a>
         <a href="{% url 'modules:update' mod.pk %}" title="Editar" aria-label="Editar {{ mod.name }}" class="vx-btn vx-btn--sm vx-btn--primary"><span class="material-symbols-outlined" aria-hidden="true">edit</span></a>
-        <form method="post" action="{% url 'modules:toggle_idle' mod.pk %}">
-          {% csrf_token %}
-          <button type="submit" title="{{ mod.idle|yesno:'Reativar,Inativar' }}" aria-label="{{ mod.idle|yesno:'Reativar,Inativar' }} {{ mod.name }}" class="vx-btn vx-btn--sm {% if mod.idle %}vx-btn--secondary{% else %}vx-btn--danger{% endif %}">
-            <span class="material-symbols-outlined" aria-hidden="true">{{ mod.idle|yesno:"check_circle,block" }}</span>
-          </button>
-        </form>
-        <a href="{% url 'modules:delete' mod.pk %}" title="Excluir" aria-label="Excluir {{ mod.name }}" class="vx-btn vx-btn--sm vx-btn--danger"><span class="material-symbols-outlined" aria-hidden="true">delete</span></a>
       </div>
     </td>
   </tr>

@@ -247,10 +247,18 @@ class ModuleModelTests(TestCase):
         response = self.client.get(reverse("modules:list"))
         marker = f'data-core-toggle="{self.wp_core.pk}"'
         row = response.content.decode().split(marker, 1)[1].split("</tr>", 1)[0]
-        self.assertEqual(row.count("vx-btn--sm"), 4)
-        for label in ("Detalhes", "Editar", "Inativar", "Excluir"):
+        self.assertEqual(row.count("vx-btn--sm"), 2)
+        for label in ("Detalhes", "Editar"):
             self.assertIn(f'title="{label}"', row)
-        self.assertNotIn('title="Reativar"', row)
+        detail = self.client.get(reverse("modules:detail", args=[self.wp_core.pk]))
+        for route in ("modules:toggle_idle", "modules:delete"):
+            url = reverse(route, args=[self.wp_core.pk])
+            self.assertNotIn(url, row)
+            self.assertContains(detail, url)
+        toggle = reverse("modules:toggle_idle", args=[self.wp_core.pk])
+        form = detail.content.decode().split(f'action="{toggle}"', 1)[1].split("</form>", 1)[0]
+        self.assertIn("Inativar", form)
+        self.assertNotIn("Reativar", form)
         self.assertLess(row.index("Core Base"), row.index("<span>vettryx-wp-core</span>"))
 
     def test_module_tree_and_filtered_context(self):
