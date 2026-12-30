@@ -361,6 +361,41 @@ class WebUIAuthThemeAndOrderingTests(TestCase):
 class ThemeCSSAndTemplateAuditTests(TestCase):
     """Garante /theme.css público e ausência total de CSS/JS inline nos templates."""
 
+    def test_ui_core_detail_layouts(self):
+        templates = settings.BASE_DIR / "templates"
+        cases = (
+            (
+                "modules/partials/table.html",
+                'class="vx-datatable-toolbar">',
+                '<div> <button type="button" data-expand',
+            ),
+            (
+                "modules/detail.html",
+                'class="vx-kpi-value">{{ outdated_count }}',
+                "vx-kpi-value{% if outdated_count",
+            ),
+            (
+                "licenses/detail.html",
+                'class="vx-bi-grid"> {% for item in module_rows',
+                'vtx-grid-2"> {% for item in module_rows',
+            ),
+            (
+                "releases/detail.html",
+                'vtx-actions-row"> <code class="vx-meta-item">{{ object.sha256',
+                '<code class="vtx-actions-row">',
+            ),
+            (
+                "telemetry/list.html",
+                'ui-md-quote"> <code class="ui-md-code" x-text="selectedLog.message"',
+                '<p class="vtx-card vtx-card-body" x-text="selectedLog.message"',
+            ),
+        )
+        for path, expected, regression in cases:
+            with self.subTest(template=path):
+                markup = " ".join((templates / path).read_text(encoding="utf-8").split())
+                self.assertIn(expected, markup)
+                self.assertNotIn(regression, markup)
+
     def test_public_pwa_configuration(self):
         manifest = self.client.get(reverse("vettryx_ui:pwa_manifest")).json()
         self.assertEqual(manifest["short_name"], "VETTRYX Hub")

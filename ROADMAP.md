@@ -19,6 +19,7 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 
 ## Milestones
 
+- [x] v1.5.6 — Ajustar controles e indicadores de módulos, cards de licença, SHA-256 e mensagem de telemetria.
 - [x] v1.5.5 — Alinhar os cards e as ações das listagens ao padrão do Solutions.
 - [x] v1.5.4 — Reduzir a coluna de ações da lista de módulos a dois botões compactos.
 - [x] v1.5.3 — Encurtar buscas e compactar ações e metadados na lista de módulos.

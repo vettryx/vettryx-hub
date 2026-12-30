@@ -75,7 +75,7 @@
         <button type="button" x-bind="hubCloseDrawer" class="vx-btn vx-btn--ghost">&times;</button>
       </div>
 
-      <div class="vtx-actions-row">
+      <div class="vtx-grid">
         <div class="vtx-actions-row">
           <span class="vx-badge vx-badge--info" x-text="selectedLog.level"></span>
           <span class="vtx-help-text" x-text="selectedLog.module || 'sem módulo'"></span>
@@ -83,7 +83,9 @@
 
         <div>
           <p class="vtx-help-text">Mensagem</p>
-          <p class="vtx-card vtx-card-body" x-text="selectedLog.message"></p>
+          <div class="ui-md-quote">
+            <code class="ui-md-code" x-text="selectedLog.message"></code>
+          </div>
         </div>
 
         <div>

@@ -43,8 +43,8 @@
   <div class="vtx-card vtx-card-body">
     <div x-data="vettryxCopyBox" data-copy-text="{{ object.sha256 }}">
       <p class="vtx-help-text">Checksum SHA-256</p>
-      <div class="vtx-card vtx-card-body">
-        <code class="vtx-actions-row">{{ object.sha256|default:"—" }}</code>
+      <div class="vtx-card vtx-card-body vtx-actions-row">
+        <code class="vx-meta-item">{{ object.sha256|default:"—" }}</code>
         <button
           type="button"
           x-bind="hubCopy"

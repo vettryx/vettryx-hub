@@ -10,6 +10,11 @@ Histórico oficial da série ativa (`1.x.x`) da **VETTRYX Hub**.
 
 - Atualiza o vettryx-ui-core para v1.7.1 e corrige a leitura das versões publicadas pelo CI.
 
+## [1.5.6] - 2026-12-30
+
+- Espaça os controles de expansão dos módulos e padroniza o valor do indicador de bibliotecas desatualizadas.
+- Uniformiza a altura dos cards de módulos da licença, alinha o SHA-256 ao botão Copiar e destaca a mensagem de telemetria.
+
 ## [1.5.5] - 2026-12-30
 
 - Reúne cabeçalho, filtros e tabela das seis listagens em um único card e exibe ações compactas com ícone e texto na mesma linha.
