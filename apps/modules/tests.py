@@ -250,6 +250,11 @@ class ModuleModelTests(TestCase):
         self.assertEqual(row.count("vx-btn--sm"), 2)
         for label in ("Detalhes", "Editar"):
             self.assertIn(f'title="{label}"', row)
+            self.assertIn(f"</span> {label}</a>", row)
+        self.assertIn('class="vtx-role-controls"', row)
+        self.assertContains(response, '<section class="vtx-card" id="vx-list" data-datatable-ajax>')
+        self.assertContains(response, 'class="vtx-card-header"', count=1)
+        self.assertNotContains(response, '<div class="vtx-card vtx-card-body">')
         detail = self.client.get(reverse("modules:detail", args=[self.wp_core.pk]))
         for route in ("modules:toggle_idle", "modules:delete"):
             url = reverse(route, args=[self.wp_core.pk])

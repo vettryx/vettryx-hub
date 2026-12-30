@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="vtx-grid" id="vx-list" data-datatable-ajax x-data="vettryxTelemetryViewer">
-  <div>
-    <h2>Telemetria &amp; Auditoria</h2>
-    <p class="vtx-help-text">Visualização somente leitura dos eventos e erros recebidos via API RESTful.</p>
+<section class="vtx-card" id="vx-list" data-datatable-ajax x-data="vettryxTelemetryViewer">
+  <div class="vtx-card-header">
+    <div>
+      <h2 class="vtx-card-title">Telemetria &amp; Auditoria</h2>
+      <p class="vtx-card-subtitle">Visualização somente leitura dos eventos e erros recebidos via API RESTful.</p>
+    </div>
   </div>
 
-  <!-- Filtros -->
-  <div class="vtx-card vtx-card-body">
+  <div class="vtx-card-body">
     <form method="get" class="vx-filter-bar vx-datatable-toolbar vx-form-grid">
       <div class="vx-field">
         <label for="id_filter_q" class="vx-field-label">Busca</label>
@@ -49,9 +50,9 @@
       </div>
       {% include "includes/filter_actions.html" %}
     </form>
-  </div>
 
-  {% include "telemetry/partials/table.html" %}
+    {% include "telemetry/partials/table.html" %}
+  </div>
 
   <!-- Drawer / Modal Alpine.js para Payload JSON -->
   <div
@@ -92,5 +93,5 @@
       </div>
     </div>
   </div>
-</div>
+</section>
 {% endblock %}

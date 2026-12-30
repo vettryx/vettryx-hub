@@ -1,16 +1,17 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="vtx-grid" id="vx-list" data-datatable-ajax>
-  <div class="vtx-actions-row">
+<section class="vtx-card" id="vx-list" data-datatable-ajax>
+  <div class="vtx-card-header">
     <div>
-      <h2>Central de Releases &amp; Auto-Update</h2>
-      <p class="vtx-help-text">Gerencie versões SemVer, pacotes validados por SHA-256 e canais de distribuição.</p>
+      <h2 class="vtx-card-title">Central de Releases &amp; Auto-Update</h2>
+      <p class="vtx-card-subtitle">Gerencie versões SemVer, pacotes validados por SHA-256 e canais de distribuição.</p>
     </div>
-    <a href="{% url 'releases_web:create' %}" class="vx-btn vx-btn--primary">+ Nova Release</a>
+    <div class="vtx-actions-row">
+      <a href="{% url 'releases_web:create' %}" class="vx-btn vx-btn--primary"><span class="material-symbols-outlined" aria-hidden="true">add</span> Nova Release</a>
+    </div>
   </div>
 
-  <!-- Filtros -->
-  <div class="vtx-card vtx-card-body">
+  <div class="vtx-card-body">
     <form method="get" class="vx-filter-bar vx-datatable-toolbar vx-form-grid">
       <div class="vx-field">
         <label for="id_filter_q" class="vx-field-label">Busca</label>
@@ -51,8 +52,8 @@
       </div>
       {% include "includes/filter_actions.html" %}
     </form>
-  </div>
 
-  {% include "releases/partials/table.html" %}
-</div>
+    {% include "releases/partials/table.html" %}
+  </div>
+</section>
 {% endblock %}

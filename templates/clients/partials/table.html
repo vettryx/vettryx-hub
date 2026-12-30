@@ -1,6 +1,5 @@
 <div id="list-results" data-datatable-results>
 {% load formatting_filters %}
-<div class="vtx-card vtx-card-body">
   <div class="vtx-table-wrapper">
     <table class="vtx-table vx-datatable-table" data-datatable-table>
       <thead>
@@ -46,9 +45,9 @@
               {% endif %}
             </td>
             <td>
-              <div class="vx-table-actions">
-                <a href="{% url 'clients:detail' client.pk %}" class="vx-btn vx-btn--secondary"><span class="material-symbols-outlined" aria-hidden="true">visibility</span> Detalhes</a>
-                <a href="{% url 'clients:update' client.pk %}" class="vx-btn vx-btn--primary"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Editar</a>
+              <div class="vtx-role-controls">
+                <a href="{% url 'clients:detail' client.pk %}" class="vx-btn vx-btn--sm vx-btn--secondary"><span class="material-symbols-outlined" aria-hidden="true">visibility</span> Detalhes</a>
+                <a href="{% url 'clients:update' client.pk %}" class="vx-btn vx-btn--sm vx-btn--primary"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Editar</a>
               </div>
             </td>
           </tr>
@@ -62,6 +61,5 @@
       </tbody>
     </table>
   </div>
-</div>
 {% include "includes/pagination.html" %}
 </div>

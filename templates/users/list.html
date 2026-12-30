@@ -1,12 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="vtx-grid" id="vx-list" data-datatable-ajax>
-  <div class="vtx-actions-row">
+<section class="vtx-card" id="vx-list" data-datatable-ajax>
+  <div class="vtx-card-header">
     <div>
-      <h2>Gestão de Usuários</h2>
-      <p class="vtx-help-text">Controle contas da equipe interna, clientes do Portal, proteção 2FA/Passkey e convites de ativação.</p>
+      <h2 class="vtx-card-title">Gestão de Usuários</h2>
+      <p class="vtx-card-subtitle">Controle contas da equipe interna, clientes do Portal, proteção 2FA/Passkey e convites de ativação.</p>
     </div>
-    <a href="{% url 'users:create' %}" class="vx-btn vx-btn--primary"><span class="material-symbols-outlined" aria-hidden="true">add</span> Novo Usuário</a>
+    <div class="vtx-actions-row">
+      <a href="{% url 'users:create' %}" class="vx-btn vx-btn--primary"><span class="material-symbols-outlined" aria-hidden="true">add</span> Novo Usuário</a>
+    </div>
   </div>
 
   <!-- Banner One-Time: Link de Ativação ou Senha Temporária Forte -->
@@ -44,8 +46,7 @@
     </div>
   {% endif %}
 
-  <!-- Filtros -->
-  <div class="vtx-card vtx-card-body">
+  <div class="vtx-card-body">
     <form method="get" class="vx-filter-bar vx-datatable-toolbar vx-form-grid">
       <div class="vx-field">
         <label for="id_filter_q" class="vx-field-label">Busca</label>
@@ -76,8 +77,8 @@
       </div>
       {% include "includes/filter_actions.html" %}
     </form>
-  </div>
 
-  {% include "users/partials/table.html" %}
-</div>
+    {% include "users/partials/table.html" %}
+  </div>
+</section>
 {% endblock %}

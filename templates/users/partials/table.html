@@ -1,6 +1,5 @@
 <div id="list-results" data-datatable-results>
 <!-- Tabela de Usuários -->
-<div class="vtx-card vtx-card-body">
   <div class="vtx-table-wrapper">
     <table class="vtx-table vx-datatable-table" data-datatable-table>
       <thead>
@@ -54,15 +53,15 @@
               {{ u.last_login|date:"d/m/Y H:i"|default:"Nunca acessou" }}
             </td>
             <td>
-              <div class="vx-table-actions">
-                <a href="{% url 'users:update' u.pk %}" class="vx-btn vx-btn--primary"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Editar</a>
+              <div class="vtx-role-controls">
+                <a href="{% url 'users:update' u.pk %}" class="vx-btn vx-btn--sm vx-btn--primary"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Editar</a>
                 <form
                   method="post"
                   action="{% url 'users:force_reset' u.pk %}"
                   data-confirm="Gerar novo link de ativação/redefinição obrigatória (24h) para '{{ u.username }}'?"
                 >
                   {% csrf_token %}
-                  <button type="submit" class="vx-btn vx-btn--secondary"><span class="material-symbols-outlined" aria-hidden="true">lock_reset</span> Resetar Senha</button>
+                  <button type="submit" class="vx-btn vx-btn--sm vx-btn--secondary"><span class="material-symbols-outlined" aria-hidden="true">lock_reset</span> Resetar Senha</button>
                 </form>
                 {% if u.pk != request.user.pk %}
                   <form
@@ -71,7 +70,7 @@
                     data-confirm="{% if u.is_active %}Inativar{% else %}Reativar{% endif %} a conta '{{ u.username }}'?"
                   >
                     {% csrf_token %}
-                    <button type="submit" class="vx-btn {% if not u.is_active %}vx-btn--secondary{% else %}vx-btn--danger{% endif %}">
+                    <button type="submit" class="vx-btn vx-btn--sm {% if not u.is_active %}vx-btn--secondary{% else %}vx-btn--danger{% endif %}">
                       {% if u.is_active %}<span class="material-symbols-outlined" aria-hidden="true">block</span> Inativar{% else %}<span class="material-symbols-outlined" aria-hidden="true">check_circle</span> Reativar{% endif %}
                     </button>
                   </form>
@@ -87,6 +86,5 @@
       </tbody>
     </table>
   </div>
-</div>
 {% include "includes/pagination.html" %}
 </div>

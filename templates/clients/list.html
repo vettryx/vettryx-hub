@@ -1,16 +1,17 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="vtx-grid" id="vx-list" data-datatable-ajax>
-  <div class="vtx-actions-row">
+<section class="vtx-card" id="vx-list" data-datatable-ajax>
+  <div class="vtx-card-header">
     <div>
-      <h2>Gestão de Clientes</h2>
-      <p class="vtx-help-text">Cadastre clientes, documentos fiscais, contatos e acompanhe licenças vinculadas.</p>
+      <h2 class="vtx-card-title">Gestão de Clientes</h2>
+      <p class="vtx-card-subtitle">Cadastre clientes, documentos fiscais, contatos e acompanhe licenças vinculadas.</p>
     </div>
-    <a href="{% url 'clients:create' %}" class="vx-btn vx-btn--primary"><span class="material-symbols-outlined" aria-hidden="true">add</span> Novo Cliente</a>
+    <div class="vtx-actions-row">
+      <a href="{% url 'clients:create' %}" class="vx-btn vx-btn--primary"><span class="material-symbols-outlined" aria-hidden="true">add</span> Novo Cliente</a>
+    </div>
   </div>
 
-  <!-- Filtros -->
-  <div class="vtx-card vtx-card-body">
+  <div class="vtx-card-body">
     <form method="get" class="vx-filter-bar vx-datatable-toolbar vx-form-grid">
       <div class="vx-field">
         <label for="id_filter_q" class="vx-field-label">Busca</label>
@@ -40,8 +41,8 @@
       </div>
       {% include "includes/filter_actions.html" %}
     </form>
-  </div>
 
-  {% include "clients/partials/table.html" %}
-</div>
+    {% include "clients/partials/table.html" %}
+  </div>
+</section>
 {% endblock %}

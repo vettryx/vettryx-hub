@@ -1,5 +1,4 @@
 <div id="list-results" data-datatable-results>
-<div class="vtx-card vtx-card-body">
   <div class="vtx-table-wrapper">
     <table class="vtx-table vx-datatable-table" data-datatable-table>
       <thead>
@@ -35,7 +34,7 @@
             <td>{{ log.message }}</td>
             <td class="vtx-help-text">{{ log.created_at|date:"d/m/Y H:i" }}</td>
             <td>
-              <div class="vx-table-actions">
+              <div class="vtx-role-controls">
                 <button
                   type="button"
                   x-bind="hubOpenPayload"
@@ -45,7 +44,7 @@
                   data-date="{{ log.created_at|date:'d/m/Y H:i:s' }}"
                   data-message="{{ log.message }}"
                   data-payload="{{ row.payload_pretty }}"
-                  class="vx-btn vx-btn--secondary"
+                  class="vx-btn vx-btn--sm vx-btn--secondary"
                 >
                   <span class="material-symbols-outlined" aria-hidden="true">visibility</span> Ver JSON
                 </button>
@@ -63,6 +62,5 @@
       </tbody>
     </table>
   </div>
-</div>
 {% include "includes/pagination.html" %}
 </div>
