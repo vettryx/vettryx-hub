@@ -13,7 +13,7 @@ concurrency:
 jobs:
   test:
     name: Lint, Check & Testes (Python 3.14)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, vettryx-hub]
     env:
       SECRET_KEY: "ci-test-secret-key-vettryx-hub-not-for-production"
       DEBUG: "True"
