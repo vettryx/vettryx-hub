@@ -421,6 +421,8 @@ class ReleaseWebViewsTests(TempMediaMixin, TestCase):
 
         # Listagem web + HTMX partial + Dashboard KPI
         list_resp = self.client.get(reverse("releases_web:list"))
+        self.assertContains(list_resp, 'placeholder="Buscar versão, módulo..."')
+        self.assertNotContains(list_resp, 'Buscar versão, módulo ou changelog...')
         self.assertEqual(list_resp.status_code, status.HTTP_200_OK)
         self.assertContains(list_resp, "v1.0.0")
 

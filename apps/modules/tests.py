@@ -242,6 +242,17 @@ class ModuleModelTests(TestCase):
         self.assertFalse(invalid_form.is_valid())
         self.assertIn("parent_core", invalid_form.errors)
 
+    def test_compact_module_actions_and_core_badge(self):
+        self.client.force_login(User.objects.create_user(username="actions", is_staff=True))
+        response = self.client.get(reverse("modules:list"))
+        marker = f'data-core-toggle="{self.wp_core.pk}"'
+        row = response.content.decode().split(marker, 1)[1].split("</tr>", 1)[0]
+        self.assertEqual(row.count("vx-btn--sm"), 4)
+        for label in ("Detalhes", "Editar", "Inativar", "Excluir"):
+            self.assertIn(f'title="{label}"', row)
+        self.assertNotIn('title="Reativar"', row)
+        self.assertLess(row.index("Core Base"), row.index("<span>vettryx-wp-core</span>"))
+
     def test_module_tree_and_filtered_context(self):
         self.client.force_login(User.objects.create_user(username="tree", is_staff=True))
         self.wp_core.name = "VETTRYX Solutions"

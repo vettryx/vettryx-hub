@@ -127,6 +127,8 @@ class ClientWebViewsTests(TestCase):
 
     def test_list_and_detail_render_200(self):
         list_resp = self.client.get(reverse("clients:list"))
+        self.assertContains(list_resp, 'placeholder="Nome, CPF/CNPJ ou UID..."')
+        self.assertNotContains(list_resp, 'Buscar nome, fantasia, CPF/CNPJ ou UID...')
         self.assertEqual(list_resp.status_code, status.HTTP_200_OK)
         self.assertContains(list_resp, "EMPRESA WEB")
 
