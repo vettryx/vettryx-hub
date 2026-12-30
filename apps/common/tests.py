@@ -397,9 +397,31 @@ class ThemeCSSAndTemplateAuditTests(TestCase):
         self.assertContains(resp_custom, "--brand-primary: #123456;")
         self.assertContains(resp_custom, "--brand-accent: #ABCDEF;")
 
+    def test_core_ajax_lists(self):
+        user = User.objects.create(username="list-admin", is_staff=True, is_superuser=True)
+        self.client.force_login(user)
+        for namespace in ("clients", "modules", "licenses_web", "releases_web", "telemetry_web", "users"):
+            with self.subTest(namespace=namespace):
+                url = reverse(f"{namespace}:list")
+                page = self.client.get(url)
+                self.assertContains(page, "data-datatable-ajax", count=1)
+                self.assertContains(page, "filter_alt_off")
+                self.assertContains(page, 'for="id_filter_q"')
+                self.assertNotContains(page, "hx-trigger=")
+                result = self.client.get(url, {"q": "no-match-xyz"}, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+                self.assertContains(result, "data-datatable-results", count=1)
+                self.assertNotContains(result, "list-admin</p>")
+                self.assertNotContains(result, "hx-get=")
+
     def test_hub_uses_core_styles_only(self):
         self.assertEqual(settings.VETTRYX_UI_BASE_TEMPLATE, "base.html")
-        self.assertFalse(list((settings.BASE_DIR / "static" / "css").rglob("*.css")))
+        styles = settings.BASE_DIR / "static" / "css"
+        self.assertEqual(list(styles.rglob("*.css")), [styles / "list-layout.css"])
+        layout = (styles / "list-layout.css").read_text(encoding="utf-8")
+        self.assertEqual(
+            set(re.findall(r"([\w-]+)\s*:", layout.replace(":first-child", ""))),
+            {"display", "flex-wrap", "align-items", "gap", "padding-inline-start"},
+        )
         actions = (settings.BASE_DIR / "static/js/hub-ui.js").read_text(encoding="utf-8")
         for template in (settings.BASE_DIR / "templates").rglob("*.html"):
             with self.subTest(template=template.name):

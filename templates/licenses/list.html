@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="vtx-grid">
+<div class="vtx-grid" id="vx-list" data-datatable-ajax>
   <div class="vtx-actions-row">
     <div>
       <h2>Gestão de Licenças</h2>
@@ -9,37 +9,41 @@
     <a href="{% url 'licenses_web:create' %}" class="vx-btn vx-btn--primary">+ Nova Licença</a>
   </div>
 
-  <!-- Filtros HTMX -->
-  <form
-    hx-get="{% url 'licenses_web:list' %}"
-    hx-target="#list-results"
-    hx-trigger="submit, change from:select, keyup changed delay:350ms from:input[name='q']"
-    hx-push-url="true"
-    class="vtx-card vtx-card-body"
-  >
-    <input
-      type="text"
-      name="q"
-      value="{{ request.GET.q|default:'' }}"
-      placeholder="Buscar URL, cliente ou API Key..."
-      class="vtx-input"
-    />
-    <select name="client" class="vtx-input">
-      <option value="">Todos os clientes</option>
-      {% for cli in clients %}
-        <option value="{{ cli.pk }}" {% if request.GET.client == cli.pk|stringformat:'s' %}selected{% endif %}>{{ cli.name }}</option>
-      {% endfor %}
-    </select>
-    <select name="status" class="vtx-input">
-      <option value="">Todos os status</option>
-      <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Ativas</option>
-      <option value="expired" {% if selected_status == 'expired' %}selected{% endif %}>Expiradas</option>
-      <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inativas</option>
-    </select>
-  </form>
-
-  <div id="list-results">
-    {% include "licenses/partials/table.html" %}
+  <!-- Filtros -->
+  <div class="vtx-card vtx-card-body">
+    <form method="get" class="vx-filter-bar vx-datatable-toolbar vx-form-grid">
+      <div class="vx-field">
+        <label for="id_filter_q" class="vx-field-label">Busca</label>
+        <input
+          type="text"
+          id="id_filter_q" name="q"
+          value="{{ request.GET.q|default:'' }}"
+          placeholder="Buscar URL, cliente ou API Key..."
+          class="vtx-input"
+        />
+      </div>
+      <div class="vx-field">
+        <label for="id_filter_client" class="vx-field-label">Cliente</label>
+        <select id="id_filter_client" name="client" class="vtx-select" data-searchable-select>
+          <option value="">Todos os clientes</option>
+          {% for cli in clients %}
+            <option value="{{ cli.pk }}" {% if request.GET.client == cli.pk|stringformat:'s' %}selected{% endif %}>{{ cli.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="vx-field">
+        <label for="id_filter_status" class="vx-field-label">Status</label>
+        <select id="id_filter_status" name="status" class="vtx-select" data-searchable-select>
+          <option value="">Todos os status</option>
+          <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Ativas</option>
+          <option value="expired" {% if selected_status == 'expired' %}selected{% endif %}>Expiradas</option>
+          <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inativas</option>
+        </select>
+      </div>
+      {% include "includes/filter_actions.html" %}
+    </form>
   </div>
+
+  {% include "licenses/partials/table.html" %}
 </div>
 {% endblock %}

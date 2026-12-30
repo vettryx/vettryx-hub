@@ -1,0 +1,10 @@
+[data-datatable-ajax] .vx-table-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.vtx-table tr[data-core-group] > td:first-child {
+    padding-inline-start: 3.5rem;
+}

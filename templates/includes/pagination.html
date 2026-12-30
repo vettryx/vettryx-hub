@@ -9,9 +9,6 @@
       {% if page_obj.has_previous %}
         <a
           href="?page={{ page_obj.previous_page_number }}{% if query_params %}&{{ query_params }}{% endif %}"
-          hx-get="?page={{ page_obj.previous_page_number }}{% if query_params %}&{{ query_params }}{% endif %}"
-          hx-target="#list-results"
-          hx-push-url="true"
           class="vtx-page-link"
         >Anterior</a>
       {% endif %}
@@ -19,9 +16,6 @@
       {% if page_obj.has_next %}
         <a
           href="?page={{ page_obj.next_page_number }}{% if query_params %}&{{ query_params }}{% endif %}"
-          hx-get="?page={{ page_obj.next_page_number }}{% if query_params %}&{{ query_params }}{% endif %}"
-          hx-target="#list-results"
-          hx-push-url="true"
           class="vtx-page-link"
         >Próxima</a>
       {% endif %}

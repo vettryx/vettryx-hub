@@ -103,15 +103,17 @@
       {% endif %}
     </td>
     <td>
-      <a href="{% url 'modules:detail' mod.pk %}">Detalhes</a>
-      <a href="{% url 'modules:update' mod.pk %}">Editar</a>
-      <form method="post" action="{% url 'modules:toggle_idle' mod.pk %}">
-        {% csrf_token %}
-        <button type="submit" class="vtx-help-text">
-          {% if mod.idle %}Reativar{% else %}Inativar{% endif %}
-        </button>
-      </form>
-      <a href="{% url 'modules:delete' mod.pk %}" class="vtx-error-text">Excluir</a>
+      <div class="vx-table-actions">
+        <a href="{% url 'modules:detail' mod.pk %}" class="vx-btn vx-btn--secondary"><span class="material-symbols-outlined" aria-hidden="true">visibility</span> Detalhes</a>
+        <a href="{% url 'modules:update' mod.pk %}" class="vx-btn vx-btn--primary"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Editar</a>
+        <form method="post" action="{% url 'modules:toggle_idle' mod.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="vx-btn {% if mod.idle %}vx-btn--secondary{% else %}vx-btn--danger{% endif %}">
+            {% if mod.idle %}<span class="material-symbols-outlined" aria-hidden="true">check_circle</span> Reativar{% else %}<span class="material-symbols-outlined" aria-hidden="true">block</span> Inativar{% endif %}
+          </button>
+        </form>
+        <a href="{% url 'modules:delete' mod.pk %}" class="vx-btn vx-btn--danger"><span class="material-symbols-outlined" aria-hidden="true">delete</span> Excluir</a>
+      </div>
     </td>
   </tr>
 {% endwith %}

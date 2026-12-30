@@ -1,56 +1,66 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="vtx-grid">
+<div class="vtx-grid" id="vx-list" data-datatable-ajax>
   <div class="vtx-actions-row">
     <div>
       <h2>Catálogo de Módulos</h2>
       <p class="vtx-help-text">Gerencie plugins e soluções disponíveis por plataforma e categoria.</p>
     </div>
-    <a href="{% url 'modules:create' %}" class="vx-btn vx-btn--primary">+ Novo Módulo</a>
+    <a href="{% url 'modules:create' %}" class="vx-btn vx-btn--primary"><span class="material-symbols-outlined" aria-hidden="true">add</span> Novo Módulo</a>
   </div>
 
-  <!-- Filtros HTMX -->
-  <form
-    hx-get="{% url 'modules:list' %}"
-    hx-target="#list-results"
-    hx-trigger="submit, change from:select, keyup changed delay:350ms from:input[name='q']"
-    hx-push-url="true"
-    class="vtx-card vtx-card-body"
-  >
-    <input
-      type="text"
-      name="q"
-      value="{{ request.GET.q|default:'' }}"
-      placeholder="Buscar nome ou slug..."
-      class="vtx-input"
-    />
-    <select name="platform" class="vtx-input">
-      <option value="">Todas as plataformas</option>
-      {% for plat in platforms %}
-        <option value="{{ plat.pk }}" {% if request.GET.platform == plat.pk|stringformat:'s' %}selected{% endif %}>{{ plat.name }}</option>
-      {% endfor %}
-    </select>
-    <select name="module_type" class="vtx-input">
-      <option value="">Todos os tipos</option>
-      {% for mtype in module_types %}
-        <option value="{{ mtype.pk }}" {% if request.GET.module_type == mtype.pk|stringformat:'s' %}selected{% endif %}>{{ mtype.name }}</option>
-      {% endfor %}
-    </select>
-    <select name="parent_core" class="vtx-input">
-      <option value="">Todos os Cores Pai</option>
-      {% for core in core_modules %}
-        <option value="{{ core.pk }}" {% if request.GET.parent_core == core.pk|stringformat:'s' %}selected{% endif %}>{{ core.name }}</option>
-      {% endfor %}
-    </select>
-    <select name="idle" class="vtx-input">
-      <option value="">Todos os status</option>
-      <option value="False" {% if request.GET.idle == 'False' %}selected{% endif %}>Ativos</option>
-      <option value="True" {% if request.GET.idle == 'True' %}selected{% endif %}>Inativos</option>
-    </select>
-  </form>
-
-  <div id="list-results">
-    {% include "modules/partials/table.html" %}
+  <!-- Filtros -->
+  <div class="vtx-card vtx-card-body">
+    <form method="get" class="vx-filter-bar vx-datatable-toolbar vx-form-grid">
+      <div class="vx-field">
+        <label for="id_filter_q" class="vx-field-label">Busca</label>
+        <input
+          type="text"
+          id="id_filter_q" name="q"
+          value="{{ request.GET.q|default:'' }}"
+          placeholder="Buscar nome ou slug..."
+          class="vtx-input"
+        />
+      </div>
+      <div class="vx-field">
+        <label for="id_filter_platform" class="vx-field-label">Plataforma</label>
+        <select id="id_filter_platform" name="platform" class="vtx-select" data-searchable-select>
+          <option value="">Todas as plataformas</option>
+          {% for plat in platforms %}
+            <option value="{{ plat.pk }}" {% if request.GET.platform == plat.pk|stringformat:'s' %}selected{% endif %}>{{ plat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="vx-field">
+        <label for="id_filter_module_type" class="vx-field-label">Tipo de módulo</label>
+        <select id="id_filter_module_type" name="module_type" class="vtx-select" data-searchable-select>
+          <option value="">Todos os tipos</option>
+          {% for mtype in module_types %}
+            <option value="{{ mtype.pk }}" {% if request.GET.module_type == mtype.pk|stringformat:'s' %}selected{% endif %}>{{ mtype.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="vx-field">
+        <label for="id_filter_parent_core" class="vx-field-label">Core pai</label>
+        <select id="id_filter_parent_core" name="parent_core" class="vtx-select" data-searchable-select>
+          <option value="">Todos os Cores Pai</option>
+          {% for core in core_modules %}
+            <option value="{{ core.pk }}" {% if request.GET.parent_core == core.pk|stringformat:'s' %}selected{% endif %}>{{ core.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="vx-field">
+        <label for="id_filter_idle" class="vx-field-label">Status</label>
+        <select id="id_filter_idle" name="idle" class="vtx-select" data-searchable-select>
+          <option value="">Todos os status</option>
+          <option value="False" {% if request.GET.idle == 'False' %}selected{% endif %}>Ativos</option>
+          <option value="True" {% if request.GET.idle == 'True' %}selected{% endif %}>Inativos</option>
+        </select>
+      </div>
+      {% include "includes/filter_actions.html" %}
+    </form>
   </div>
+
+  {% include "modules/partials/table.html" %}
 </div>
 {% endblock %}

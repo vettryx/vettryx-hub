@@ -1,50 +1,57 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="vtx-grid" x-data="vettryxTelemetryViewer">
+<div class="vtx-grid" id="vx-list" data-datatable-ajax x-data="vettryxTelemetryViewer">
   <div>
     <h2>Telemetria &amp; Auditoria</h2>
     <p class="vtx-help-text">Visualização somente leitura dos eventos e erros recebidos via API RESTful.</p>
   </div>
 
-  <!-- Filtros HTMX -->
-  <form
-    hx-get="{% url 'telemetry_web:list' %}"
-    hx-target="#list-results"
-    hx-trigger="submit, change from:select, keyup changed delay:350ms from:input"
-    hx-push-url="true"
-    class="vtx-card vtx-card-body"
-  >
-    <input
-      type="text"
-      name="q"
-      value="{{ request.GET.q|default:'' }}"
-      placeholder="Buscar mensagem ou URL..."
-      class="vtx-input"
-    />
-    <select name="level" class="vtx-input">
-      <option value="">Todos os níveis</option>
-      {% for code, label in log_levels %}
-        <option value="{{ code }}" {% if request.GET.level == code %}selected{% endif %}>{{ code }} — {{ label }}</option>
-      {% endfor %}
-    </select>
-    <select name="license" class="vtx-input">
-      <option value="">Todas as licenças</option>
-      {% for lic in licenses %}
-        <option value="{{ lic.pk }}" {% if request.GET.license == lic.pk|stringformat:'s' %}selected{% endif %}>{{ lic.site_url }}</option>
-      {% endfor %}
-    </select>
-    <input
-      type="text"
-      name="module_slug"
-      value="{{ request.GET.module_slug|default:'' }}"
-      placeholder="Filtrar por module_slug..."
-      class="vtx-input"
-    />
-  </form>
-
-  <div id="list-results">
-    {% include "telemetry/partials/table.html" %}
+  <!-- Filtros -->
+  <div class="vtx-card vtx-card-body">
+    <form method="get" class="vx-filter-bar vx-datatable-toolbar vx-form-grid">
+      <div class="vx-field">
+        <label for="id_filter_q" class="vx-field-label">Busca</label>
+        <input
+          type="text"
+          id="id_filter_q" name="q"
+          value="{{ request.GET.q|default:'' }}"
+          placeholder="Buscar mensagem ou URL..."
+          class="vtx-input"
+        />
+      </div>
+      <div class="vx-field">
+        <label for="id_filter_level" class="vx-field-label">Nível</label>
+        <select id="id_filter_level" name="level" class="vtx-select" data-searchable-select>
+          <option value="">Todos os níveis</option>
+          {% for code, label in log_levels %}
+            <option value="{{ code }}" {% if request.GET.level == code %}selected{% endif %}>{{ code }} — {{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="vx-field">
+        <label for="id_filter_license" class="vx-field-label">Licença</label>
+        <select id="id_filter_license" name="license" class="vtx-select" data-searchable-select>
+          <option value="">Todas as licenças</option>
+          {% for lic in licenses %}
+            <option value="{{ lic.pk }}" {% if request.GET.license == lic.pk|stringformat:'s' %}selected{% endif %}>{{ lic.site_url }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="vx-field">
+        <label for="id_filter_module_slug" class="vx-field-label">Slug do módulo</label>
+        <input
+          type="text"
+          id="id_filter_module_slug" name="module_slug"
+          value="{{ request.GET.module_slug|default:'' }}"
+          placeholder="Filtrar por module_slug..."
+          class="vtx-input"
+        />
+      </div>
+      {% include "includes/filter_actions.html" %}
+    </form>
   </div>
+
+  {% include "telemetry/partials/table.html" %}
 
   <!-- Drawer / Modal Alpine.js para Payload JSON -->
   <div

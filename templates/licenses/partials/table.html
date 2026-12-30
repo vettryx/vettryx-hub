@@ -1,20 +1,21 @@
+<div id="list-results" data-datatable-results>
 <div class="vtx-card vtx-card-body">
   <div class="vtx-table-wrapper">
-    <table class="vtx-table">
+    <table class="vtx-table vx-datatable-table" data-datatable-table>
       <thead>
         <tr>
           <th>
-            <a href="?order_by={% if current_order_field == 'site_url' and not current_order_desc %}-site_url{% else %}site_url{% endif %}" hx-get="?order_by={% if current_order_field == 'site_url' and not current_order_desc %}-site_url{% else %}site_url{% endif %}" hx-target="#list-results" hx-push-url="true">Site Autorizado</a>
+            <a href="?order_by={% if current_order_field == 'site_url' and not current_order_desc %}-site_url{% else %}site_url{% endif %}" class="sort-link">Site Autorizado</a>
           </th>
           <th>
-            <a href="?order_by={% if current_order_field == 'client__name' and not current_order_desc %}-client__name{% else %}client__name{% endif %}" hx-get="?order_by={% if current_order_field == 'client__name' and not current_order_desc %}-client__name{% else %}client__name{% endif %}" hx-target="#list-results" hx-push-url="true">Cliente</a>
+            <a href="?order_by={% if current_order_field == 'client__name' and not current_order_desc %}-client__name{% else %}client__name{% endif %}" class="sort-link">Cliente</a>
           </th>
           <th>Status</th>
           <th>
-            <a href="?order_by={% if current_order_field == 'last_seen_at' and not current_order_desc %}-last_seen_at{% else %}last_seen_at{% endif %}" hx-get="?order_by={% if current_order_field == 'last_seen_at' and not current_order_desc %}-last_seen_at{% else %}last_seen_at{% endif %}" hx-target="#list-results" hx-push-url="true">Instância / Conexão</a>
+            <a href="?order_by={% if current_order_field == 'last_seen_at' and not current_order_desc %}-last_seen_at{% else %}last_seen_at{% endif %}" class="sort-link">Instância / Conexão</a>
           </th>
           <th>
-            <a href="?order_by={% if current_order_field == 'expiration_date' and not current_order_desc %}-expiration_date{% else %}expiration_date{% endif %}" hx-get="?order_by={% if current_order_field == 'expiration_date' and not current_order_desc %}-expiration_date{% else %}expiration_date{% endif %}" hx-target="#list-results" hx-push-url="true">Expiração</a>
+            <a href="?order_by={% if current_order_field == 'expiration_date' and not current_order_desc %}-expiration_date{% else %}expiration_date{% endif %}" class="sort-link">Expiração</a>
           </th>
           <th>Ações</th>
         </tr>
@@ -56,8 +57,10 @@
               {{ lic.expiration_date|date:"d/m/Y H:i"|default:"Sem expiração" }}
             </td>
             <td>
-              <a href="{% url 'licenses_web:detail' lic.pk %}">Gerenciar</a>
-              <a href="{% url 'licenses_web:update' lic.pk %}" class="vtx-help-text">Editar</a>
+              <div class="vx-table-actions">
+                <a href="{% url 'licenses_web:detail' lic.pk %}" class="vx-btn vx-btn--secondary"><span class="material-symbols-outlined" aria-hidden="true">settings</span> Gerenciar</a>
+                <a href="{% url 'licenses_web:update' lic.pk %}" class="vx-btn vx-btn--primary"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Editar</a>
+              </div>
             </td>
           </tr>
         {% empty %}
@@ -72,3 +75,4 @@
   </div>
 </div>
 {% include "includes/pagination.html" %}
+</div>

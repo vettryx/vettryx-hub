@@ -1,5 +1,6 @@
 {% extends "vettryx_ui/base.html" %}
 
+{% block extra_css %}{% include "css_includes.html" %}{% endblock %}
 {% block title %}{{ title|default:"Painel" }} — {{ brand_theme.name|default:"VETTRYX Hub" }}{% endblock %}
 {% block page_title %}{% block header_title %}{{ title|default:"Dashboard" }}{% endblock %}{% endblock %}
 

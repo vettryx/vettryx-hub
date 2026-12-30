@@ -1,14 +1,15 @@
+<div id="list-results" data-datatable-results>
 {% load formatting_filters %}
 <div class="vtx-card vtx-card-body">
   <div class="vtx-table-wrapper">
-    <table class="vtx-table">
+    <table class="vtx-table vx-datatable-table" data-datatable-table>
       <thead>
         <tr>
           <th>
-            <a href="?order_by={% if current_order_field == 'uid' and not current_order_desc %}-uid{% else %}uid{% endif %}" hx-get="?order_by={% if current_order_field == 'uid' and not current_order_desc %}-uid{% else %}uid{% endif %}" hx-target="#list-results" hx-push-url="true">UID</a>
+            <a href="?order_by={% if current_order_field == 'uid' and not current_order_desc %}-uid{% else %}uid{% endif %}" class="sort-link">UID</a>
           </th>
           <th>
-            <a href="?order_by={% if current_order_field == 'name' and not current_order_desc %}-name{% else %}name{% endif %}" hx-get="?order_by={% if current_order_field == 'name' and not current_order_desc %}-name{% else %}name{% endif %}" hx-target="#list-results" hx-push-url="true">Cliente</a>
+            <a href="?order_by={% if current_order_field == 'name' and not current_order_desc %}-name{% else %}name{% endif %}" class="sort-link">Cliente</a>
           </th>
           <th>Tipo</th>
           <th>CPF/CNPJ</th>
@@ -45,8 +46,10 @@
               {% endif %}
             </td>
             <td>
-              <a href="{% url 'clients:detail' client.pk %}">Detalhes</a>
-              <a href="{% url 'clients:update' client.pk %}" class="vtx-help-text">Editar</a>
+              <div class="vx-table-actions">
+                <a href="{% url 'clients:detail' client.pk %}" class="vx-btn vx-btn--secondary"><span class="material-symbols-outlined" aria-hidden="true">visibility</span> Detalhes</a>
+                <a href="{% url 'clients:update' client.pk %}" class="vx-btn vx-btn--primary"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Editar</a>
+              </div>
             </td>
           </tr>
         {% empty %}
@@ -61,3 +64,4 @@
   </div>
 </div>
 {% include "includes/pagination.html" %}
+</div>

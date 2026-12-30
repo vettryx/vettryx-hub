@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="vtx-grid">
+<div class="vtx-grid" id="vx-list" data-datatable-ajax>
   <div class="vtx-actions-row">
     <div>
       <h2>Central de Releases &amp; Auto-Update</h2>
@@ -9,43 +9,50 @@
     <a href="{% url 'releases_web:create' %}" class="vx-btn vx-btn--primary">+ Nova Release</a>
   </div>
 
-  <!-- Filtros HTMX -->
-  <form
-    hx-get="{% url 'releases_web:list' %}"
-    hx-target="#list-results"
-    hx-trigger="submit, change from:select, keyup changed delay:350ms from:input[name='q']"
-    hx-push-url="true"
-    class="vtx-card vtx-card-body"
-  >
-    <input
-      type="text"
-      name="q"
-      value="{{ request.GET.q|default:'' }}"
-      placeholder="Buscar versão, módulo ou changelog..."
-      class="vtx-input"
-    />
-    <select name="module" class="vtx-input">
-      <option value="">Todos os módulos</option>
-      {% for mod in modules %}
-        <option value="{{ mod.pk }}" {% if request.GET.module == mod.pk|stringformat:'s' %}selected{% endif %}>{{ mod.name }}</option>
-      {% endfor %}
-    </select>
-    <select name="channel" class="vtx-input">
-      <option value="">Todos os canais</option>
-      {% for code, label in channels %}
-        <option value="{{ code }}" {% if request.GET.channel == code %}selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
-    <select name="status" class="vtx-input">
-      <option value="">Todos os status</option>
-      <option value="published" {% if selected_status == 'published' %}selected{% endif %}>Publicadas</option>
-      <option value="draft" {% if selected_status == 'draft' %}selected{% endif %}>Rascunhos</option>
-      <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inativas</option>
-    </select>
-  </form>
-
-  <div id="list-results">
-    {% include "releases/partials/table.html" %}
+  <!-- Filtros -->
+  <div class="vtx-card vtx-card-body">
+    <form method="get" class="vx-filter-bar vx-datatable-toolbar vx-form-grid">
+      <div class="vx-field">
+        <label for="id_filter_q" class="vx-field-label">Busca</label>
+        <input
+          type="text"
+          id="id_filter_q" name="q"
+          value="{{ request.GET.q|default:'' }}"
+          placeholder="Buscar versão, módulo ou changelog..."
+          class="vtx-input"
+        />
+      </div>
+      <div class="vx-field">
+        <label for="id_filter_module" class="vx-field-label">Módulo</label>
+        <select id="id_filter_module" name="module" class="vtx-select" data-searchable-select>
+          <option value="">Todos os módulos</option>
+          {% for mod in modules %}
+            <option value="{{ mod.pk }}" {% if request.GET.module == mod.pk|stringformat:'s' %}selected{% endif %}>{{ mod.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="vx-field">
+        <label for="id_filter_channel" class="vx-field-label">Canal</label>
+        <select id="id_filter_channel" name="channel" class="vtx-select" data-searchable-select>
+          <option value="">Todos os canais</option>
+          {% for code, label in channels %}
+            <option value="{{ code }}" {% if request.GET.channel == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="vx-field">
+        <label for="id_filter_status" class="vx-field-label">Status</label>
+        <select id="id_filter_status" name="status" class="vtx-select" data-searchable-select>
+          <option value="">Todos os status</option>
+          <option value="published" {% if selected_status == 'published' %}selected{% endif %}>Publicadas</option>
+          <option value="draft" {% if selected_status == 'draft' %}selected{% endif %}>Rascunhos</option>
+          <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inativas</option>
+        </select>
+      </div>
+      {% include "includes/filter_actions.html" %}
+    </form>
   </div>
+
+  {% include "releases/partials/table.html" %}
 </div>
 {% endblock %}

@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="vtx-grid">
+<div class="vtx-grid" id="vx-list" data-datatable-ajax>
   <div class="vtx-actions-row">
     <div>
       <h2>Gestão de Usuários</h2>
       <p class="vtx-help-text">Controle contas da equipe interna, clientes do Portal, proteção 2FA/Passkey e convites de ativação.</p>
     </div>
-    <a href="{% url 'users:create' %}" class="vx-btn vx-btn--primary">+ Novo Usuário</a>
+    <a href="{% url 'users:create' %}" class="vx-btn vx-btn--primary"><span class="material-symbols-outlined" aria-hidden="true">add</span> Novo Usuário</a>
   </div>
 
   <!-- Banner One-Time: Link de Ativação ou Senha Temporária Forte -->
@@ -45,116 +45,39 @@
   {% endif %}
 
   <!-- Filtros -->
-  <form method="get" class="vtx-card vtx-card-body">
-    <input
-      type="text"
-      name="q"
-      value="{{ request.GET.q|default:'' }}"
-      placeholder="Buscar nome, usuário ou e-mail..."
-      class="vtx-input"
-    />
-    <select name="user_type" class="vtx-input">
-      <option value="">Todos os tipos</option>
-      <option value="staff" {% if selected_user_type == 'staff' %}selected{% endif %}>Equipe / Staff</option>
-      <option value="portal" {% if selected_user_type == 'portal' %}selected{% endif %}>Portal do Cliente</option>
-    </select>
-    <div class="vtx-actions-row">
-      <select name="status" class="vtx-input">
-        <option value="">Todos os status</option>
-        <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Ativos</option>
-        <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inativos</option>
-        <option value="pending" {% if selected_status == 'pending' %}selected{% endif %}>Aguardando Ativação</option>
-      </select>
-      <button type="submit" class="vx-btn vx-btn--secondary">Filtrar</button>
-    </div>
-  </form>
-
-  <!-- Tabela de Usuários -->
   <div class="vtx-card vtx-card-body">
-    <div class="vtx-table-wrapper">
-      <table class="vtx-table">
-        <thead>
-          <tr>
-            <th>Usuário</th>
-            <th>Papel</th>
-            <th>Segurança (2FA/Passkey)</th>
-            <th>Status</th>
-            <th>Último Acesso</th>
-            <th>Ações</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for u in object_list %}
-            <tr>
-              <td>
-                <p>{{ u.username }}</p>
-                <p class="vtx-help-text">
-                  {% if u.get_full_name %}{{ u.get_full_name }} • {% endif %}{{ u.email|default:"Sem e-mail" }}
-                </p>
-              </td>
-              <td>
-                {% if u.is_superuser %}
-                  <span class="vx-badge vx-badge--ok">Superusuário</span>
-                {% elif u.is_staff %}
-                  <span class="vx-badge vx-badge--info">Staff</span>
-                {% endif %}
-                {% if u.client_portal_profile %}
-                  <span class="vx-badge vx-badge--neutral">
-                    Portal ({{ u.client_portal_profile.client.name }})
-                  </span>
-                {% endif %}
-              </td>
-              <td>
-                {% if u.has_totp or u.has_passkey %}
-                  <span class="vx-badge vx-badge--ok">Protegido</span>
-                {% else %}
-                  <span class="vx-badge vx-badge--warn">Sem 2FA</span>
-                {% endif %}
-              </td>
-              <td>
-                {% if not u.is_active %}
-                  <span class="vx-badge vx-badge--danger">Inativo</span>
-                {% elif u.security_state and u.security_state.is_pending_activation %}
-                  <span class="vx-badge vx-badge--warn">Aguardando Ativação</span>
-                {% else %}
-                  <span class="vx-badge vx-badge--ok">Ativo</span>
-                {% endif %}
-              </td>
-              <td class="vtx-help-text">
-                {{ u.last_login|date:"d/m/Y H:i"|default:"Nunca acessou" }}
-              </td>
-              <td>
-                <a href="{% url 'users:update' u.pk %}">Editar</a>
-                <form
-                  method="post"
-                  action="{% url 'users:force_reset' u.pk %}"
-                  data-confirm="Gerar novo link de ativação/redefinição obrigatória (24h) para '{{ u.username }}'?"
-                >
-                  {% csrf_token %}
-                  <button type="submit" class="vtx-help-text">Resetar Senha</button>
-                </form>
-                {% if u.pk != request.user.pk %}
-                  <form
-                    method="post"
-                    action="{% url 'users:toggle_active' u.pk %}"
-                    data-confirm="{% if u.is_active %}Inativar{% else %}Reativar{% endif %} a conta '{{ u.username }}'?"
-                  >
-                    {% csrf_token %}
-                    <button type="submit" class="vtx-error-text">
-                      {% if u.is_active %}Inativar{% else %}Reativar{% endif %}
-                    </button>
-                  </form>
-                {% endif %}
-              </td>
-            </tr>
-          {% empty %}
-            <tr>
-              <td colspan="6" class="vtx-help-text">Nenhum usuário encontrado.</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+    <form method="get" class="vx-filter-bar vx-datatable-toolbar vx-form-grid">
+      <div class="vx-field">
+        <label for="id_filter_q" class="vx-field-label">Busca</label>
+        <input
+          type="text"
+          id="id_filter_q" name="q"
+          value="{{ request.GET.q|default:'' }}"
+          placeholder="Buscar nome, usuário ou e-mail..."
+          class="vtx-input"
+        />
+      </div>
+      <div class="vx-field">
+        <label for="id_filter_user_type" class="vx-field-label">Tipo de usuário</label>
+        <select id="id_filter_user_type" name="user_type" class="vtx-select" data-searchable-select>
+          <option value="">Todos os tipos</option>
+          <option value="staff" {% if selected_user_type == 'staff' %}selected{% endif %}>Equipe / Staff</option>
+          <option value="portal" {% if selected_user_type == 'portal' %}selected{% endif %}>Portal do Cliente</option>
+        </select>
+      </div>
+      <div class="vx-field">
+        <label for="id_filter_status" class="vx-field-label">Status</label>
+        <select id="id_filter_status" name="status" class="vtx-select" data-searchable-select>
+          <option value="">Todos os status</option>
+          <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Ativos</option>
+          <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inativos</option>
+          <option value="pending" {% if selected_status == 'pending' %}selected{% endif %}>Aguardando Ativação</option>
+        </select>
+      </div>
+      {% include "includes/filter_actions.html" %}
+    </form>
   </div>
+
+  {% include "users/partials/table.html" %}
 </div>
 {% endblock %}

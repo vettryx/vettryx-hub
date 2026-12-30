@@ -1,23 +1,24 @@
+<div id="list-results" data-datatable-results>
 <div class="vtx-card vtx-card-body">
   <div class="vtx-table-wrapper">
-    <table class="vtx-table">
+    <table class="vtx-table vx-datatable-table" data-datatable-table>
       <thead>
         <tr>
           <th>
-            <a href="?order_by={% if current_order_field == 'module__name' and not current_order_desc %}-module__name{% else %}module__name{% endif %}" hx-get="?order_by={% if current_order_field == 'module__name' and not current_order_desc %}-module__name{% else %}module__name{% endif %}" hx-target="#list-results" hx-push-url="true">Módulo</a>
+            <a href="?order_by={% if current_order_field == 'module__name' and not current_order_desc %}-module__name{% else %}module__name{% endif %}" class="sort-link">Módulo</a>
           </th>
           <th>
-            <a href="?order_by={% if current_order_field == 'version' and not current_order_desc %}-version{% else %}version{% endif %}" hx-get="?order_by={% if current_order_field == 'version' and not current_order_desc %}-version{% else %}version{% endif %}" hx-target="#list-results" hx-push-url="true">Versão</a>
+            <a href="?order_by={% if current_order_field == 'version' and not current_order_desc %}-version{% else %}version{% endif %}" class="sort-link">Versão</a>
           </th>
           <th>
-            <a href="?order_by={% if current_order_field == 'channel' and not current_order_desc %}-channel{% else %}channel{% endif %}" hx-get="?order_by={% if current_order_field == 'channel' and not current_order_desc %}-channel{% else %}channel{% endif %}" hx-target="#list-results" hx-push-url="true">Canal</a>
+            <a href="?order_by={% if current_order_field == 'channel' and not current_order_desc %}-channel{% else %}channel{% endif %}" class="sort-link">Canal</a>
           </th>
           <th>Status</th>
           <th>
-            <a href="?order_by={% if current_order_field == 'file_size' and not current_order_desc %}-file_size{% else %}file_size{% endif %}" hx-get="?order_by={% if current_order_field == 'file_size' and not current_order_desc %}-file_size{% else %}file_size{% endif %}" hx-target="#list-results" hx-push-url="true">Tamanho</a>
+            <a href="?order_by={% if current_order_field == 'file_size' and not current_order_desc %}-file_size{% else %}file_size{% endif %}" class="sort-link">Tamanho</a>
           </th>
           <th>
-            <a href="?order_by={% if current_order_field == 'download_count' and not current_order_desc %}-download_count{% else %}download_count{% endif %}" hx-get="?order_by={% if current_order_field == 'download_count' and not current_order_desc %}-download_count{% else %}download_count{% endif %}" hx-target="#list-results" hx-push-url="true">Downloads</a>
+            <a href="?order_by={% if current_order_field == 'download_count' and not current_order_desc %}-download_count{% else %}download_count{% endif %}" class="sort-link">Downloads</a>
           </th>
           <th>Ações</th>
         </tr>
@@ -52,8 +53,10 @@
             <td class="vtx-help-text">{{ rel.formatted_file_size }}</td>
             <td>{{ rel.download_count }}</td>
             <td>
-              <a href="{% url 'releases_web:detail' rel.pk %}">Detalhes</a>
-              <a href="{% url 'releases_web:update' rel.pk %}" class="vtx-help-text">Editar</a>
+              <div class="vx-table-actions">
+                <a href="{% url 'releases_web:detail' rel.pk %}" class="vx-btn vx-btn--secondary"><span class="material-symbols-outlined" aria-hidden="true">visibility</span> Detalhes</a>
+                <a href="{% url 'releases_web:update' rel.pk %}" class="vx-btn vx-btn--primary"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Editar</a>
+              </div>
             </td>
           </tr>
         {% empty %}
@@ -68,3 +71,4 @@
   </div>
 </div>
 {% include "includes/pagination.html" %}
+</div>

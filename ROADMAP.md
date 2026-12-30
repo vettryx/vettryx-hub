@@ -19,6 +19,8 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 
 ## Milestones
 
+- [x] v1.5.1 — Unificar filtros AJAX e ações das listagens e restaurar a árvore de módulos.
+
 ### `v0.1.0` — Blindagem do Core (Concluída)
 
 - [x] Criar `ROADMAP.md` e `AGENTS.md` na branch `feat/v0.1.0-core-hardening`

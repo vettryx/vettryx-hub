@@ -1,18 +1,19 @@
+<div id="list-results" data-datatable-results>
 <div class="vtx-card vtx-card-body">
   <div class="vtx-table-wrapper">
-    <table class="vtx-table">
+    <table class="vtx-table vx-datatable-table" data-datatable-table>
       <thead>
         <tr>
           <th>
-            <a href="?order_by={% if current_order_field == 'level' and not current_order_desc %}-level{% else %}level{% endif %}" hx-get="?order_by={% if current_order_field == 'level' and not current_order_desc %}-level{% else %}level{% endif %}" hx-target="#list-results" hx-push-url="true">Nível</a>
+            <a href="?order_by={% if current_order_field == 'level' and not current_order_desc %}-level{% else %}level{% endif %}" class="sort-link">Nível</a>
           </th>
           <th>Licença / Site</th>
           <th>
-            <a href="?order_by={% if current_order_field == 'module_slug' and not current_order_desc %}-module_slug{% else %}module_slug{% endif %}" hx-get="?order_by={% if current_order_field == 'module_slug' and not current_order_desc %}-module_slug{% else %}module_slug{% endif %}" hx-target="#list-results" hx-push-url="true">Módulo</a>
+            <a href="?order_by={% if current_order_field == 'module_slug' and not current_order_desc %}-module_slug{% else %}module_slug{% endif %}" class="sort-link">Módulo</a>
           </th>
           <th>Mensagem</th>
           <th>
-            <a href="?order_by={% if current_order_field == 'created_at' and not current_order_desc %}-created_at{% else %}created_at{% endif %}" hx-get="?order_by={% if current_order_field == 'created_at' and not current_order_desc %}-created_at{% else %}created_at{% endif %}" hx-target="#list-results" hx-push-url="true">Data/Hora</a>
+            <a href="?order_by={% if current_order_field == 'created_at' and not current_order_desc %}-created_at{% else %}created_at{% endif %}" class="sort-link">Data/Hora</a>
           </th>
           <th>Payload</th>
         </tr>
@@ -34,19 +35,21 @@
             <td>{{ log.message }}</td>
             <td class="vtx-help-text">{{ log.created_at|date:"d/m/Y H:i" }}</td>
             <td>
-              <button
-                type="button"
-                x-bind="hubOpenPayload"
-                data-level="{{ log.level }}"
-                data-site="{{ log.license.site_url }}"
-                data-module="{{ log.module_slug|default:'' }}"
-                data-date="{{ log.created_at|date:'d/m/Y H:i:s' }}"
-                data-message="{{ log.message }}"
-                data-payload="{{ row.payload_pretty }}"
-                class="vx-btn vx-btn--secondary"
-              >
-                Ver JSON
-              </button>
+              <div class="vx-table-actions">
+                <button
+                  type="button"
+                  x-bind="hubOpenPayload"
+                  data-level="{{ log.level }}"
+                  data-site="{{ log.license.site_url }}"
+                  data-module="{{ log.module_slug|default:'' }}"
+                  data-date="{{ log.created_at|date:'d/m/Y H:i:s' }}"
+                  data-message="{{ log.message }}"
+                  data-payload="{{ row.payload_pretty }}"
+                  class="vx-btn vx-btn--secondary"
+                >
+                  <span class="material-symbols-outlined" aria-hidden="true">visibility</span> Ver JSON
+                </button>
+              </div>
             </td>
           </tr>
           {% endwith %}
@@ -62,3 +65,4 @@
   </div>
 </div>
 {% include "includes/pagination.html" %}
+</div>
