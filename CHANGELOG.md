@@ -10,6 +10,10 @@ Histórico oficial da série ativa (`1.x.x`) da **VETTRYX Hub**.
 
 - Atualiza o vettryx-ui-core para v1.7.1 e corrige a leitura das versões publicadas pelo CI.
 
+## [1.5.2] - 2026-12-30
+
+- Remove o CSS local das listagens e usa as grades e ações do UI Core no detalhe de módulos.
+
 ## [1.5.1] - 2026-12-30
 
 - Padroniza filtros, ações e buscas AJAX nas seis listagens administrativas com o UI Core.

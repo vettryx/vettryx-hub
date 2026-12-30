@@ -77,29 +77,33 @@
     </div>
 
     <!-- KPIs Rápidos do Módulo -->
-    <div>
-      <div class="vtx-card vtx-card-body">
-        <p class="vtx-help-text">Última Versão</p>
-        <p>
-          {% if latest_release %}v{{ latest_release.version }}{% else %}Sem release{% endif %}
-        </p>
-        {% if latest_release_inherited and object.parent_core %}
-          <p class="vtx-help-text">Via {{ object.parent_core.name }}</p>
-        {% endif %}
+    <div class="vx-kpi-grid vx-bi-grid">
+      <div class="vtx-grid vtx-grid-2">
+        <div class="vx-kpi">
+          <p class="vx-kpi-title">Última Versão</p>
+          <p class="vx-kpi-value">
+            {% if latest_release %}v{{ latest_release.version }}{% else %}Sem release{% endif %}
+          </p>
+          {% if latest_release_inherited and object.parent_core %}
+            <p class="vtx-help-text">Via {{ object.parent_core.name }}</p>
+          {% endif %}
+        </div>
+        <div class="vx-kpi">
+          <p class="vx-kpi-title">Licenças Ativas</p>
+          <p class="vx-kpi-value">{{ active_licenses_count }}</p>
+        </div>
       </div>
-      <div class="vtx-card vtx-card-body">
-        <p class="vtx-help-text">Licenças Ativas</p>
-        <p>{{ active_licenses_count }}</p>
-      </div>
-      <div class="vtx-card vtx-card-body">
-        <p class="vtx-help-text">Bibliotecas Monitoradas</p>
-        <p>{{ monitored_count }}</p>
-      </div>
-      <div class="vtx-card vtx-card-body">
-        <p class="vtx-help-text">Desatualizadas</p>
-        <p class="{% if outdated_count > 0 %}vx-badge vx-badge--warn{% else %}{% endif %}">
-          {{ outdated_count }}
-        </p>
+      <div class="vtx-grid vtx-grid-2">
+        <div class="vx-kpi">
+          <p class="vx-kpi-title">Bibliotecas Monitoradas</p>
+          <p class="vx-kpi-value">{{ monitored_count }}</p>
+        </div>
+        <div class="vx-kpi">
+          <p class="vx-kpi-title">Desatualizadas</p>
+          <p class="vx-kpi-value{% if outdated_count > 0 %} vx-badge vx-badge--warn{% endif %}">
+            {{ outdated_count }}
+          </p>
+        </div>
       </div>
     </div>
   </div>
@@ -137,7 +141,7 @@
   </div>
 
   <!-- Aba 1: Grafo de Dependências -->
-  <div x-show="isActive('overview')" class="vtx-grid vtx-grid-2">
+  <div x-show="isActive('overview')" class="vx-bi-grid">
     <!-- Depende de -->
     <div class="vtx-card vtx-card-body">
       <div>
@@ -222,15 +226,15 @@
   <!-- Aba 2: Stack & Saúde das Bibliotecas -->
   <div hidden x-reveal x-show="isActive('stack')" class="vtx-grid">
     <div class="vtx-grid vtx-grid-3">
-      <div class="vtx-card vtx-card-body">
+      <div class="vx-kpi">
         <p class="vtx-help-text">Linguagem</p>
         <p>{{ tech_stack.language|default:"Não informada" }}</p>
       </div>
-      <div class="vtx-card vtx-card-body">
+      <div class="vx-kpi">
         <p class="vtx-help-text">Framework / Ecossistema</p>
         <p>{{ tech_stack.framework|default:"Não informado" }}</p>
       </div>
-      <div class="vtx-card vtx-card-body">
+      <div class="vx-kpi">
         <p class="vtx-help-text">Dependências Monitoradas</p>
         <p>
           {{ monitored_count }}
@@ -367,17 +371,17 @@
 
         {% if rel.sha256 %}
           <div
-            class="vtx-card vtx-card-body"
+            class="vx-table-actions"
             x-data="vettryxCopyBox"
             data-copy-text="{{ rel.sha256 }}"
           >
-            <div>
-              <span class="vtx-help-text">SHA-256:</span> {{ rel.sha256 }}
+            <div class="vx-meta-item vtx-help-text">
+              SHA-256: <code>{{ rel.sha256 }}</code>
             </div>
             <button
               type="button"
               x-bind="hubCopy"
-              class="vx-btn vx-btn--ghost"
+              class="vx-btn vx-btn--secondary vx-btn--sm"
               x-text="copied ? 'Copiado!' : 'Copiar SHA-256'"
             >
               Copiar SHA-256

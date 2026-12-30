@@ -133,6 +133,9 @@ class ModuleModelTests(TestCase):
             self.assertContains(detail, "Versão Declarada")
             self.assertContains(detail, "v2.3.4")
             self.assertContains(detail, "v4.5.6")
+            self.assertContains(detail, 'class="vx-table-actions"')
+            self.assertContains(detail, 'class="vx-btn vx-btn--secondary vx-btn--sm"')
+            self.assertContains(detail, hashlib.sha256(b"core").hexdigest())
 
     def test_slug_auto_generation_and_lowercase_normalization(self):
         module_auto = Module.objects.create(
@@ -454,6 +457,11 @@ class ModuleModelTests(TestCase):
         detail_resp = self.client.get(reverse("modules:detail", args=[self.wp_core.pk]))
         self.assertEqual(detail_resp.status_code, status.HTTP_200_OK)
         self.assertContains(detail_resp, "VETTRYX WP Core")
+        self.assertContains(detail_resp, 'class="vx-kpi-grid vx-bi-grid"')
+        self.assertContains(detail_resp, 'class="vx-kpi-title"', count=4)
+        self.assertContains(detail_resp, 'class="vx-bi-grid"')
+        self.assertContains(detail_resp, 'class="vtx-grid vtx-grid-3"')
+        self.assertNotContains(detail_resp, "Copiar SHA-256")
         self.assertContains(detail_resp, "PHP 8.3")
         self.assertContains(detail_resp, "guzzlehttp/guzzle")
         self.assertContains(detail_resp, "Médio")

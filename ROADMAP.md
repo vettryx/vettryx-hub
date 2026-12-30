@@ -19,6 +19,7 @@ Este projeto adota **Versionamento Semântico (SemVer)** com disciplina estrita 
 
 ## Milestones
 
+- [x] v1.5.2 — Remover o CSS local e alinhar indicadores, cards e cópia do SHA-256 ao UI Core.
 - [x] v1.5.1 — Unificar filtros AJAX e ações das listagens e restaurar a árvore de módulos.
 
 ### `v0.1.0` — Blindagem do Core (Concluída)

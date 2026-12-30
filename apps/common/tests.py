@@ -416,19 +416,14 @@ class ThemeCSSAndTemplateAuditTests(TestCase):
     def test_hub_uses_core_styles_only(self):
         self.assertEqual(settings.VETTRYX_UI_BASE_TEMPLATE, "base.html")
         styles = settings.BASE_DIR / "static" / "css"
-        self.assertEqual(list(styles.rglob("*.css")), [styles / "list-layout.css"])
-        layout = (styles / "list-layout.css").read_text(encoding="utf-8")
-        self.assertEqual(
-            set(re.findall(r"([\w-]+)\s*:", layout.replace(":first-child", ""))),
-            {"display", "flex-wrap", "align-items", "gap", "padding-inline-start"},
-        )
+        self.assertEqual(list(styles.rglob("*.css")), [])
         actions = (settings.BASE_DIR / "static/js/hub-ui.js").read_text(encoding="utf-8")
         for template in (settings.BASE_DIR / "templates").rglob("*.html"):
             with self.subTest(template=template.name):
                 source = template.read_text(encoding="utf-8")
                 for binding in re.findall(r'x-bind="(hub\w+)"', source):
                     self.assertIn(f'Alpine.bind("{binding}"', actions)
-                self.assertNotRegex(source, r"hub\.css|tailwind|ui-(?:btn|card|badge|input)\b|\s@[\w.-]+=")
+                self.assertNotRegex(source, r"list-layout\.css|hub\.css|tailwind|ui-(?:btn|card|badge|input)\b|\s@[\w.-]+=")
 
     def test_templates_have_no_inline_style_or_script_blocks(self):
         templates_dir = settings.BASE_DIR / "templates"
